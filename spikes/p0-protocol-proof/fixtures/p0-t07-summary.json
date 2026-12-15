@@ -1,0 +1,159 @@
+{
+  "vault": "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S",
+  "eventsFound": 5,
+  "kinds": [
+    "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "transfer:map:topics=4"
+  ],
+  "fourthTopicPresent": true,
+  "sep11Values": [
+    "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+    "native"
+  ],
+  "omittedContractIdsWorks": true,
+  "attribution": [
+    {
+      "label": "id-1001",
+      "expectedId": "1001",
+      "gotId": {
+        "type": "u64",
+        "value": "1001"
+      },
+      "amount": "1000000000",
+      "ok": true
+    },
+    {
+      "label": "id-1002",
+      "expectedId": "1002",
+      "gotId": {
+        "type": "u64",
+        "value": "1002"
+      },
+      "amount": "2500000001",
+      "ok": true
+    },
+    {
+      "label": "id-random",
+      "expectedId": "7771594734869694469",
+      "gotId": {
+        "type": "u64",
+        "value": "7771594734869694469"
+      },
+      "amount": "1",
+      "ok": true
+    },
+    {
+      "label": "id-max",
+      "expectedId": "9223372036854775807",
+      "gotId": {
+        "type": "u64",
+        "value": "9223372036854775807"
+      },
+      "amount": "99999999999",
+      "ok": true
+    },
+    {
+      "label": "id-1001-xlm",
+      "expectedId": "1001",
+      "gotId": {
+        "type": "u64",
+        "value": "1001"
+      },
+      "amount": "12345678",
+      "ok": true
+    }
+  ],
+  "allAttributed": true,
+  "idFormat": [
+    {
+      "id": "0026918213606494208-0000000000",
+      "parsed": {
+        "ledger": 6267385,
+        "txOrder": 13,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918217901535232-0000000000",
+      "parsed": {
+        "ledger": 6267386,
+        "txOrder": 31,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918411175014400-0000000000",
+      "parsed": {
+        "ledger": 6267431,
+        "txOrder": 19,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918415469940736-0000000000",
+      "parsed": {
+        "ledger": 6267432,
+        "txOrder": 9,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918419764916224-0000000000",
+      "parsed": {
+        "ledger": 6267433,
+        "txOrder": 11,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    }
+  ],
+  "probes": [
+    {
+      "label": "5 filters",
+      "ok": true,
+      "detail": "accepted"
+    },
+    {
+      "label": "6 filters",
+      "ok": false,
+      "detail": "maximum 5 filters per request"
+    },
+    {
+      "label": "5 topic arrays in 1 filter",
+      "ok": true,
+      "detail": "accepted"
+    },
+    {
+      "label": "6 topic arrays in 1 filter",
+      "ok": false,
+      "detail": "filter 1 invalid: maximum 5 topics per filter"
+    },
+    {
+      "label": "limit 10000",
+      "ok": true,
+      "detail": "accepted"
+    },
+    {
+      "label": "limit 10001",
+      "ok": false,
+      "detail": "limit must not exceed 10000"
+    },
+    {
+      "label": "5 segments + ** (too many)",
+      "ok": false,
+      "detail": "filter 1 invalid: topic 1 invalid: topic cannot have more than 4 segments"
+    }
+  ]
+}
