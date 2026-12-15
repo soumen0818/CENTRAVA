@@ -1,0 +1,29 @@
+name: Set up Node and pnpm
+description: Installs the Node version from .nvmrc, pnpm, cached dependencies (frozen lockfile).
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        # pnpm is not installed yet at this point; the store is cached below instead.
+        package-manager-cache: false
+
+    # Corepack cannot run pnpm 12 (docs/engineering/local-development.md), so install it with npm.
+    - name: Install pnpm
+      shell: bash
+      run: |
+        npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+        echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PNPM_STORE }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      env:
+        LEFTHOOK: "0"
+      run: pnpm install --frozen-lockfile
