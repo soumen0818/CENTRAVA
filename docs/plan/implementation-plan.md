@@ -129,7 +129,7 @@ committed).
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P2-T01 | `packages/core`: TypeID helpers (prefix registry from data-model §5), UUIDv7, `RawAmount` + exact `formatAmount`/`parseAmount`, `DomainError` + error codes, `Result` type | P1 | property tests: format/parse round-trip for random i128 + decimals 0–18; wrong-prefix IDs rejected |
+| P2-T01 ✅ | `packages/core`: TypeID helpers (prefix registry from data-model §5), UUIDv7, `RawAmount` + exact `formatAmount`/`parseAmount`, `DomainError` + error codes, `Result` type | P1 | property tests: format/parse round-trip for random i128 + decimals 0–18; wrong-prefix IDs rejected |
 | P2-T02 | `packages/db`: Drizzle setup with `pg`; DB roles (`owner`, `app`, `system`, `readonly`) migration; `tenantTx(principal, fn)` helper setting transaction-local RLS context; `systemTx(fn)` | P1 | integration test: queries without context fail closed |
 | P2-T03 | Schema + migrations: organizations extension fields, assets, destinations, destination_assets, customers, deposit_addresses (data-model §4.2–4.3) with RLS policies | T02 | cross-tenant RLS tests on each table; unique constraints tested |
 | P2-T04 | Schema: indexer_streams, chain_events, replay_requests, deposits, outflows (§4.4–4.5) | T02 | unique event-key constraints tested; `network_epoch` present |
