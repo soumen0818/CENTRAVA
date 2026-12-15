@@ -11,7 +11,8 @@ blockExoticSubdeps: true
 
 # Lifecycle (install) scripts are denied unless a package is listed here explicitly.
 # Denied on purpose: @swc/core gets its native binary from a platform package; lefthook hooks
-# are installed by our own `prepare` script.
+# are installed by our own `prepare` script; protobufjs (via OpenTelemetry) works without its script.
 allowBuilds:
   "@swc/core": false
   lefthook: false
+  protobufjs: false

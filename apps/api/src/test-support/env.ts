@@ -5,6 +5,7 @@ import { type ApiEnv, apiEnvSchema } from "../config/env.js";
 export function testApiEnv(overrides: Record<string, string> = {}): ApiEnv {
   return apiEnvSchema.parse({
     NODE_ENV: "test",
+    LOG_LEVEL: "silent",
     APP_URL: "http://localhost:3000",
     API_URL: "http://localhost:4000",
     DATABASE_URL_APP: "postgresql://centrava_app:test@localhost:5432/centrava_test",

@@ -5,6 +5,7 @@ import { type IndexerEnv, indexerEnvSchema } from "../config/env.js";
 export function testIndexerEnv(overrides: Record<string, string> = {}): IndexerEnv {
   return indexerEnvSchema.parse({
     NODE_ENV: "test",
+    LOG_LEVEL: "silent",
     DATABASE_URL_SYSTEM: "postgresql://centrava_system:test@localhost:5432/centrava_test",
     STELLAR_NETWORK: "local",
     STELLAR_RPC_URLS: "http://localhost:8000/rpc",

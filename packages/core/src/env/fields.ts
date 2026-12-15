@@ -63,4 +63,4 @@ export function optional<T extends z.ZodType>(schema: T) {
 }
 
 export const nodeEnv = z.enum(["development", "test", "production"]).default("development");
-export const logLevel = z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info");
+export const logLevel = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info");

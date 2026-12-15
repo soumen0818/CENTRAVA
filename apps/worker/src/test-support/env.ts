@@ -5,6 +5,7 @@ import { type WorkerEnv, workerEnvSchema } from "../config/env.js";
 export function testWorkerEnv(overrides: Record<string, string> = {}): WorkerEnv {
   return workerEnvSchema.parse({
     NODE_ENV: "test",
+    LOG_LEVEL: "silent",
     DATABASE_URL_SYSTEM: "postgresql://centrava_system:test@localhost:5432/centrava_test",
     WEBHOOK_SECRET_KEK: "test-only-kek-0123456789abcdef0123456789abcd",
     STELLAR_NETWORK: "local",

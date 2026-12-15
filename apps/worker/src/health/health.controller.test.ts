@@ -33,4 +33,9 @@ describe("health endpoints", () => {
     expect(res.body).toEqual({ status: "ready", checks: {} });
   });
 
+  it("echoes a valid request ID and does not advertise the framework", async () => {
+    const res = await request(app.getHttpServer()).get("/healthz").set("x-request-id", "test-request-0001");
+    expect(res.headers["x-request-id"]).toBe("test-request-0001");
+    expect(res.headers["x-powered-by"]).toBeUndefined();
+  });
 });
