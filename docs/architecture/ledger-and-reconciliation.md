@@ -1,0 +1,166 @@
+# Ledger and Reconciliation
+
+> **Status:** Proposed · **Related:** ADR-0007 (double-entry), ADR-0012 (amounts)
+> **Implements:** FR-LED-*, FR-REC-*
+> New to double-entry? Read [`../learning/concepts-explained.md#double-entry-bookkeeping`](../learning/concepts-explained.md#double-entry-bookkeeping) first.
+
+## 1. Principles (non-negotiable)
+
+1. **Double-entry.** Every journal entry has ≥2 postings, and they sum to **zero per asset**.
+2. **Immutable.** Journal entries and postings are never updated or deleted. Corrections are new
+   entries (reversal or adjustment) that reference the original.
+3. **Integer units.** Amounts are raw token units (`NUMERIC(39,0)`, i.e. i128 range). Decimals
+   are display metadata on the asset. No floating point, no rounding.
+4. **One source event, one original entry.** `UNIQUE (source_type, source_id)` for original
+   entries.
+5. **Balances are derived.** Any stored balance is a cache that MUST be reproducible from
+   postings.
+6. **Single-asset entries.** No FX inside the ledger. An entry can contain postings in several
+   assets only if each asset balances on its own (not needed in MVP).
+
+## 2. Sign convention
+
+A posting has a signed `amount`: **positive = debit, negative = credit**.
+`Σ amount = 0` for every `(journal_entry, asset)`.
+
+| Account type | Normal balance | Meaning | Increases with |
+|---|---|---|---|
+| `vault_holdings` | debit (asset) | tokens the destination holds on-chain, per our ledger | debit (+) |
+| `customer_liability` | credit (liability) | what the business owes a customer | credit (−) |
+| `suspense` | credit (liability) | unmatched inbound funds held pending investigation | credit (−) |
+| `unclassified_outflow` | debit (clearing) | outbound funds not yet explained by the business | debit (+) |
+| `adjustments` (Beta) | either | audited manual corrections, with approval | — |
+
+Accounts are scoped to `(org_id, environment, asset_id)` plus `destination_id` (holdings,
+suspense, unclassified outflow) or `customer_id` (customer liability). Accounts are created
+lazily, at first posting, with a unique key on that scope.
+
+## 3. Journal entry catalogue
+
+| Entry type | Trigger | Postings (asset A, amount N) |
+|---|---|---|
+| `deposit_credit` | attributed inbound transfer | `+N vault_holdings(D)` · `−N customer_liability(C)` |
+| `deposit_suspense` | unmatched inbound transfer | `+N vault_holdings(D)` · `−N suspense(D)` |
+| `outflow_detected` | outbound transfer from D | `+N unclassified_outflow(D)` · `−N vault_holdings(D)` |
+| `internal_transfer` | transfer between two watched destinations of the same org | `+N vault_holdings(D2)` · `−N vault_holdings(D1)` |
+| `manual_attribution` (Beta) | operator attributes an unmatched deposit | `+N suspense(D)` · `−N customer_liability(C)` |
+| `outflow_classification` (Beta) | business declares outflow as customer withdrawal | `+N customer_liability(C)` · `−N unclassified_outflow(D)` |
+| `outflow_classification_treasury` (Beta) | treasury sweep | `+N treasury_out(org)` · `−N unclassified_outflow(D)` |
+| `reversal` | correcting a wrong *manual* entry | exact negation of the original postings, `reverses_entry_id` set |
+
+Chain-derived entries (`deposit_*`, `outflow_detected`) are **never reversed by humans**, because
+the chain events really happened. Mistakes in attribution are corrected with a new attribution
+entry, for example `customer_liability(C_wrong)` → `customer_liability(C_right)`, with reason and
+approval.
+
+### Worked example
+
+```
+1. Deposit 100 USDC to W(alice)          +100 vault  −100 alice
+2. Deposit  50 USDC, unknown routing id   +50 vault   −50 suspense
+3. Business withdraws 30 from the vault   +30 unclassified  −30 vault
+4. (Beta) Ops attributes #2 to bob        +50 suspense  −50 bob
+5. (Beta) Outflow #3 = alice withdrawal   +30 alice   −30 unclassified
+
+Balances: vault +120 | alice −70 | bob −50 | suspense 0 | unclassified 0  → Σ = 0 ✓
+On-chain vault balance: 100 + 50 − 30 = 120 ✓
+```
+
+## 4. Database enforcement
+
+```sql
+-- Balanced entries: deferred constraint trigger checks at COMMIT
+CREATE CONSTRAINT TRIGGER postings_balanced
+  AFTER INSERT ON ledger_postings
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION assert_entry_balanced();   -- SUM(amount) per (entry, asset) = 0
+
+-- Immutability: block UPDATE/DELETE for everyone (including the app role)
+CREATE TRIGGER ledger_postings_immutable BEFORE UPDATE OR DELETE ON ledger_postings
+  FOR EACH ROW EXECUTE FUNCTION raise_immutable();
+CREATE TRIGGER journal_entries_immutable BEFORE UPDATE OR DELETE ON journal_entries
+  FOR EACH ROW EXECUTE FUNCTION raise_immutable();
+REVOKE UPDATE, DELETE, TRUNCATE ON ledger_postings, journal_entries FROM centrava_app;
+
+-- Non-zero postings
+ALTER TABLE ledger_postings ADD CONSTRAINT amount_nonzero CHECK (amount <> 0);
+```
+
+The application `ledger` package *also* validates balance before insert, so it gives good error
+messages. The database is the final guard.
+
+## 5. Balance queries
+
+- `balance(account, asOfLedger?) = SUM(amount) WHERE account_id = ? [AND ledger_seq <= ?]`
+  (for credit-normal accounts, display `−SUM`).
+- Index: `(account_id, ledger_seq)`, which is sufficient for MVP volumes.
+- **Later**, when measured as necessary: an `account_balance_snapshots` table written by a
+  background job (balance at ledger L) + a SUM over the tail since L. We avoid updating a
+  running-balance row inside TX2, because the shared `vault_holdings` row would become a lock
+  hot-spot.
+- Every posting carries `ledger_seq`. For chain-derived entries this is the event's ledger. For
+  manual entries it is the latest processed ledger at the time of posting. This makes
+  "as of ledger L" well-defined for reconciliation.
+
+## 6. Reconciliation
+
+### 6.1 What it proves
+
+For each `(destination D, asset A)` at a snapshot ledger `L`:
+
+| Check | Equation | Catches |
+|---|---|---|
+| **R1 Chain ↔ ledger** | `onchain_balance(D, A, L) == balance(vault_holdings(D, A), ≤ L)` | missed or duplicated events, decoder bugs, fake-event leakage, indexer gaps |
+| **R2 Accounting identity** | `balance(vault_holdings) == −(Σ customer_liability + suspense) − unclassified_outflow` (at ≤ L) | ledger corruption, posting bugs, tampering |
+| **R3 Sanity** | no customer liability with a debit balance (customer "owes" funds); suspense and unclassified outflow age below threshold | over-attribution, forgotten investigations |
+
+R2 holds automatically if every entry balances. It is still checked, because it proves the
+database constraints actually worked. Cheap insurance.
+
+### 6.2 Algorithm (snapshot consistency)
+
+```
+1. read on-chain balance B via SAC.balance(D) simulation → returns latestLedger L
+2. wait until indexer processed_ledger(network) ≥ L     (timeout → run status 'incomplete')
+3. ledger side: Lv = balance(vault_holdings(D,A), ≤ L), plus components for R2/R3
+4. persist reconciliation_items: {D, A, L, onchain=B, ledger=Lv, diff=B−Lv, components…, status}
+5. diff ≠ 0 → status 'discrepancy' + exception(reconciliation_discrepancy, linked item)
+6. mark deposits/outflows with ledger_seq ≤ L in a 'matched' item as reconciled (set-based update)
+```
+
+Tolerance is **zero**: integer units must match exactly.
+
+### 6.3 Runs
+
+- `reconciliation_runs`: id, org, environment, scope (destinations, assets), requested_by
+  (user or `system`), snapshot_ledger, status (`running`, `matched`, `discrepancy`,
+  `incomplete`, `failed`), started/finished timestamps.
+- Manual trigger in MVP (FR-REC-1). Scheduled hourly in Beta (FR-REC-5).
+- Runs and items are immutable once finished. Investigation happens on the linked exception.
+
+### 6.4 Known limitations to communicate in the UI
+
+- XLM held by a **G-account** destination is also reduced by transaction fees (CAP-67 `fee`
+  events). For M/memo strategies (Beta), fee events from the destination account MUST be indexed
+  and posted (`fees_paid`), or R1 fails for native XLM. Vault contracts do not pay fees, so the
+  MVP is unaffected.
+- Assets with issuer clawback can lose balance without the business acting. `clawback` events
+  are indexed and raise high-severity exceptions.
+
+## 7. The `packages/ledger` module
+
+Pure TypeScript, no I/O:
+
+```ts
+type Posting = { accountKey: AccountKey; assetId: AssetId; amount: bigint };
+type JournalEntryDraft = { type: EntryType; source: { type: string; id: string }; postings: Posting[]; ledgerSeq: number; actor: Actor; reason?: string };
+
+function buildDepositCredit(d: DepositFacts): JournalEntryDraft;
+function buildDepositSuspense(d: DepositFacts): JournalEntryDraft;
+function buildOutflow(o: OutflowFacts): JournalEntryDraft;
+function assertBalanced(e: JournalEntryDraft): void;   // throws LedgerInvariantError
+function reconcile(input: ReconInput): ReconResult;    // R1–R3 as pure function
+```
+
+The DB layer (`packages/db`) persists drafts. Property-based tests (fast-check) generate random
+event sequences and assert invariants. See testing-strategy.

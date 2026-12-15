@@ -1,0 +1,105 @@
+# Testing Strategy
+
+> **Status:** Proposed · Covers spec §17 in full, plus additions.
+> **Philosophy:** the money path (decoder → attribution → ledger → reconciliation) is tested more
+> heavily than anything else. Correctness is proven by tests, not assumed.
+
+## 1. Test pyramid
+
+| Level | Tooling | Scope | Runs |
+|---|---|---|---|
+| **Unit** | Vitest | pure functions: ledger, decoders, codec, money, permission checks, SSRF IP classification | every commit (seconds) |
+| **Property-based** | fast-check | ledger invariants, idempotency under random event sequences, amount formatting round-trips | every commit |
+| **Integration (DB)** | Vitest + Testcontainers Postgres | repositories, migrations, RLS, constraints, TX1/TX2 processing, outbox | every PR |
+| **Integration (chain)** | Stellar quickstart local network + real SAC transfers | codec ↔ chain agreement, indexer end-to-end | every PR (`contracts` / `stellar` / `indexer` paths) and nightly |
+| **API e2e** | Vitest + supertest against a booted Nest app + Postgres | endpoints, auth, permissions, errors, idempotency, cross-tenant suite | every PR |
+| **Contract (Rust)** | `cargo test`, proptest, cargo-fuzz (nightly) | vault | every PR touching `contracts/` |
+| **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (smoke), nightly (full) |
+| **Testnet smoke** | scripted | deploy vault → transfer → webhook | nightly + before release |
+| **Reliability** | fault-injection harness | spec §17.5 scenarios | nightly |
+
+Coverage targets: `packages/ledger`, `packages/stellar` ≥ 95 % lines and branches; apps ≥ 80 %.
+Coverage is a signal, not the goal.
+
+## 2. Required test suites (traceable to spec §17)
+
+### 2.1 Contract (spec §17.1)
+init · admin auth · operator auth · unauthorized withdrawal rejected · unsupported token rejected
+· zero/negative amount rejected · pause blocks withdraw · unpause admin-only · balance query ·
+correct transfer to C, G, M and W recipients · events emitted · upgrade auth · two-step admin
+transfer · MuxedAddress never stored.
+
+### 2.2 Stellar (spec §17.2)
+- Golden fixtures: encode/decode W and M for ids `0, 1, 1001, 2^53+1, 2^63−1, 2^64−1`.
+- Invalid strkeys (bad checksum, wrong version byte, wrong length) are rejected.
+- Distinct IDs map to distinct addresses; round-trip equality.
+- Decoder fixtures (recorded in P0): W transfer, M transfer, memo-id, memo-text, memo-hash, mint
+  to W, burn, clawback, non-muxed transfer, malformed topics, unknown event.
+- **Fake-token test:** a custom contract emitting a look-alike transfer to a watched vault
+  produces no credit and raises `unsupported_asset`.
+- Wrong network passphrase → process refuses to start.
+- Unknown routing ID → unmatched + suspense posting + exception.
+- Replay the same range → no duplicates (DB counts unchanged).
+- Restart mid-stream → identical final state.
+
+### 2.3 Backend (spec §17.3)
+- **Cross-tenant suite:** for every endpoint, create resources in org A and access them with
+  credentials of org B (and with the other environment of org A) → 404 / empty list. Generated
+  from the route table, so new endpoints are covered automatically.
+- API key: scopes enforced, revoked key rejected within 5 s, test key cannot touch mainnet.
+- Validation: unknown fields rejected, money as JSON number rejected, limits enforced.
+- Pagination: stable under concurrent inserts.
+- Idempotency: same key + same body replays; different body → 409; concurrent → 409.
+- Ledger atomicity: injected failure after deposit insert rolls back everything.
+- Webhook signing matches Standard Webhooks reference vectors; retries reuse event ID.
+- Authorization guard: unannotated route fails the build (meta-test).
+- Audit events created for every action listed in security-architecture §4.
+
+### 2.4 Frontend (spec §17.4)
+Auth and onboarding · theme switching (persisted, no flash) · org and environment switching (URL
++ banner) · table filtering and pagination via URL · deposit detail for every status · loading,
+empty, error and stale states · role-based action visibility · confirmation dialogs ·
+`SecretReveal` shows once · responsive at 1024 px · keyboard-only run of critical flows ·
+axe: zero serious or critical violations in both themes.
+
+### 2.5 Reliability (spec §17.5)
+Implemented with a `FaultyChainSource` (fake RPC) and DB fault injection:
+
+| Scenario | Expected |
+|---|---|
+| RPC outage 10 min | backoff; lag alert fires; full catch-up after recovery; no gaps |
+| Slow RPC (5 s responses) | no timeouts cascade; lag grows then recovers |
+| Duplicate pages / events | no duplicates |
+| Out-of-order pages | processing order by `(ledger, event_id)`; same final balances |
+| Worker killed at each step boundary | same final state as an uninterrupted run |
+| DB transient failure / serialization error | retried; no partial writes |
+| Cursor older than retention | stream halts; critical exception; no skip |
+| Testnet reset (ledger goes backwards) | stream halts with `halted_reset` |
+| Backlog of 100k events | processed within target time; memory bounded |
+| Webhook endpoint timeout / 4xx / 5xx / 410 | retry schedule / failed / retry / auto-disable |
+| Reconciliation with injected mismatch | discrepancy detected with correct diff |
+
+## 3. Test data and fixtures
+
+- `packages/db/test/factories.ts`: typed factories (org, customer, destination, deposit…).
+- `packages/stellar/test/fixtures/*.json`: **recorded real RPC responses** with source network,
+  ledger, date and SDK version. Never hand-edited. Re-recorded only through a script.
+- Seeds for local dev: one demo org with clearly labelled sample data.
+
+## 4. CI layout (GitHub Actions)
+
+```
+ci.yml (on PR + main)
+├── setup (pnpm cache, turbo cache)
+├── lint + typecheck + unit + property         ← fast lane, required
+├── integration-db (Testcontainers)            ← required
+├── integration-chain (stellar quickstart)     ← required when stellar/indexer/contracts change
+├── api-e2e (+ cross-tenant suite)             ← required
+├── web-e2e smoke (Playwright + axe)           ← required
+├── contracts (cargo fmt/clippy/test)          ← required when contracts change
+├── openapi-diff (breaking change detector)    ← required
+├── security (gitleaks, OSV/pnpm audit, cargo-audit) ← required
+└── build images (no push on PR)
+nightly.yml: full Playwright, fuzzing, reliability suite, testnet smoke
+codeql.yml, scorecard.yml: scheduled + PR
+```

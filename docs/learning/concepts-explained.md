@@ -1,0 +1,218 @@
+# Concepts Explained (Plain-Language Teaching Notes)
+
+> For the founder and new contributors. Each concept: **what it is**, **a simple analogy**,
+> **why Centrava uses it**, and **where it appears**. New concepts are added as the build goes on.
+
+---
+
+## Stellar and blockchain
+
+### Muxed addresses (M… and W…)
+**What:** one real address plus a 64-bit number, written as one combined string. `M…` = account
++ number. `W…` = contract + number (new in Protocol 30, CAP-84).
+**Analogy:** an office building (the real address) with apartment numbers (the 64-bit ID). Mail
+goes to the same building, but the apartment number tells the receptionist who it is for.
+**Why we use it:** we give each customer their own "apartment number" on the business's vault,
+so we know who paid without asking them to type a memo.
+**Important:** the money is held by the building (the vault), not by the apartment. There is
+**no separate on-chain balance per customer**. Per-customer balances live in Centrava's ledger.
+
+### Memos
+**What:** a note attached to a classic Stellar payment. Exchanges traditionally say "send to
+address G… with memo 12345".
+**Problem:** people forget or mistype them. That is why muxed addresses exist, and why we
+allocate *random* IDs (a typo then hits nobody, instead of hitting another customer).
+
+### CAP-67 unified events
+**What:** since Protocol 23, every token movement, whether a classic payment or a smart-contract
+call, produces the same kind of event: `transfer(from, to, amount)` with an optional
+`to_muxed_id`.
+**Why it matters:** we can build *one* indexer that understands W addresses, M addresses and
+memos in the same way.
+
+### SAC (Stellar Asset Contract)
+**What:** a built-in smart contract that wraps a classic Stellar asset (USDC, XLM) so contracts
+can use it. Each asset has exactly one SAC, and its address is *calculated* from the asset code,
+issuer and network.
+**Why it matters (security):** anyone can write a fake contract that *pretends* to send USDC. We
+only trust events from the real SAC address, which we calculate ourselves.
+
+### Finality (SCP)
+**What:** on Stellar, once a ledger (block) closes, about every 5–6 seconds, it never changes.
+Some other chains can "reorganise" recent blocks, so you wait for several confirmations.
+**Why it matters:** a Stellar deposit is final as soon as we see it. We still keep the `observed`
+and `confirmed` states in our model for future chains.
+
+### RPC retention window
+**What:** the Stellar RPC server only remembers the last ~7 days of events.
+**Analogy:** a security camera that overwrites footage after a week.
+**Why it matters:** if our indexer is down longer than that, we must fetch the missing history
+from an archive. So we alert early, and never skip silently.
+
+### State archival / TTL (Soroban)
+**What:** smart-contract data on Stellar has a "time to live". If nobody extends it, the data is
+archived and must be restored before use.
+**Why it matters:** the vault template documents how to keep its data alive.
+
+---
+
+## Reliability engineering
+
+### Idempotency
+**What:** doing something twice has the same effect as doing it once.
+**Analogy:** pressing a lift button five times still calls one lift.
+**Why we use it:** networks retry, workers crash and restart, RPC pages repeat. A deposit must
+be credited **exactly once** regardless. We enforce it with **unique constraints in the
+database** (the database refuses a second row with the same event key). This is stronger than
+an `if` check in code, which two parallel workers could both pass.
+**Where:** deposits, journal entries, outbox events, API `Idempotency-Key`.
+
+### Cursor
+**What:** a bookmark that says "I have read the chain up to here".
+**Why the way we save it matters:** we save the bookmark *in the same database transaction* as
+the events we read. If we crash, both are saved or neither is, so we never skip or lose a page.
+
+### Database transaction (ACID)
+**What:** a group of database changes that succeed or fail together.
+**Analogy:** a bank transfer that either moves money out of A *and* into B, or does nothing.
+Never half.
+**Where:** TX1 (raw events + cursor) and TX2 (deposit + ledger entry + webhook event).
+
+### Transactional outbox
+**What:** instead of sending a webhook directly, we *write* "send this event" into an `outbox`
+table in the same transaction as the ledger change. A separate worker sends it later.
+**Problem it solves:** the "dual write" problem. Without it, you could save the deposit and crash
+before sending the webhook (customer never notified), or send the webhook and then have the
+database roll back (customer notified about something that did not happen).
+
+### At-least-once delivery
+**What:** we guarantee a webhook is delivered *at least* once, possibly more. Receivers must
+deduplicate by event ID. This is the industry standard (Stripe, GitHub, Shopify), because
+"exactly once over the internet" is impossible.
+
+### Exponential backoff with jitter
+**What:** after a failure, wait 5 s, then 5 min, then 30 min…, each with some randomness.
+**Why:** avoids hammering a broken server, and the randomness stops many retries from hitting it
+at the same second.
+
+### Advisory lock / lease
+**What:** a lightweight lock in Postgres that only one process can hold.
+**Why:** guarantees only one indexer instance reads a stream at a time. If it dies, its lock is
+released and the standby takes over.
+
+### `SKIP LOCKED`
+**What:** a Postgres query option that lets many workers grab *different* jobs from the same
+table without waiting on each other. It is the basis of Postgres job queues like pg-boss.
+
+---
+
+## Accounting
+
+### Double-entry bookkeeping
+**What:** every money movement is recorded twice, as a **debit** in one account and a **credit**
+in another, and the two always sum to zero.
+**Analogy:** a see-saw that must always balance. If 100 USDC arrives, the vault side goes up by
+100 (we hold more) *and* the customer side goes up by 100 (we owe them more).
+**Why we use it:** it makes errors visible. If anything is recorded on only one side, the books
+do not balance and our database refuses to commit. It also makes reconciliation an exact
+equation.
+
+### Suspense account
+**What:** a temporary "we don't know whose this is yet" account.
+**Why:** unmatched deposits really arrived on-chain, so we must record them. They go to suspense
+until someone investigates and moves them to the right customer, with a new entry.
+
+### Reconciliation
+**What:** proving that two independent records agree. Here: "what the blockchain says the vault
+holds" versus "what our ledger says the vault holds".
+**Analogy:** checking your bank statement against your own spending notes.
+**Why "at a ledger snapshot":** both numbers must describe the *same moment*, or they will differ
+just because a new deposit arrived in between.
+
+### Append-only / immutable ledger
+**What:** we never edit or delete past entries. To fix a mistake, we add a new correcting entry.
+**Why:** a full, honest history is what auditors and customers trust.
+
+---
+
+## Security
+
+### Multi-tenancy and Row-Level Security (RLS)
+**What:** many businesses (tenants) share one database. RLS is a Postgres feature that
+automatically hides rows that do not belong to the current tenant, even if application code has
+a bug.
+**Analogy:** apartment keys. Even if someone walks into the wrong corridor, their key only opens
+their own door.
+**Why both code checks and RLS:** defence in depth. Two independent locks.
+
+### API key hashing
+**What:** we store a *fingerprint* (HMAC hash) of each API key, never the key itself. The full key
+is shown once.
+**Why:** if our database leaked, the attacker still could not use the keys.
+**Why HMAC and not bcrypt:** our keys are long random values (impossible to guess), so a fast
+keyed hash is enough. bcrypt is for human passwords, which are guessable.
+
+### HMAC webhook signatures (Standard Webhooks)
+**What:** we sign each webhook with a secret shared only with the business. They recompute the
+signature. If it matches, the message is really from us and was not changed.
+**Analogy:** a wax seal on a letter that only we can make, and only they can check.
+**Timestamp in the signature:** stops someone from recording an old webhook and replaying it later.
+
+### SSRF (Server-Side Request Forgery)
+**What:** an attacker gives us a "webhook URL" that actually points inside our own network
+(e.g. the cloud's secret metadata service), hoping our server will fetch it for them.
+**Defence:** we resolve the URL's IP ourselves and block private and internal ranges, then
+connect only to that checked IP.
+
+### Envelope encryption
+**What:** data is encrypted with a data key, and that data key is itself encrypted with a master
+key kept outside the database (in a KMS).
+**Why:** webhook secrets must be *recoverable* (we need them to sign), so we cannot hash them.
+Encryption with a master key outside the DB is the next best protection.
+
+### Non-custodial
+**What:** we never hold the keys that can move funds. The business does.
+**Why:** much less risk of theft, much simpler legal position, and an easier trust story.
+
+---
+
+## Software engineering
+
+### Monorepo + Turborepo
+**What:** all apps and packages in one repository. Turborepo runs tasks (build, test) in the right
+order and skips what has not changed (caching).
+
+### ADRs (Architecture Decision Records)
+**What:** short documents recording an important decision, why we made it, and what we rejected.
+**Why:** six months later, anyone (including us) can understand *why* the code is the way it is.
+
+### OpenAPI (code-first)
+**What:** a standard, machine-readable description of our API. "Code-first" means we generate it
+from the same Zod schemas that validate requests, so the docs can never drift from reality.
+
+### RFC 9457 Problem Details
+**What:** a standard JSON shape for API errors (`type`, `title`, `status`, `detail`, plus our
+`code`). Clients get consistent, predictable errors.
+
+### TypeID + UUIDv7
+**What:** IDs like `cus_01jfz6c3…`. The prefix says what the ID is, and the UUIDv7 inside is
+time-ordered, which keeps database indexes fast and makes sorting by creation natural.
+
+### Property-based testing (fast-check)
+**What:** instead of writing a few example tests, you describe a *rule* ("the books always
+balance") and the tool generates thousands of random cases trying to break it.
+**Why:** finds edge cases humans never think of. Ideal for ledgers and idempotency.
+
+### Testcontainers
+**What:** tests start a real Postgres in Docker, so we test real constraints, triggers and RLS,
+not a fake.
+
+### Licenses: AGPL vs Apache
+**Apache-2.0:** anyone can use, modify and embed it, even in closed products (with a patent
+grant). **AGPL-3.0:** you may use and modify it, but if you offer a modified version *as a
+service over a network*, you must publish your changes. We propose Apache for things businesses
+embed (SDK, contract) and AGPL for the platform itself.
+
+### Conventional Commits + Changesets + SemVer
+**What:** commit messages like `feat(api): …` / `fix(indexer): …`; tools turn them into
+changelogs and version numbers (`MAJOR.MINOR.PATCH`). A breaking change bumps MAJOR.

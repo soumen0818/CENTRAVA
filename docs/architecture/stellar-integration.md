@@ -1,0 +1,262 @@
+# Stellar Integration
+
+> **Status:** Proposed. Every item marked **(verify in P0)** must be proven on testnet, with
+> recorded fixtures, before Phase 3 begins.
+> **Verified sources and dates:** [`../research/verification-log.md`](../research/verification-log.md)
+
+## 1. Protocol facts we rely on
+
+| Fact | Source | Verified |
+|---|---|---|
+| CAP-84 muxed contract addresses (`W…`) are implemented in Protocol 30 | CAP-0084 preamble | 2026-12-15 |
+| Protocol 30 live: Testnet 2026-11-03, Mainnet 2026-11-23 | SDF Bell upgrade guide | 2026-12-15 |
+| Only SAC `transfer(to: MuxedAddress)` can target `W…`; classic ops cannot | CAP-0084 §Events | 2026-12-15 |
+| Transfer event: `topics: ["transfer", from, to(base C…/G…), …]`, `data: { amount: i128, to_muxed_id: u64 }` when muxed; `data: i128` when not muxed | CAP-0084, CAP-0067 | 2026-12-15 |
+| Classic payments emit the same events (CAP-67); memo → `to_muxed_id` (`MEMO_ID`→u64, `MEMO_TEXT`→string, hash/return→bytes); M-id wins over memo | CAP-0067 | 2026-12-15 |
+| Issuer as sender emits `mint` (topics `["mint", to, …]`) instead of `transfer` | CAP-0067, CAP-0084 | 2026-12-15 |
+| Muxed addresses are rejected as contract storage keys and by functions typed `Address` | CAP-0084 | 2026-12-15 |
+| `getEvents`: ≤5 filters/request, ≤5 contract IDs/request, 1–4 topic segments + `*` / trailing `**`, limit 1–10,000, ascending by id (ledger, tx, op, event) | Stellar docs: getEvents | 2026-12-15 |
+| RPC retention default 120,960 ledgers (~7 days), operator-configurable; `getHealth` reports window | Stellar docs: RPC | 2026-12-15 |
+| SDF public RPC exists for Testnet (`https://soroban-testnet.stellar.org`); none listed for Mainnet | Stellar docs: providers | 2026-12-15 |
+| SAC events also carry the SEP-11 asset string as the 4th topic | CAP-0067 | 2026-12-15 (exact presence for muxed transfers: **verify in P0**) |
+| Events are only emitted for successful transactions (except fee events) | — | **verify in P0** |
+| Omitting `contractIds` in a filter matches events from any contract | — | **verify in P0** |
+| Ledger close ≈ 5–6 s; closed ledgers are final (no re-orgs) | SCP design | **cite official statement in P0** |
+
+## 2. Networks
+
+| Network | Passphrase | RPC (MVP) | Notes |
+|---|---|---|---|
+| Testnet | `Test SDF Network ; September 2015` | `https://soroban-testnet.stellar.org` | Friendbot funding; **reset periodically** (see §9) |
+| Mainnet | `Public Global Stellar Network ; September 2015` | provider (decided in Phase 12) | disabled in MVP |
+| Local (CI/dev) | from `stellar container start local` (quickstart) | `http://localhost:8000/rpc` | deterministic integration tests *(verify port and path in P1)* |
+
+Configuration per network: `network_passphrase`, `rpc_url[]` (primary + fallback), and
+`retention_alert_threshold_ledgers`. The passphrase returned by `getNetwork` MUST match the
+configured value at startup, or the process refuses to start.
+
+## 3. Addresses and routing strategies
+
+### 3.1 Strategy interface
+
+```ts
+// packages/stellar/src/routing/strategy.ts (sketch)
+export interface RoutingStrategy {
+  readonly id: 'stellar.muxed_contract' | 'stellar.muxed_account' | 'stellar.memo_id';
+  readonly encodingVersion: number;             // bump when encoding rules change
+  supportsDestination(d: Destination): boolean; // C… for W; G… for M/memo
+  encode(d: Destination, routingId: bigint): DepositInstructions;
+  // e.g. { address: 'W…' } or { address: 'G…', memo: { type: 'id', value: '…' } }
+}
+
+export interface AttributionKey {               // produced by the event decoder
+  baseAddress: string;                          // C… or G… (from the `to` topic)
+  routing:
+    | { kind: 'u64'; value: bigint }            // W, M, or MEMO_ID
+    | { kind: 'text'; value: string }           // MEMO_TEXT
+    | { kind: 'bytes'; value: Uint8Array }      // MEMO_HASH / MEMO_RETURN
+    | { kind: 'none' };
+}
+```
+
+Attribution is **strategy-independent**: look up `(destination by baseAddress, routing u64)` in
+`deposit_addresses`. This works because CAP-67 and CAP-84 normalise all routing methods into
+`to_muxed_id`. Strategies differ only in encoding (what we show the payer) and in destination
+type.
+
+### 3.2 Verified SDK API (`@stellar/stellar-sdk@17.5.0`, minimum 17.4.0)
+
+```ts
+import { encodeMuxedContractAddress, extractBaseAddress, StrKey, Address } from '@stellar/stellar-sdk';
+
+const w = encodeMuxedContractAddress(vaultContractId /* 'C…' */, routingId.toString());
+StrKey.isValidMuxedContract(w);         // true
+extractBaseAddress(w);                  // 'C…'
+const raw = StrKey.decodeMuxedContract(w); // 40 bytes: contractId(32) || id(8, big-endian)
+new Address(w).type;                    // 'muxedContract'
+```
+
+Rules:
+- **Never** pass routing IDs as JS `number`. Always `bigint` internally and decimal `string` at
+  SDK boundaries.
+- Encoding is wrapped in `packages/stellar/src/strkey/` with our own unit tests. They use
+  **golden fixtures**: known `(C…, id) → W…` pairs, including id `0`, `1`, `2^53+1`,
+  `2^63−1` and `2^64−1`, with the reverse decoding checked too. If the SDK changes behaviour on an
+  upgrade, the tests catch it.
+- Allocation range is `[1, 2^63−1]`, chosen with crypto-secure randomness. ID `0` is reserved and
+  never allocated. Collisions are retried; a unique index on `(destination_id, routing_id)` is the
+  final guard.
+
+### 3.3 Display rules (also in design-system)
+
+Show `W…`/`M…` addresses in full in copy areas, with a copy button. Truncate in tables as
+`WABC…XYZ1` with a tooltip. Always show the strategy label next to the address ("Muxed contract
+address · Soroban"), because many wallets do not yet support W addresses. For memo strategy,
+show **both** fields, with a warning that the memo is required.
+
+## 4. Events we consume
+
+| Event | Topics (expected) | Data | Meaning for a watched destination `D` |
+|---|---|---|---|
+| `transfer` | `["transfer", from, to, sep11?]` | `i128` or `{amount, to_muxed_id}` | `to == D` → **inbound**; `from == D` → **outbound** |
+| `mint` | `["mint", to, sep11?]` | `i128` or `{amount, to_muxed_id}` | `to == D` → inbound (issuer is the sender) |
+| `burn` | `["burn", from, sep11?]` | `i128` | `from == D` → outbound (sent to the issuer) |
+| `clawback` | `["clawback", from, sep11?]` | `i128` | `from == D` → outbound (issuer clawback) → exception (high severity) |
+| `fee` | `["fee", from]` | `i128` | ignored, except for G-account destinations later (fees reduce the XLM balance) → Beta |
+
+`transfer` where both `from` and `to` are watched destinations is recorded once, as an internal
+transfer, with both legs in one journal entry.
+
+### 4.1 Decoder contract
+
+```ts
+// packages/stellar/src/events/decoder.ts (sketch)
+export interface DecodedTransfer {
+  kind: 'transfer' | 'mint' | 'burn' | 'clawback';
+  eventId: string;            // RPC event id (TOID-based), opaque but unique
+  ledger: number;
+  ledgerClosedAt: string;     // ISO-8601 (ms precision since CAP-88)
+  txHash: string;
+  operationIndex: number;
+  eventIndex: number;         // parsed from eventId suffix (verify format in P0)
+  assetContractId: string;    // the emitting contract C…
+  from?: string;              // base address
+  to?: string;                // base address
+  amount: bigint;             // i128 → bigint, must be > 0
+  routing: AttributionKey['routing'];
+  decoderVersion: number;
+}
+
+export function decodeEvent(raw: RpcEvent): DecodeResult; // { ok: DecodedTransfer } | { skip: reason } | { error: reason }
+```
+
+- Pure function, versioned (`decoderVersion`), and tested against **recorded raw fixtures** for
+  each case (W, M, memo-id, memo-text, memo-hash, mint, burn, clawback, non-muxed, malformed).
+- Unknown shapes return `error` and are kept as raw evidence with `decode_status = 'failed'`.
+  Exception: never crash the stream on one bad event.
+- Old decoder versions stay in the codebase so historical events re-decode identically (spec §5.5).
+
+### 4.2 Security rule: only trust allow-listed contracts
+
+**Any contract can emit an event that *looks like* a transfer to our vault.** A malicious
+token can emit `["transfer", attacker, VAULT]` with `to_muxed_id = victim_customer` and a huge
+amount, without moving any real value.
+
+Therefore:
+1. An event is a deposit candidate only if its `contractId` is in the destination's **asset
+   allow-list**.
+2. For classic assets, the allow-listed contract ID MUST equal the **deterministic SAC ID**
+   derived from `(asset code, issuer, network passphrase)` (`Asset#contractId(passphrase)` in the
+   SDK, **verify name in P0**). We never trust a contract ID typed in by a user without deriving
+   it.
+3. Events from other contracts that target a destination are recorded and raise an
+   `unsupported_asset` exception (severity depends on whether real value could be involved).
+   They never produce a credit.
+4. Reconciliation (on-chain `balance()` of the real SAC) is the backstop that catches anything
+   that slipped through.
+
+## 5. Ingestion source
+
+### 5.1 `ChainSource` abstraction
+
+```ts
+export interface ChainSource {
+  network: NetworkId;
+  health(): Promise<{ latestLedger: number; oldestLedger: number }>;
+  fetch(params: { cursor?: string; startLedger?: number; filters: WatchFilter[]; limit: number }):
+    Promise<{ events: RpcEvent[]; nextCursor: string; latestLedger: number; oldestLedger: number }>;
+}
+```
+
+- **MVP:** `RpcEventSource` using `rpc.Server#getEvents`.
+- **Beta/scale:** `LedgerMetaSource`, which reads full ledger metadata (`getLedgers` from an
+  archive-capable RPC, or Galexie data lake files) and extracts events itself. It has no filter
+  limits and supports backfill of any range.
+
+### 5.2 Filter strategy (MVP)
+
+Each watched destination `D` needs:
+- `{ type: 'contract', topics: [['transfer', '*', D, '**'], ['transfer', D, '*', '**'], ['mint', D, '**'], ['burn', D, '**'], ['clawback', D, '**']] }`
+  with **no `contractIds`**, so that events from non-allow-listed contracts are also seen
+  (§4.2.3). *(verify in P0: omitted `contractIds` behaviour, and max topic arrays per filter.)*
+
+With ≤5 filters per request, the indexer batches destinations into groups and issues one
+`getEvents` call per group per poll, each with its own cursor. When the number of destinations
+makes this impractical (decision point: more than about 50 destinations per network), switch to
+`LedgerMetaSource`. Event IDs are globally unique, so both sources produce the same `chain_events`
+rows.
+
+> Alternative considered: filter by `contractIds` = allow-listed SACs (≤5) with topic
+> `['transfer', '**']`, then match destinations in memory. Rejected for MVP because it cannot
+> see unsupported assets sent to a vault, and it is capped at 5 assets.
+
+### 5.3 Polling
+
+- Poll interval: 2 s when caught up, immediate when the last page was full (`events.length ==
+  limit`).
+- Page size: 1,000 (tune after measurement).
+- The cursor is the RPC `cursor` string **plus** the last ledger seen (for gap detection).
+- Gap detection: before each poll, compare `cursor_ledger` with `health().oldestLedger`. If
+  `cursor_ledger < oldestLedger`, the stream status becomes `halted_gap` and a critical
+  exception is raised (FR-IDX-5).
+
+## 6. Vault destinations (template)
+
+See [`vault-contract.md`](vault-contract.md). Key integration points:
+- A SAC balance held by a contract needs **no trustline** and no code in the receiving contract.
+  The vault's code exists for **controlled outflows** (withdraw, pause, admin), not for receiving.
+- Deploying the template uses the business's key via the Stellar CLI or our deploy script.
+  Centrava stores only the resulting `C…` address.
+
+## 7. Reading on-chain balances (reconciliation)
+
+- Use SAC `balance(id: Address)` via `simulateTransaction` (read-only, no signature, no fee).
+  This works for both `C…` and `G…` holders. The response includes `latestLedger`.
+- Consistency: record the ledger `L` of the balance read, wait until the indexer's processed
+  ledger is ≥ `L`, then compare with ledger balances computed from postings with
+  `ledger_seq ≤ L`. Details in `ledger-and-reconciliation.md`.
+
+## 8. Dependency pinning and protocol lifecycle (spec §5.5)
+
+- Exact pins: `@stellar/stellar-sdk` `17.5.0`, `soroban-sdk` `30.0.0`, `stellar-cli` ≥ `30.0.1`.
+- Renovate opens upgrade PRs. Stellar packages are **never auto-merged**. They require the full
+  decoder fixture suite + local-network integration suite + testnet smoke test.
+- Subscribe to: stellar-protocol CAP changes, SDF developer blog, js-stellar-sdk releases, and
+  `#protocol-next` on Discord.
+- Every protocol upgrade gets a checklist issue: XDR changes, new event shapes, new address
+  types, deprecated fields.
+
+## 9. Testnet resets
+
+Testnet is periodically reset to genesis. All contracts, accounts and balances disappear, and
+ledger sequence numbers restart.
+
+- Detection: `latestLedger` < our stored cursor ledger, or the RPC's `oldestLedger` jumps
+  backwards → the stream becomes `halted_reset`.
+- Response (runbook): an operator confirms → Centrava archives that environment's testnet
+  destinations, deposits and ledger state under a `testnet_epoch` number, notifies affected orgs,
+  and starts a fresh epoch. Ledger history is kept, never deleted, and the UI marks it as a
+  previous testnet epoch.
+- The schema includes `network_epoch` on chain-derived rows from day one, so this is cheap
+  later.
+
+## 10. Phase 0 protocol proof (go/no-go)
+
+Before building the platform, scripts in `spikes/p0-protocol-proof/` (TypeScript + Stellar CLI)
+MUST demonstrate on **testnet**:
+
+1. Deploy a minimal vault contract; derive SAC IDs for native XLM and a test asset we issue.
+2. Encode W addresses for routing IDs `1001` and `1002`, and a random 63-bit ID.
+3. Send SAC `transfer`s to each W address; fetch with `getEvents`; decode `to_muxed_id`;
+   attribute each to the correct ID.
+4. Send a classic payment to a `G…` account with `MEMO_ID`, and one to an `M…` address; confirm
+   the CAP-67 event shape (for Beta).
+5. Send from the issuer (expect `mint`); send out of the vault (expect outbound `transfer`).
+6. Emit a fake "transfer" event from a custom contract to prove the §4.2 attack is filtered.
+7. Answer every **(verify in P0)** item in this document.
+8. Save all raw responses as fixtures in `packages/stellar/test/fixtures/` (committed), and
+   update the verification log.
+
+**No-go triggers:** cannot decode a routing ID reliably; event shape differs from CAP-84 in a way
+that breaks attribution; SDK encode/decode disagree with on-chain events. On no-go, stop and
+reassess before writing Phase 1 code.

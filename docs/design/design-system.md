@@ -1,0 +1,186 @@
+# Design System
+
+> **Status:** Proposed · **Implementation:** `packages/ui` (shared shadcn/ui-based components) +
+> Tailwind CSS v4 `@theme` tokens · **Accessibility target:** WCAG 2.2 AA
+> **Direction (spec §15.1):** premium fintech, restrained and modern. Quality cues from Stripe,
+> Linear, Ramp and Vercel, **without copying** their designs.
+
+## 1. Token architecture
+
+Three layers. Components use only **semantic** tokens, never raw hex values (spec §15.7).
+
+```
+primitive  (brand palette, raw values)  →  semantic (role-based, per theme)  →  component (rare overrides)
+--navy-900: #172C49                         --color-text-primary                 --button-primary-bg
+```
+
+Tokens are defined as CSS custom properties, switched by `data-theme="light|dark"` on `<html>`,
+and exposed to Tailwind v4 through `@theme inline`. The theme preference (`light`, `dark` or
+`system`) is stored per user and applied before first paint to avoid a flash.
+
+## 2. Brand palette (primitives, from spec §15.2)
+
+| Primitive | Value | Use |
+|---|---|---|
+| Navy | `#172C49` | brand, primary text (light), primary button (light) |
+| Emerald | `#16A078` | brand accent, positive **fills/icons/charts**, focus ring (light) |
+| Slate | `#64748B` | brand neutral |
+| Amber | `#E5A33D` | warning **fills/icons** |
+| Danger | `#D94B55` | error **fills/icons** |
+
+## 3. Semantic tokens: corrected for WCAG AA
+
+Contrast ratios were computed 2026-12-15. "Text" tokens are ≥ 4.5:1 on the surfaces they sit on.
+"Border-strong" (form controls) is ≥ 3:1 (WCAG 1.4.11).
+
+### 3.1 Light theme
+
+| Token | Value | Notes / contrast |
+|---|---|---|
+| `bg-canvas` | `#F7F9FC` | spec |
+| `bg-sidebar` | `#FFFFFF` | spec |
+| `bg-surface` | `#FFFFFF` | spec |
+| `bg-elevated` | `#F1F5F9` | spec |
+| `text-primary` | `#172C49` | 14.07 on surface |
+| `text-secondary` | **`#5B6B80`** | 5.44 surface · 4.97 elevated (spec's `#64748B` fails on elevated: 4.34) |
+| `border-subtle` | `#E2E8F0` | dividers and card edges only (decorative) |
+| `border-strong` | **`#7C8BA1`** | inputs, checkboxes: 3.46 on surface |
+| `accent` | `#16A078` | non-text accents, focus ring (3.32 ≥ 3:1) |
+| `success-text` | **`#0E7A5B`** | 5.31 surface · 4.77 on success tint |
+| `success-tint` | `#E7F6F1` | badge background |
+| `warning-text` | **`#9A6206`** | 5.09 surface · 4.63 on warning tint |
+| `warning-tint` | `#FDF3E3` | |
+| `danger-text` | **`#B42D38`** | 6.23 surface · 5.41 on danger tint |
+| `danger-tint` | `#FCEBEC` | |
+| `info-text` | `#2563EB` | 5.17 surface |
+| `button-primary-bg / fg` | `#172C49` / `#FFFFFF` | 14.07 |
+| `button-success-bg / fg` | `#0E7A5B` / `#FFFFFF` | 5.31 (white on spec Emerald is only 3.32 ❌) |
+| `button-danger-bg / fg` | `#B42D38` / `#FFFFFF` | 6.23 |
+
+### 3.2 Dark theme
+
+| Token | Value | Notes / contrast |
+|---|---|---|
+| `bg-canvas` | `#0B1220` | spec |
+| `bg-sidebar` | `#111B2B` | spec |
+| `bg-surface` | `#172438` | spec |
+| `bg-elevated` | `#1D2B40` | spec |
+| `text-primary` | `#F1F5F9` | 14.24 surface |
+| `text-secondary` | `#9CAFC4` | 6.94 surface · 6.35 elevated |
+| `border-subtle` | `#29384D` | decorative |
+| `border-strong` | **`#62769A`** | 3.40 surface · 3.11 elevated |
+| `accent` | **`#3CC69B`** | 7.24 surface |
+| `success-text` | **`#3CC69B`** | 6.62 elevated · 5.97 on tint |
+| `success-tint` | `#12382F` | |
+| `warning-text` | **`#F0B85A`** | 7.96 elevated · 7.40 on tint |
+| `warning-tint` | `#3A2E17` | |
+| `danger-text` | **`#F07178`** | 4.99 elevated · 5.21 on tint (spec `#D94B55` is 3.78 ❌) |
+| `danger-tint` | `#3D1E24` | |
+| `info-text` | `#60A5FA` | 6.14 surface |
+| `button-primary-bg / fg` | `#F1F5F9` / `#0B1220` | high contrast, calm |
+
+Rule: **status is never conveyed by colour alone.** Every status has a label and an icon
+(spec §15.6).
+
+## 4. Typography (spec §15.5)
+
+| Role | Font | Size / line-height | Weight |
+|---|---|---|---|
+| Display (marketing, empty states) | Inter | 28/36 | 600 |
+| Page title | Inter | 22/30 | 600 |
+| Section title | Inter | 16/24 | 600 |
+| Body | Inter | 14/20 | 400 |
+| Body strong | Inter | 14/20 | 500 |
+| Label / caption | Inter | 12/16 – 13/18 | 500 |
+| Code, hashes, addresses, IDs | Geist Mono | 13/20 | 400 |
+| Amounts | Inter, `font-variant-numeric: tabular-nums` | inherit | 500 |
+
+Fonts are self-hosted through `next/font` (no third-party requests; good for privacy and
+performance).
+
+## 5. Space, shape, elevation, icons
+
+- Spacing scale (4 px base): `1=4, 2=8, 3=12, 4=16, 6=24, 8=32, 12=48`.
+- Radius: inputs and buttons `8`, cards `12`, modals and sheets `14`, badges `6`, pills `999`.
+- Elevation: `0` flat (default); `1` cards on canvas (subtle 1 px border, no shadow); `2` popovers
+  and menus; `3` modals. Shadows are soft and low-opacity. In dark theme, rely on surface
+  lightness instead of shadows.
+- Icons: Lucide, 16 (inline), 18 (buttons), 20 (navigation), `stroke-width: 1.75`.
+- Density: comfortable by default. Tables offer a "compact" toggle (row height 40 → 32).
+
+## 6. Motion
+
+Short and functional: 120–180 ms, ease-out, for hover, press, drawers and toasts. No decorative
+animation on financial data. Respect `prefers-reduced-motion`. Numbers never "count up".
+
+## 7. Financial display rules (spec §14.5)
+
+| Element | Rule |
+|---|---|
+| Amounts | right-aligned in tables, tabular numerals, **full precision** in detail views (`125.0000000 USDC`). Lists may trim trailing zeros but never round significant digits; the tooltip shows the exact value. Always show the asset symbol next to the number. |
+| Negative / debit | explicit `−` sign plus context ("Outflow"). Red is never the only signal. |
+| Addresses & hashes | Geist Mono; middle-truncated in tables (`CDLZ…CYSC`) with copy button and full-value tooltip; full in detail views; link to an explorer with an external-link icon |
+| Timestamps | relative in lists ("2 min ago") with absolute tooltip; detail views show local time **and** UTC (`15 Dec 2026, 15:51:05 IST · 10:21:05 UTC`) |
+| Environment | Testnet: a persistent top band ("Testnet · test assets only · no real value") in warning tint, plus the environment pill in the switcher. Mainnet: neutral pill with a lock icon; any destructive dialog repeats "Mainnet". |
+| Demo data | any sample or seeded data is labelled "Sample data" (spec §14.3) |
+
+## 8. Status vocabulary (single source: `packages/ui/src/status.ts`)
+
+| Status | Label | Icon (Lucide) | Tone | Explanation (tooltip / docs) |
+|---|---|---|---|---|
+| deposit `credited` | Credited | `circle-check` | success | Funds arrived on-chain and were added to the customer's balance in the ledger. |
+| deposit `unmatched` | Unmatched | `circle-help` | warning | Funds arrived on-chain but could not be safely assigned to a customer. They are held in suspense for review. |
+| deposit `failed` | Failed | `circle-x` | danger | Centrava could not process this event. Funds are not credited. See the exception. |
+| reconciliation `reconciled` | Reconciled | `scale` | success | Included in a reconciliation run where on-chain holdings matched the ledger. |
+| reconciliation `unreconciled` | Not yet reconciled | `clock` | neutral | Not covered by a completed reconciliation run yet. |
+| reconciliation `discrepancy` | Discrepancy | `triangle-alert` | danger | A reconciliation run covering this record found a mismatch. |
+| exception `open` / `investigating` / `resolved` / `dismissed` | as named | `circle-dot` / `search` / `check` / `minus-circle` | warning / info / success / neutral | |
+| webhook delivery `succeeded` / `failed_retrying` / `dead` | Delivered / Retrying / Failed permanently | `check` / `refresh-cw` / `octagon-x` | success / warning / danger | |
+| indexer `running` / `lagging` / `halted` | Healthy / Delayed / Stopped | `activity` / `timer` / `octagon-alert` | success / warning / danger | |
+
+## 9. Component inventory
+
+Built on shadcn/ui primitives (Radix-based, accessible), restyled with our tokens. Domain
+components live in `packages/ui/src/domain/`.
+
+| Component | Purpose | Key requirements |
+|---|---|---|
+| `AppShell`, `AppSidebar`, `TopBar` | layout | collapsible sidebar, skip-to-content link, landmarks |
+| `OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner` | context | environment always visible; switching confirms if it would discard form input |
+| `CommandMenu` (⌘K) | navigation and search by ID or hash | paste a `dep_…`, tx hash, `W…` or `C…` to jump directly |
+| `StatCard` | KPI tiles | value, label, delta vs previous period, "as of ledger N", loading skeleton |
+| `DataTable` (TanStack Table) | all lists | server-side pagination, sorting and filters; column visibility; sticky header; empty, loading and error states; keyboard row navigation |
+| `FilterBar`, `DateRangePicker` | filtering | filters reflected in the URL (shareable) |
+| `StatusBadge` | statuses | from §8 only |
+| `AmountDisplay` | money | raw + decimals → exact string; asset symbol; tooltip with raw units |
+| `AssetBadge` | asset identity | symbol, issuer domain if known, "unverified" warning for non-derived contracts |
+| `AddressDisplay`, `HashDisplay` | chain identifiers | truncation, copy, explorer link, type label (W/M/C/G) |
+| `EventTimeline` | deposit lifecycle | each step with timestamp and evidence link |
+| `EvidencePanel` | raw chain evidence | decoded fields + raw XDR (collapsible) + decoder version |
+| `LedgerEntryTable` | postings | debit/credit columns, balanced check indicator |
+| `ReconciliationCard` | run summary | on-chain vs ledger vs diff, components |
+| `ExceptionCard` | exception summary | severity, age, subject link, actions by permission |
+| `SecretReveal` | API key / webhook secret | shown once, copy, "I have stored it" confirmation, cannot reopen |
+| `CodeSnippet` | code samples | language tabs (cURL, Node, SDK); key placeholders; copy |
+| `WebhookEndpointForm`, `DeliveryLog` | webhooks | event-type picker, test send, attempt timeline |
+| `ConfirmActionDialog` | sensitive actions | type-to-confirm for destructive actions; re-auth for owner-level actions |
+| `EmptyState`, `ErrorState`, `StaleDataNotice` | states | every data view has all of them (spec §14.5) |
+| `PermissionGate` | UI visibility | hides or disables actions without permission (server still enforces) |
+
+## 10. Data visualisation
+
+- Recharts, themed by tokens. Charts are secondary to tables: deposits over time, by asset, and
+  unmatched rate.
+- Categorical palette starts with Navy, Emerald, a muted blue and a muted violet, validated in
+  both themes. Never encode status *only* by chart colour.
+- Every chart has a text alternative (summary sentence or data table toggle).
+
+## 11. Accessibility checklist (per component and page)
+
+- [ ] Keyboard reachable and operable; visible focus ring (`accent`, 2 px, 2 px offset).
+- [ ] Contrast per §3; verified in both themes (automated with axe in Playwright).
+- [ ] Labels for all inputs; errors announced (`aria-live="polite"`); `aria-describedby` for help text.
+- [ ] Tables use proper `<th scope>`; sortable headers announce their state.
+- [ ] Dialogs trap focus and restore it on close; `Esc` closes non-destructive dialogs.
+- [ ] Target size ≥ 24×24 px (WCAG 2.2 2.5.8).
+- [ ] Works at 200 % zoom and 1024 px width.

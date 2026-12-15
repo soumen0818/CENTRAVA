@@ -1,0 +1,104 @@
+# Threat Model
+
+> **Status:** v0.1 (design-time) · **Method:** STRIDE per component + abuse cases · **Review:**
+> before Beta, before the mainnet gate, and after any architecture change.
+> Security is a product requirement, not a final sprint task (spec §16).
+
+## 1. Assets we protect
+
+| Asset | Why it matters |
+|---|---|
+| Ledger integrity (balances, journal) | Businesses credit their users based on it. Corruption means real financial loss for them. |
+| Attribution correctness | Mis-attribution moves value to the wrong customer. |
+| Tenant data isolation | Customer lists and volumes are commercially sensitive. |
+| API keys and webhook secrets | Allow impersonation of the business or forged notifications. |
+| Webhook delivery integrity | Forged webhooks could trigger merchant credits. |
+| Availability of ingestion | Delays cause support load; gaps beyond retention risk missed deposits. |
+| Audit trail | Needed for investigations and trust. |
+
+**Not in scope by design:** private keys controlling funds. Centrava holds none (ADR-0003). This
+removes the highest-impact threat class. Keep it that way.
+
+## 2. Actors
+
+External attacker · malicious tenant (signed-up user attacking other tenants) · compromised
+merchant endpoint · malicious token or contract author on Stellar · compromised or faulty RPC
+provider · insider with database access · compromised dependency (supply chain) · curious
+self-hoster misconfiguring the deployment.
+
+## 3. Data flow (security view)
+
+```mermaid
+flowchart LR
+  subgraph internet[Untrusted]
+    B[Browser]; M[Merchant server]; X[Attacker]; T[Token contracts]; R[RPC provider]
+  end
+  subgraph platform[Centrava trust zone]
+    WEB[web]; API[api]; IDX[indexer]; WRK[worker]; DB[(Postgres)]
+  end
+  B -->|TLS, session cookie, CSRF| WEB --> API
+  M -->|TLS, API key| API
+  API --> DB
+  IDX -->|JSON-RPC| R
+  T -.events via chain.-> R
+  IDX --> DB
+  WRK --> DB
+  WRK -->|HTTPS, SSRF guard, signed| M
+```
+
+## 4. STRIDE analysis
+
+| # | Threat | Component | Mitigation | Status |
+|---|---|---|---|---|
+| S1 | Credential stuffing or phishing of dashboard users | auth | Better Auth rate limits, breached-password check (HIBP k-anonymity) *(verify plugin)*, TOTP 2FA, org-enforced 2FA, session revocation, login notifications (Beta) | planned P5 |
+| S2 | Stolen API key used from attacker infrastructure | api | prefixed keys + GitHub secret scanning partner program (post-launch), last-used display, instant revoke, scoped permissions, optional IP allow-list (Beta), expiry | planned P5 |
+| S3 | **Forged deposit via fake token events** (malicious contract emits `transfer` to our vault with a victim's routing ID) | indexer | only allow-listed contract IDs count; classic-asset contract IDs are derived deterministically from code + issuer + passphrase; reconciliation R1 backstop | **critical**, P3/P4 |
+| S4 | Forged webhooks to merchants | merchant side | Standard Webhooks HMAC signatures, timestamp tolerance, SDK verification helper, docs warn to verify raw body | P6 |
+| S5 | RPC provider returns fabricated or stale events | indexer | verify network passphrase at start; sanity checks (ledger monotonicity, close-time plausibility); reconciliation against `balance()`; mainnet: cross-check a second provider for balance reads (Phase 12) | P4 / P12 |
+| T1 | Tampering with ledger rows (bug or insider) | db | immutable triggers, revoked UPDATE/DELETE grants, balanced-entry constraint, reconciliation R2, audit log; later: hash-chained journal entries for tamper evidence | P2 |
+| T2 | Mass assignment or parameter tampering (changing `org_id`, `customer` across tenants) | api | Zod strict schemas (unknown keys rejected); org and env from auth context only, never from the body; RLS `WITH CHECK` | P5 |
+| T3 | Replay or double-processing causing double credit | indexer | DB unique constraints (three levels), idempotent processing, property tests | P4 |
+| R1 | Operator denies a manual attribution or key revocation | api | append-only audit log with actor, IP, request ID; exception trails | P5 |
+| I1 | **Cross-tenant data leak** (IDOR) | api / db | service-layer scoping + RLS with `FORCE`; 404 for foreign IDs; automated cross-tenant test suite over every endpoint | **critical**, P5 |
+| I2 | Secrets in logs or error reports | all | Pino redaction paths (`authorization`, `*secret*`, `cookie`, `idempotency-key`?); no request-body logging on auth routes; Sentry/OTel scrubbing | P1 |
+| I3 | Webhook secret disclosure from DB dump | db | AES-256-GCM envelope encryption with KEK outside DB (KMS / env) | P6 |
+| I4 | Enumeration of customers via routing IDs | api / chain | random 63-bit routing IDs; addresses only returned to authorised callers. On-chain events are public by nature; we document that business volume is publicly observable on Stellar. | P3 |
+| D1 | API flooding / expensive queries | api | rate limits, pagination caps, query timeouts (`statement_timeout`), indexes | P5 |
+| D2 | Webhook endpoint that tarpits (slow responses) | worker | 10 s timeout, per-endpoint concurrency cap, auto-disable | P6 |
+| D3 | Event flood to a vault (dust attack: thousands of tiny transfers) | indexer | processing is O(1) per event; batching; per-destination unmatched-exception **deduplication and aggregation**; optional minimum-amount threshold for creating exceptions (still ledgered) | P4 / Beta |
+| D4 | RPC outage beyond retention → missed events | indexer | retention-headroom alerting, halt on gap, backfill path, second RPC provider | P4 / Beta |
+| E1 | Privilege escalation via role changes | api | only owner can grant owner/admin; cannot demote last owner; re-auth for role changes; audit | P5 |
+| E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests | **critical**, P6 |
+| E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge` *(verify option name)*, Renovate with review, no auto-merge for runtime deps, `npm audit`/OSV scanning, CodeQL, pinned GitHub Actions by SHA, SBOM, provenance | P1 |
+| E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | P1 / P10 |
+
+## 5. Vault contract threats (template)
+
+| Threat | Mitigation |
+|---|---|
+| Unauthorized withdrawal | `require_auth` + role check on operator; tests for every unauthorized path |
+| Admin key compromise | recommend multisig admin; two-step admin transfer; pauser role separate |
+| Malicious upgrade | admin-only upgrade; recommend timelock + multisig; publish Wasm hashes |
+| Withdrawal of an unexpected token | token allow-list |
+| Muxed address in storage key | host rejects it (CAP-84); covered by test |
+| State archival making the vault unusable | TTL extension guidance + monitoring *(verify P0)* |
+
+## 6. Abuse cases specific to deposits
+
+1. **Wrong-customer credit through memo typo.** Mitigated by random sparse routing IDs, so a typo
+   becomes unmatched (spec-review B3).
+2. **Customer claims "I deposited but was not credited".** Evidence trail: search by tx hash
+   shows exactly what Centrava saw and why.
+3. **Attacker sends to a disabled address hoping to be credited.** Disabled addresses go to
+   suspense and an exception.
+4. **Same on-chain event watched by two orgs.** Global unique constraint on destination address
+   per network.
+5. **Operator attributes suspense funds to a colluding customer.** Reason required, audit log,
+   approval above threshold (Beta), and periodic review report of manual attributions.
+
+## 7. Residual risks (accepted for MVP, documented)
+
+- Single RPC provider on testnet (SDF public endpoint). Acceptable for testnet.
+- No independent penetration test or contract audit yet. Must be completed before the mainnet
+  gate.
+- On-chain privacy: deposit amounts and destinations are public on Stellar by design.

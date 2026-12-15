@@ -1,0 +1,110 @@
+# Observability and Runbooks
+
+> **Status:** Proposed · **Related:** indexer-and-processing §8 (metrics), spec §16.1.6
+
+## 1. Signals
+
+| Signal | Tool | Standard |
+|---|---|---|
+| Logs | Pino → stdout (JSON) → platform log store | fields: `time, level, service, env, request_id, trace_id, org_id, environment, msg, err` |
+| Metrics | prom-client → `/metrics` (internal port) → Prometheus-compatible backend | names `centrava_*`, low-cardinality labels (never `org_id` on high-volume metrics) |
+| Traces | OpenTelemetry → OTLP collector (optional) | `traceparent` propagated api → db; indexer spans per batch |
+| Errors | Sentry (optional) | scrubbed, sampled |
+| Uptime | external HTTP checks on `/readyz` + public status page (Beta) | |
+
+**Log levels:** `error` = needs human attention; `warn` = degraded but self-healing; `info` =
+lifecycle and business events (deposit credited: IDs only, never secrets or full payloads);
+`debug` = off in production.
+
+**Redaction paths (Pino):** `req.headers.authorization`, `req.headers.cookie`, `*.secret`,
+`*.password`, `*.api_key`, `*.token`, `webhook.secret*`, `res.headers["set-cookie"]`.
+
+## 2. Service level objectives (internal targets, not customer SLAs)
+
+| SLO | Target (testnet MVP) |
+|---|---|
+| API availability (non-5xx) | 99.5 % monthly |
+| Ingest freshness: lag < 60 ledgers | 99 % of minutes |
+| Deposit credited within 30 s of ledger close | 99 % |
+| Webhook first attempt within 10 s of credit | 99 % |
+| Reconciliation runs with `matched` (no real discrepancy) | 100 % |
+
+We do **not** publish these as an SLA (spec §16.4).
+
+## 3. Alerts
+
+| Alert | Condition | Severity |
+|---|---|---|
+| IndexerStreamHalted | any `centrava_stream_status{status=~"halted_.*"}` | **page** |
+| IndexerLagHigh | lag > 60 ledgers for 5 min | page |
+| RetentionHeadroomLow | headroom < 17,280 ledgers (~1 day) | page |
+| ProcessorFailures | `failed` events > 0 in 10 min | ticket (page if > 10) |
+| ReconciliationDiscrepancy | any run with `discrepancy` | page |
+| WebhookFailureRate | org-agnostic failure rate > 50 % for 15 min | ticket |
+| API5xxRate | > 2 % for 5 min | page |
+| DBConnectionsSaturated | > 85 % of pool for 10 min | ticket |
+| BackupMissing | no successful backup in 26 h | page |
+
+Every alert links to its runbook section below.
+
+## 4. Runbooks
+
+Each runbook: **Symptoms → Impact → Diagnosis → Mitigation → Resolution → Follow-up.**
+
+### RB-01 Indexer stream halted: retention gap
+- **Symptoms:** `halted_gap`; critical exception `indexer_gap`.
+- **Impact:** deposits after the cursor are not being recorded; risk of permanent miss if not
+  backfilled.
+- **Diagnosis:** compare `cursor_ledger` with RPC `getHealth().oldestLedger`. Check how long the
+  indexer was down and why.
+- **Mitigation:** do **not** move the cursor forward. Try an RPC provider with longer retention
+  for the missing range.
+- **Resolution:** run a backfill stream for `[cursor_ledger, oldestLedger]` (Beta tooling; MVP:
+  manual via archive provider) → reconcile affected destinations → resolve the exception with
+  notes.
+- **Follow-up:** post-incident review; check headroom alerts fired as expected.
+
+### RB-02 Indexer lag high
+Check RPC latency and error metrics → switch to the fallback RPC URL → check DB contention
+(`pg_stat_activity`) → check processor `pending` backlog. Never run two active ingesters
+manually; the lease handles failover.
+
+### RB-03 Testnet reset detected
+Confirm with SDF announcements → start a new network epoch (admin command) → notify affected
+orgs → archive previous-epoch data (never delete) → re-register destinations (orgs redeploy
+vaults).
+
+### RB-04 Reconciliation discrepancy
+1. Open the item: which side differs (R1 chain vs ledger, or R2 identity)?
+2. R1 with chain > ledger: likely missed inbound. Search chain events for the destination since
+   the last matched run; check `failed` / `ignored` chain events; check retention gaps.
+3. R1 with chain < ledger: likely missed outflow, clawback, or a fake credit. Check
+   `unsupported_asset` exceptions and outflow indexing.
+4. R2 failure: **severity critical**. Ledger integrity issue. Freeze manual ledger actions; escalate.
+5. Fix the root cause (decoder fix → replay). Re-run reconciliation. Document in the exception.
+
+### RB-05 Webhook endpoint failing
+Inspect delivery attempts (status codes, errors). If `ssrf_blocked`, the customer configured a
+private URL. If 4xx, it is likely a signature verification bug on the customer side: point them
+to the docs and test-event tool. Retry after the fix.
+
+### RB-06 Leaked API key
+Revoke immediately → search logs by `key_id` for usage since creation → identify affected
+resources → notify the org owner with findings → recommend rotation of related secrets.
+
+### RB-07 Database restore
+Follow provider PITR procedure to a new instance → verify migrations version → point services
+(read-only first) → run reconciliation for all destinations → re-ingest from chain where within
+retention → switch traffic → post-incident review.
+
+### RB-08 Suspected fake-token or dust attack
+Exceptions spike for one destination → confirm the emitting contract is not allow-listed →
+confirm no credits were created → enable exception aggregation for that destination → inform
+the org.
+
+## 5. Incident process (lightweight)
+
+Severity: **SEV1** (wrong balances / data leak / ingestion stopped > 30 min), **SEV2**
+(degraded: lag, webhook failures), **SEV3** (minor). One incident lead; a timeline in the
+incident issue; status page update for SEV1/2 (Beta); blameless post-incident review within
+5 business days for SEV1/2, with action items tracked.

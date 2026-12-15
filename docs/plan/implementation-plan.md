@@ -1,0 +1,295 @@
+# Implementation Plan
+
+> **Status:** Proposed · **Updated:** 2026-12-15 · **Team:** founder + Claude (implementing agent)
+> **How to use:** work phase by phase. Each task has an ID (`P4-T03`), dependencies, deliverables
+> and acceptance criteria (AC). A task is done only when its AC and the global Definition of Done
+> ([coding-standards §8](../engineering/coding-standards.md#8-definition-of-done-every-task))
+> are met. Execution rules for the agent: [`agent-playbook.md`](agent-playbook.md).
+> **No dates.** Phases end when their **exit criteria** are met, not when time runs out (spec-review
+> B12).
+
+## Overview
+
+```mermaid
+flowchart LR
+  P0[P0 Protocol proof<br/>GO / NO-GO] --> P1[P1 Foundation]
+  P1 --> P2[P2 Core domain<br/>db + ledger]
+  P1 --> P3[P3 Stellar layer<br/>codec, decoder, vault]
+  P2 --> P4[P4 Indexer]
+  P3 --> P4
+  P2 --> P5[P5 API]
+  P4 --> P6[P6 Webhooks]
+  P5 --> P6
+  P5 --> P7[P7 Dashboard]
+  P4 --> P8[P8 Reconciliation<br/>+ exceptions]
+  P5 --> P8
+  P6 --> P9[P9 SDK, docs, sample app]
+  P7 --> P10[P10 Hardening<br/>MVP release]
+  P8 --> P10
+  P9 --> P10
+  P10 --> P11[P11 Beta]
+  P11 --> P12[P12 Mainnet gate]
+  D[Track D: customer discovery<br/>founder, continuous] -.informs.-> P11
+```
+
+| Phase | Outcome | Exit criteria (summary) |
+|---|---|---|
+| **P0** | Protocol assumptions proven on testnet | All "(verify in P0)" items answered; fixtures recorded; GO decision written |
+| **P1** | Working monorepo, CI, local stack | `pnpm dev:infra && pnpm dev` runs; CI green; OSS files in place |
+| **P2** | Database schema + ledger domain | migrations, RLS, immutability and balance constraints tested; ledger property tests pass |
+| **P3** | Stellar package + vault contract | codec/decoder fixtures pass; vault tests pass; local-network integration test passes |
+| **P4** | Indexer end to end | deposits credited from real local-network transfers; replay, restart and gap tests pass |
+| **P5** | API with auth, RBAC, keys, core resources | OpenAPI generated; cross-tenant suite passes; idempotency works |
+| **P6** | Signed, retried webhooks + event log | Standard Webhooks vectors pass; SSRF suite passes; retries keep event ID |
+| **P7** | Dashboard for operations and developers | all MVP pages with all states; Playwright + axe pass in both themes |
+| **P8** | Reconciliation + exception workflows | injected mismatch detected; exception lifecycle works in API and UI |
+| **P9** | SDK, docs site, sample app, quick start | a fresh developer reaches a credited deposit in < 15 min using docs only |
+| **P10** | Testnet MVP released | PRD §7 Definition of Done fully checked; demo recorded |
+| **P11** | Beta for pilots | M/memo strategies, manual attribution, payouts recording, exports, scheduled reconciliation, backfill |
+| **P12** | Mainnet readiness | gate checklist complete (security reviews, drills, legal) |
+
+---
+
+## Track D — Customer discovery (founder-led, runs in parallel from day one)
+
+| ID | Task | AC |
+|---|---|---|
+| D-T01 | Write the interview guide from spec §3.5 questions; add W-vs-M-vs-memo questions ("Do your users deposit from exchanges? Which wallets?") | guide in `docs/research/discovery/interview-guide.md` |
+| D-T02 | Run ~10 interviews (Stellar wallet devs, PSPs, exchanges, treasury teams) | anonymised notes in `docs/research/discovery/` (no personal data in the public repo; keep raw notes private) |
+| D-T03 | Synthesise: pain severity, current solutions, blockers (custody, compliance, uptime), willingness to integrate an external or open-source service | synthesis doc; updates to vision §5 hypotheses |
+| D-T04 | Secure 3 pilot interests, 1–2 integration commitments | list (private) + public anonymised summary |
+| D-T05 | Run trademark and domain checks (brand.md §4) | checklist completed with dates |
+
+Discovery results can re-order Beta (P11) priorities. They do not block P0–P10.
+
+---
+
+## P0 — Protocol proof and decisions (GO / NO-GO)
+
+**Goal:** prove the spec's Day-3 checkpoint (spec §18) and answer every "(verify in P0)" item
+before investing in the platform. Work in `spikes/p0-protocol-proof/` (throwaway quality, but
+committed).
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P0-T01 ✅ | Founder confirms decisions D1, D2 in spec-review Part C (D1, D2 confirmed 2026-12-16; D4 confirmed 2026-12-15; D3 deferred to before the repo goes public) | — | ADRs 0003, 0004 set to Accepted or replaced |
+| P0-T02 | Initialise git repo, `.gitignore`, root README already present, `CLAUDE.md`; first commit of docs | — | repo on GitHub (private until the founder decides to open it) |
+| P0-T03 | Spike setup: TS script project with pinned `@stellar/stellar-sdk@17.5.0`; stellar-cli ≥ 30.0.1 installed; testnet identities funded by friendbot | P0-T02 | `pnpm spike:setup` prints funded addresses |
+| P0-T04 | Issue a test asset (`CTEST`) from a test issuer; deploy its SAC; derive SAC IDs for native XLM and `CTEST` with the SDK and compare with on-chain IDs | P0-T03 | derived ID == deployed ID for both |
+| P0-T05 | Write and deploy a minimal vault (Rust, soroban-sdk 30.0.0) with `__constructor(admin)` + `withdraw`; check OpenZeppelin Stellar Contracts availability and compatibility | P0-T03 | contract `C…` on testnet; notes on the OZ library in verification log |
+| P0-T06 | Encode W addresses for IDs 1001, 1002, random 63-bit, `2^63−1`; send SAC transfers of different amounts to each | P0-T04, T05 | 4 successful transactions |
+| P0-T07 | Fetch with `getEvents` (filter: topics with vault address, no `contractIds`); decode `to`, `to_muxed_id`, amount; attribute to the correct ID; **record raw responses as fixtures** | P0-T06 | each transfer maps to the right ID; fixtures saved; answers: 4th-topic presence, omitted-`contractIds` behaviour, max topic arrays per filter, event ID format → `event_index` parsing |
+| P0-T08 | Send classic payment with `MEMO_ID` to a G account and a payment to an `M…` address; record event shapes (for Beta) | P0-T03 | fixtures + confirmation of CAP-67 memo → `to_muxed_id` |
+| P0-T09 | Issuer sends to W (expect `mint`); vault withdraws (expect outbound `transfer`); failed transaction attempt (confirm no transfer event) | P0-T06 | fixtures; failed-tx behaviour documented |
+| P0-T10 | Fake-token attack: deploy a custom contract that emits `["transfer", X, VAULT]` with `to_muxed_id`; confirm our filter logic would reject it (not allow-listed) | P0-T07 | fixture + note |
+| P0-T11 | Measure ledger close times (sample 1,000 ledgers); cite SDF's finality documentation; record `getHealth` retention on SDF testnet RPC | P0-T03 | numbers in verification log |
+| P0-T12 | Check state-archival/TTL behaviour for the vault instance and SAC balances (auto-restore since CAP-66?) | P0-T05 | documented guidance for vault README |
+| P0-T13 | Write the **P0 report**: answers, surprises, required doc updates, GO/NO-GO | all | `docs/research/p0-report.md`; affected docs updated in the same PR |
+
+**Exit:** GO decision recorded. On NO-GO: stop, discuss, and revise architecture docs before P1.
+
+---
+
+## P1 — Repository foundation
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P1-T01 | Monorepo scaffold: pnpm workspace, Turborepo, `packages/config` (tsconfig bases with strict flags, Biome config, Vitest preset), `.nvmrc` (Node 26), `packageManager` pin, TypeScript 6.0.x | P0 | `pnpm install && pnpm build` succeeds on empty packages |
+| P1-T02 | Create all apps and packages as skeletons per repository-structure (each with `package.json`, `tsconfig`, `src/index.ts`, one passing test) | T01 | `pnpm test` runs one test per package |
+| P1-T03 | NestJS app skeletons (api, indexer, worker) with health endpoints; Next.js 16 skeletons (web, docs) | T02 | all start with `pnpm dev`; `/healthz` returns 200 |
+| P1-T04 | `packages/core/env`: Zod-validated env loader; `.env.example` with every variable (placeholders) | T02 | missing or placeholder secret → process exits with clear message (test) |
+| P1-T05 | `packages/observability`: Pino logger factory with redaction, request-ID middleware, prom-client registry, optional OTel bootstrap | T03 | log redaction test passes; `/metrics` exposed on internal port |
+| P1-T06 | Docker: multi-stage Dockerfiles per app (non-root, slim); `infra/compose/docker-compose.yml` with `postgres:18` + Stellar quickstart (pinned digest), health checks | T03 | `pnpm dev:infra` brings up healthy containers |
+| P1-T07 | Quality gates: Biome, dependency-cruiser boundary rules, knip, lefthook (format, lint-staged, gitleaks), commitlint | T02 | violating import fails `pnpm lint`; commit with bad message rejected |
+| P1-T08 | GitHub Actions `ci.yml` (lint, typecheck, unit, build), `codeql.yml`, `scorecard.yml`; actions pinned by SHA; Renovate config (group updates, no auto-merge for runtime deps, Stellar packages flagged) | T07 | CI green on PR |
+| P1-T09 | OSS files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and PR templates, `CODEOWNERS`, DCO check | P0-T01 | files present; CI checks DCO. LICENSE file(s) and the SPDX header check are added once D3 is decided, before the repo goes public |
+| P1-T10 | Update root README "Getting started"; finalise `local-development.md` to match reality | all | a fresh clone follows the README to a running stack |
+
+**Exit:** fresh clone → running stack in < 10 min; CI green; all OSS files present.
+
+---
+
+## P2 — Core domain: core, db, ledger
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P2-T01 | `packages/core`: TypeID helpers (prefix registry from data-model §5), UUIDv7, `RawAmount` + exact `formatAmount`/`parseAmount`, `DomainError` + error codes, `Result` type | P1 | property tests: format/parse round-trip for random i128 + decimals 0–18; wrong-prefix IDs rejected |
+| P2-T02 | `packages/db`: Drizzle setup with `pg`; DB roles (`owner`, `app`, `system`, `readonly`) migration; `tenantTx(principal, fn)` helper setting transaction-local RLS context; `systemTx(fn)` | P1 | integration test: queries without context fail closed |
+| P2-T03 | Schema + migrations: organizations extension fields, assets, destinations, destination_assets, customers, deposit_addresses (data-model §4.2–4.3) with RLS policies | T02 | cross-tenant RLS tests on each table; unique constraints tested |
+| P2-T04 | Schema: indexer_streams, chain_events, replay_requests, deposits, outflows (§4.4–4.5) | T02 | unique event-key constraints tested; `network_epoch` present |
+| P2-T05 | Schema: ledger_accounts, journal_entries, ledger_postings + `postings_balanced` deferred trigger + immutability triggers + grants (§4.6, ledger doc §4) | T02 | unbalanced entry rolls back at commit; UPDATE/DELETE on postings fails for all app roles |
+| P2-T06 | Schema: exceptions, exception_events, reconciliation_runs/items, api_keys, webhook tables, outbox_events, idempotency_keys, audit_logs (+ immutability) (§4.7–4.10) | T02 | migration applies cleanly; audit immutability tested |
+| P2-T07 | `packages/ledger`: account keys, entry builders (deposit_credit, deposit_suspense, outflow_detected, internal_transfer), `assertBalanced`, balance math, `reconcile()` pure function (R1–R3) | P2-T01 | fast-check: random event sequences → Σ postings = 0 per asset; R2 always holds; worked example from ledger doc reproduces exactly |
+| P2-T08 | Ledger persistence in `packages/db`: `postJournalEntry(tx, draft)`, lazy account creation (unique scope), `balanceOf(account, asOfLedger?)` | T05, T07 | concurrent posting test (10 parallel tx) → correct balances, no deadlocks |
+| P2-T09 | Seeds: demo org with clearly labelled sample data; test factories | T03–T06 | `pnpm db:seed` idempotent |
+| P2-T10 | Migration CI job: apply all migrations to a fresh DB + previous release snapshot | T03–T06 | runs in CI |
+
+**Exit:** all schema, RLS, constraint and ledger tests green.
+
+---
+
+## P3 — Stellar layer: codec, decoder, sources, vault
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P3-T01 | `packages/stellar/network`: network config (passphrases, RPC URLs), startup check of `getNetwork` passphrase | P1 | mismatch → error (test with mock RPC) |
+| P3-T02 | `strkey`: wrappers over SDK (`encodeMuxedContractAddress`, `StrKey.decodeMuxedContract`, `extractBaseAddress`, M equivalents); bigint-only API | P0 | golden fixtures for ids 0, 1, 1001, 2^53+1, 2^63−1, 2^64−1; invalid checksum/version/length rejected |
+| P3-T03 | Routing strategies: `muxed_contract` (MVP) + interfaces for `muxed_account`, `memo_id`; random ID allocator (CSPRNG, range [1, 2^63−1]) | T02 | allocator distribution test; never returns 0 or > 2^63−1 |
+| P3-T04 | SAC ID derivation helper and asset verification (derived ID == contract ID) | P0-T04 | fixtures for XLM + CTEST on testnet and local |
+| P3-T05 | Event decoder v1 (`decodeEvent`): transfer/mint/burn/clawback; routing kinds u64/text/bytes/none; tolerant of 3 or 4 topics per P0 findings; returns ok/skip/error | P0-T07..T10 | 100 % of P0 fixtures decode to expected results (snapshot tests); malformed → error, no throw |
+| P3-T06 | `ChainSource` interface + `RpcEventSource` (getEvents, pagination, filter batching ≤ 5 filters, retries with backoff, `health()`) + `FakeChainSource` for tests (programmable gaps, duplicates, delays) | T01 | unit tests with recorded responses; fake supports all reliability scenarios |
+| P3-T07 | Vault contract (`contracts/centrava-vault`): interface per vault-contract §3, roles, allow-list, pause, withdraw (MuxedAddress `to`), events, upgrade, two-step admin | P0-T05 | contract test list (testing-strategy §2.1) all pass; clippy clean |
+| P3-T08 | Vault reproducible build + deploy scripts (`pnpm stellar:deploy-vault`), README with key-custody guidance and "unaudited" notice | T07 | Wasm hash stable across two clean builds |
+| P3-T09 | Local-network integration test: deploy vault → SAC transfer to W → `RpcEventSource` fetch → decode → expected routing ID | T05–T08 | runs in CI against quickstart container |
+| P3-T10 | Publish-ready packaging for `@centrava/stellar` (Apache-2.0, tsup, README) (publish later) | T02–T06 | `pnpm pack` produces a valid tarball |
+
+**Exit:** codec, decoder and vault proven against local network and P0 testnet fixtures.
+
+---
+
+## P4 — Indexer
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P4-T01 | Stream manager: load streams per network; advisory-lock lease with renewal; standby takeover | P2, P3 | two instances → exactly one ingests (test); kill active → standby takes over |
+| P4-T02 | Stage 1 ingest: fetch → TX1 (insert chain_events `ON CONFLICT DO NOTHING` + optimistic cursor update) → NOTIFY | T01 | duplicate pages produce no duplicate rows; crash before/after commit tests |
+| P4-T03 | Gap and reset detection: compare cursor with `oldestLedger`, detect backwards ledgers; halt stream + platform exception | T02 | FakeChainSource scenarios pass; never skips |
+| P4-T04 | Destination watch set: build filters from active destinations per network; refresh on change (LISTEN/NOTIFY or polling) | T02 | new destination watched within 10 s |
+| P4-T05 | Stage 2 processor: claim pending events in chain order; TX2 per event; decode → validate (allow-list, amount, destination status) → attribute → deposit/outflow insert → ledger entry → exceptions → outbox → mark processed | T02, P2-T08 | happy path, unmatched (no id / unknown id / disabled address), unsupported asset, outflow, internal transfer, all tested with real Postgres |
+| P4-T06 | Poison-event handling: attempts counter, `failed` after N, exception, continue | T05 | one bad event does not block later events |
+| P4-T07 | Replay service: mark range pending (audited `replay_requests`), divergence detection by decoder version → `replay_divergence` exception | T05 | replaying a range twice changes no balances; divergence test |
+| P4-T08 | Metrics + `/readyz` per indexer-and-processing §8 | T02, T05 | metrics visible; readiness reflects lease + lag |
+| P4-T09 | Property test: random duplicated, reordered and replayed event streams → exactly one deposit + one entry per unique event; balances correct | T05 | 1,000 runs pass in CI (seeded) |
+| P4-T10 | Crash-injection suite: throw at each step boundary in TX1/TX2, restart, compare final state with clean run | T05 | identical final state for all injection points |
+| P4-T11 | Local-network e2e: real W transfers → credited deposits within 10 s; outflow from vault → outflow + entry | T05, P3-T09 | runs in CI |
+
+**Exit:** NFR-1 (no duplicates) and NFR-5 (recovery) proven by tests; local e2e green.
+
+---
+
+## P5 — API
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P5-T01 | Nest bootstrap: helmet, Zod validation pipe (strict), RFC 9457 exception filter with error catalogue, request-ID, Pino HTTP logging, OpenAPI generation + Scalar at `/v1/reference` | P1, P2 | invalid input → 400 problem+json with `code`; OpenAPI JSON generated and committed; CI diff job |
+| P5-T02 | Better Auth integration under `/v1/auth`: email/password, verification, reset, sessions, organization plugin (custom roles), TOTP 2FA; email sender abstraction (console in dev, SMTP/provider in prod) | T01 | sign-up → verify → sign-in → create org flow (e2e); org creator is owner |
+| P5-T03 | Principal resolution: session (+ `Centrava-Environment`) or API key → `{orgId, environment, permissions, actor}`; global `PermissionGuard` with deny-by-default + build-time meta-test for unannotated routes | T02 | unannotated route fails the meta-test |
+| P5-T04 | API keys: create (session only, fresh auth), list, revoke; HMAC-SHA256 + pepper versioning; checksum; `last_used_at` async | T03 | secret shown once; revoked key → 401 within 5 s; test key cannot access mainnet |
+| P5-T05 | Idempotency middleware (IETF semantics, 24 h, fingerprint, in-progress lock) | T01, P2-T06 | replay / reuse / concurrent tests |
+| P5-T06 | Rate limiting (token bucket per key and IP) with RateLimit headers | T03 | 429 with `Retry-After` in test |
+| P5-T07 | Audit service + interceptor for annotated actions | T03 | every action in security-architecture §4 writes an audit row (test per action as added) |
+| P5-T08 | Resources: organization, assets, destinations (on-chain existence check via RPC, allow-list endpoints) | T03, P3 | per api-reference-draft |
+| P5-T09 | Resources: customers, deposit addresses (get-or-create, random routing ID, Idempotency-Key required) | T05, T08, P3-T03 | duplicate POST with same key returns same address; routing ID uniqueness under concurrency |
+| P5-T10 | Resources: deposits, outflows, balances, ledger entries (read), with filters, cursor pagination, `expand[]` | T03, P4 | pagination stable under concurrent inserts (test) |
+| P5-T11 | Resources: exceptions (read + status/notes), events (read), indexer status | T03 | per draft |
+| P5-T12 | Members and invitations wired to Better Auth with our role rules (last owner protection, fresh auth for role change) | T02, T07 | rules tested |
+| P5-T13 | **Cross-tenant suite** generated from the route table (org A vs org B; testnet vs mainnet) | T08–T12 | all endpoints covered; passes |
+| P5-T14 | Generate typed client from OpenAPI for web and SDK (`@hey-api/openapi-ts`) | T01 | client builds; regenerated in CI |
+
+**Exit:** OpenAPI complete for MVP endpoints; cross-tenant, idempotency and permission suites pass.
+
+---
+
+## P6 — Webhooks and event log (worker)
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P6-T01 | Webhook endpoint management: create (secret shown once, envelope-encrypted), update, delete, rotate with overlap, test (`ping`) | P5 | secret never retrievable after creation; rotation overlap sends 2 signatures |
+| P6-T02 | Signing module (Standard Webhooks) | — | passes reference-library vectors |
+| P6-T03 | `safe-fetch`: DNS resolve + IP pinning + blocklist + no redirects + timeouts + size cap | — | SSRF bypass suite passes (decimal/octal IPs, IPv6-mapped, rebinding, redirects, metadata IP) |
+| P6-T04 | Fan-out job: outbox → deliveries for matching enabled endpoints | P4, T01 | each event → exactly one delivery per endpoint (unique constraint) |
+| P6-T05 | Dispatcher: claim due deliveries (`SKIP LOCKED`), sign, send, record attempt, schedule retry with jitter, dead-letter + exception, 410 auto-disable, per-endpoint concurrency | T02–T04 | retry schedule test with fake clock; event ID constant across attempts |
+| P6-T06 | Manual retry endpoints (single, bulk by range) with audit | T05, P5-T07 | tested |
+| P6-T07 | Housekeeping jobs (pg-boss): idempotency-key expiry, attempt excerpt pruning (90 days), auto-disable sweep | T05 | jobs run on schedule in test |
+| P6-T08 | End-to-end: local transfer → credited → webhook to a test HTTP server → signature verified with the reference library | P4-T11, T05 | runs in CI |
+
+**Exit:** webhooks reliable, signed and SSRF-safe; e2e green.
+
+---
+
+## P7 — Dashboard (web)
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P7-T01 | `packages/ui`: tokens (design-system §3) as CSS variables + Tailwind v4 theme; theme switcher (no flash); fonts via `next/font` | P1 | contrast tests (automated) for token pairs |
+| P7-T02 | shadcn/ui primitives copied and restyled; domain components: StatusBadge, AmountDisplay, AddressDisplay, HashDisplay, AssetBadge, SecretReveal, CodeSnippet, ConfirmActionDialog, EmptyState, ErrorState, StaleDataNotice, PermissionGate | T01 | component tests + Storybook-like gallery page (`/dev/ui`, dev only) with both themes |
+| P7-T03 | App shell: sidebar groups, org and environment switchers, testnet banner, command menu (⌘K with ID/hash/address jump), indexer health footer, same-origin API proxy, auth guard | T02, P5 | environment in URL; switching works; banner always visible on testnet |
+| P7-T04 | Auth pages + onboarding flow (organization → destination → first customer → first deposit, live status) | T03, P5-T02 | Playwright flow from sign-up to credited deposit on local network |
+| P7-T05 | Operations: Overview, Deposits (table + filters in URL), Deposit detail (timeline, attribution, evidence, ledger entry, deliveries), Customers + detail, Balances, Outflows | T03, P5-T10 | all states implemented; Playwright tests per page |
+| P7-T06 | Developers: Quick start (live ticks), Destinations (+ deploy instructions), API keys, Webhooks (endpoints, delivery log, test send, retry), Event log | T03, P6 | SecretReveal once-only test; webhook test send visible in log |
+| P7-T07 | Settings: Organization, Members (invite, roles), Security (2FA, sessions, require 2FA), Audit log | T03, P5-T12 | role-based visibility tests |
+| P7-T08 | Accessibility and responsiveness pass: axe in Playwright (both themes), keyboard-only critical flows, 1024 px layout | T04–T07 | zero serious/critical axe violations |
+
+**Exit:** every MVP page with loading, empty, error, stale and permission states; e2e + axe green.
+
+---
+
+## P8 — Reconciliation and exception workflows
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P8-T01 | On-chain balance reader (SAC `balance()` via simulation, returns ledger) | P3 | local-network test |
+| P8-T02 | Reconciliation job (worker): snapshot algorithm (ledger doc §6.2), items, exceptions on discrepancy, set-based reconciled marking | P2-T07, P4, T01 | **injected mismatch** (manually inserted fake posting in a test DB, or an un-indexed outflow) detected with the correct diff |
+| P8-T03 | API: create, list and get runs | T02, P5 | per draft |
+| P8-T04 | Exception lifecycle: dedupe keys, aggregation for floods, status transitions with trail, `exception.opened/resolved` events | P4, P5-T11 | dust-flood test creates one aggregated exception |
+| P8-T05 | UI: Reconciliation page + run detail; Exceptions queue + detail with actions by role | T03, T04, P7 | Playwright tests |
+
+**Exit:** PRD FR-REC-1..4 and FR-EXC-1 met.
+
+---
+
+## P9 — SDK, documentation site, sample app
+
+| ID | Task | Depends | AC |
+|---|---|---|---|
+| P9-T01 | `@centrava/sdk`: client, resources, auto-pagination, retries with same idempotency key, typed errors, money helpers, webhook verification | P5-T14, P6-T02 | unit tests + contract tests against a running API; webhook verifier passes reference vectors |
+| P9-T02 | Docs site (Fumadocs): Introduction, Concepts (deposit lifecycle, routing strategies, ledger, reconciliation, environments), Quick start, Guides (webhooks, verifying signatures, deploying a vault, handling unmatched deposits), API reference (OpenAPI), Error catalogue, Changelog, Self-hosting (draft) | P5, P6 | docs build in CI; broken-link check |
+| P9-T03 | `examples/merchant-node`: Express app that creates customers and addresses, receives webhooks, verifies, dedupes and shows balances | T01 | runs against local stack; documented |
+| P9-T04 | Testnet helper in dashboard ("Send test deposit") | P7 | sends a real testnet transfer to a chosen address |
+| P9-T05 | Fresh-developer test: someone (or the agent with a clean environment) follows only public docs to a credited deposit; time it; fix friction | T01–T04 | < 15 minutes, friction log resolved |
+
+---
+
+## P10 — Hardening and Testnet MVP release
+
+| ID | Task | AC |
+|---|---|---|
+| P10-T01 | Full reliability suite (testing-strategy §2.5) in nightly CI | all scenarios pass |
+| P10-T02 | Performance check: 100k-event backlog, p95 ingest lag, API p95 latencies; add indexes as measured | targets in PRD NFR-3 met |
+| P10-T03 | Internal security review against threat-model + ASVS L2 checklist; fix findings; update threat model | no open high/critical findings |
+| P10-T04 | ⚑ Hosting decision (D5); staging + production (testnet only) deployment with OIDC CI/CD, secrets manager, backups, alerts, status checks | deploy pipeline runs; restore drill performed once |
+| P10-T05 | Observability: dashboards for indexer, processor, webhooks, API; alerts wired to runbooks | alert test fired and received |
+| P10-T06 | Self-hosting compose file + guide (draft quality) | a clean VM runs the stack from the guide |
+| P10-T07 | Walk PRD §7 Definition of Done item by item; record a demo video | every box checked with evidence links |
+| P10-T08 | Release `v0.1.0`: changelog, signed images, SBOM; decide public visibility of repo | release published |
+
+---
+
+## P11 — Beta (pilot-ready)
+
+Prioritise using Track D findings. Default order:
+
+1. **M-address and memo-ID strategies** (G-account destinations; ownership verification by signed challenge; fee-event posting for XLM; MEMO_TEXT numeric coercion as an opt-in setting).
+2. **Manual attribution** (suspense → customer) with reason, threshold approval and `deposit.attributed`.
+3. **Outflow classification + payout recording API** (`/v1/payouts`): record business-executed withdrawals and match them to outflows.
+4. **Scheduled reconciliation + email/Slack alerts**.
+5. **CSV exports** (deposits, ledger, reconciliation).
+6. **Backfill**: `LedgerMetaSource` (archive RPC `getLedgers` or Galexie data lake) + tooling.
+7. **Second RPC provider** with failover; mainnet RPC provider evaluation.
+8. Passkeys, IP allow-lists for API keys, `centrava listen` CLI.
+
+Each item gets its own task breakdown (same format) when the Beta starts.
+
+## P12 — Mainnet readiness gate (spec §16.4)
+
+All required before `FEATURE_MAINNET=true` for any organization:
+
+- [ ] Threat model refreshed; external penetration test of api/web; findings fixed
+- [ ] Independent review of the vault template; README updated with the result
+- [ ] Mainnet RPC: two providers, cross-checked balance reads for reconciliation
+- [ ] Incident response runbook drill; backup/restore drill (RTO measured)
+- [ ] Monitoring and on-call coverage defined
+- [ ] Legal/compliance review for target jurisdictions (non-custodial model confirmed by counsel)
+- [ ] Terms of service, privacy policy, DPA templates
+- [ ] Pilot agreements explicitly stating no custody, no SLA, no audit claims
+- [ ] Pricing (only after discovery, spec §21.13)

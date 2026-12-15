@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Rust / Soroban
+target/
+*.wasm
+!fixtures/**/*.wasm
+test_snapshots/
+
+# Secrets and local config: never commit (.env.example is the only allowed env file)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.stellar/
+**/secrets/
+
+# Logs and OS / editor files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Playwright / test artefacts
+playwright-report/
+test-results/

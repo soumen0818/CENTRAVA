@@ -1,0 +1,149 @@
+# Security Architecture
+
+> **Status:** Proposed · **Related:** threat-model.md, ADR-0009 (auth), spec §16
+> **Baseline:** OWASP ASVS 4.x Level 2 as the target checklist; OWASP API Security Top 10 reviewed
+> per release.
+
+## 1. Authentication
+
+### 1.1 Dashboard users (Better Auth, ADR-0009)
+
+- Email + password (Argon2id or scrypt hashing per Better Auth defaults *(verify)*), email
+  verification required before org creation.
+- TOTP 2FA with recovery codes; org setting `require_2fa` forces enrolment at next sign-in.
+- Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookie; 7-day idle timeout, 30-day absolute
+  timeout; list and revoke sessions; all sessions revoked on password change.
+- Sensitive actions require **fresh authentication** (password or 2FA within the last 10 min):
+  role changes, API key creation, webhook secret reveal/rotation, enabling mainnet, ownership
+  transfer.
+- Brute-force protection: rate limit per IP and per account. Generic error messages ("invalid
+  email or password").
+- Later: passkeys (WebAuthn), SSO/SAML for enterprise.
+
+### 1.2 API keys (server-to-server)
+
+| Property | Design |
+|---|---|
+| Format | `ck_{test\|live}_{publicId(8)}_{secret(32 bytes base62)}`, plus a CRC32 checksum suffix for offline validity checks and secret scanning |
+| Storage | only `prefix` (`ck_test_{publicId}`), `last4`, and `HMAC-SHA256(pepper, full_key)`. The pepper lives outside the DB (env / KMS). |
+| Why HMAC and not bcrypt | keys are 256-bit random, so brute force is infeasible and a fast keyed hash is sufficient. This keeps per-request verification fast (industry practice for high-entropy tokens). |
+| Lookup | parse `publicId` → fetch row by prefix → constant-time compare of HMACs |
+| Scope | one org, one environment, a permission list (§2.3) |
+| Lifecycle | shown once; optional expiry; revoke takes effect immediately (no cache longer than 5 s); `last_used_at` updated asynchronously (at most once per minute) |
+| Creation | dashboard session only, never via API key (no key-mints-key escalation) |
+| Leak response | runbook: revoke → audit usage by `key_id` in logs → notify org. Post-launch: register the prefix with GitHub's secret scanning partner program. |
+
+## 2. Authorization
+
+### 2.1 Layers
+
+1. **Route guard.** Every controller method declares a permission
+   (`@RequirePermission('deposits:read')`). A global guard denies by default if none is declared,
+   and a CI lint fails on unannotated routes.
+2. **Tenant scope.** `org_id` and `environment` come only from the authenticated principal
+   (session + `Centrava-Environment`, or API key). Never from request bodies or paths.
+3. **Database RLS.** Transaction-local `app.org_id` / `app.environment`; policies `USING` +
+   `WITH CHECK`; `FORCE ROW LEVEL SECURITY`.
+4. **Object rules.** E.g. you cannot remove the last owner; an operator cannot approve their own
+   manual attribution (Beta).
+
+### 2.2 Roles
+
+| Role | Intended for |
+|---|---|
+| `owner` | founders / account owners: everything, including billing (later), ownership and mainnet enablement |
+| `admin` | workspace administrators: members, keys, webhooks, destinations, settings |
+| `developer` | integrators: keys, webhooks, event log, customers, deposit addresses; read operations data |
+| `operator` | finance / ops: deposits, exceptions, reconciliation, balances; no keys or webhooks |
+| `viewer` | read-only on operations data; no secrets, no developer config |
+
+### 2.3 Permission matrix (MVP)
+
+| Permission | owner | admin | developer | operator | viewer | API key (grantable) |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `org:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `org:write` (name, settings) | ✓ | ✓ | | | | |
+| `org:enable_mainnet` | ✓ | | | | | |
+| `members:read` | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `members:write` | ✓ | ✓¹ | | | | |
+| `destinations:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `destinations:write` | ✓ | ✓ | ✓ | | | ✓ |
+| `customers:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `customers:write` | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| `deposit_addresses:read/write` | ✓ | ✓ | ✓ | ✓ | read | ✓ |
+| `deposits:read`, `outflows:read`, `balances:read`, `ledger:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `deposits:attribute` (Beta) | ✓ | ✓ | | ✓ | | |
+| `outflows:write` (Beta) | ✓ | ✓ | | ✓ | | ✓ |
+| `reconciliation:read` / `:run` | ✓ | ✓ | read | ✓ | read | ✓ |
+| `exceptions:read` / `:write` | ✓ | ✓ | read | ✓ | read | read |
+| `events:read` | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| `webhooks:read` / `:write` | ✓ | ✓ | ✓ | | | ✓ |
+| `api_keys:read` / `:write` | ✓ | ✓ | ✓ | | | |
+| `audit:read` | ✓ | ✓ | | | | |
+| `indexer:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `indexer:replay` | platform operators only (MVP) | | | | | |
+
+¹ Admins cannot grant or revoke `owner` or remove owners.
+
+Default API key permission presets: **Full access** (all grantable), **Read only**, **Deposit
+integration** (customers + deposit addresses + deposits + balances + events). Custom presets are
+also available.
+
+## 3. Secrets management
+
+| Secret | Where it lives | Rotation |
+|---|---|---|
+| DB credentials (per role) | platform secret manager (cloud) / `.env` (local, git-ignored) | 90 days or on incident |
+| `API_KEY_PEPPER` | secret manager | versioned peppers (`pepper_v`) stored per key row, so rotation is possible without invalidating keys |
+| `WEBHOOK_SECRET_KEK` (key-encryption key) | KMS (cloud) / secret manager | envelope encryption: re-wrap data keys on rotation |
+| Better Auth secret | secret manager | on incident (invalidates sessions) |
+| RPC provider API keys | secret manager | per provider policy |
+
+Rules: `.env.example` lists names with placeholder values only; `gitleaks` runs in pre-commit and
+CI; services **fail to start** if a required secret is missing or is a known placeholder; secrets
+never appear in logs, errors, analytics, URLs or client bundles. `NEXT_PUBLIC_*` variables are
+reviewed in PRs.
+
+## 4. Audit logging
+
+Actions that MUST be audited (spec §16.3 + additions):
+
+```
+auth.sign_in.failed (threshold) · auth.2fa.enabled/disabled · session.revoked
+member.invited · member.removed · member.role_changed · org.settings_changed · org.mainnet_enabled
+api_key.created · api_key.revoked
+webhook_endpoint.created/updated/deleted · webhook_endpoint.secret_rotated · webhook_delivery.manual_retry
+destination.created/updated/archived · destination.asset_allowed/disallowed
+deposit_address.disabled
+deposit.manually_attributed (Beta) · outflow.classified (Beta) · ledger.adjustment_created (Beta)
+reconciliation.run_started · exception.status_changed
+indexer.replay_requested · indexer.stream_resumed
+```
+
+Each entry: actor (type, id, label), org, environment, action, target, request ID, IP, user agent,
+timestamp, and metadata (field diffs; never secrets or full PII). Append-only (trigger + grants).
+Visible to owner and admin; exportable later.
+
+## 5. Application security controls
+
+| Control | Implementation |
+|---|---|
+| Input validation | Zod at every boundary (HTTP, env config, RPC responses, webhook payload building); `strict()` objects |
+| Output encoding | React escaping; no `dangerouslySetInnerHTML` except sanitized docs MDX |
+| CSRF | SameSite cookies + `Origin`/`Sec-Fetch-Site` check + double-submit token on mutating dashboard calls |
+| CORS | API: no CORS for cookie routes (same-origin via proxy); API-key routes allow server-to-server (no browser usage promoted) |
+| Security headers (web) | strict CSP with nonces, `frame-ancestors 'none'`, HSTS (preload after launch), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Content-Type-Options: nosniff` |
+| DB safety | parameterised queries only (Drizzle); `statement_timeout` per role; least-privilege roles |
+| Dependency hygiene | Renovate, OSV-Scanner / `pnpm audit` in CI, CodeQL (TS + Rust), cargo-audit, OpenSSF Scorecard, SBOM (CycloneDX) on release |
+| CI/CD hardening | GitHub Actions pinned by commit SHA, least-privilege `GITHUB_TOKEN`, OIDC for cloud deploys (no long-lived cloud keys), protected branches, required reviews, signed tags |
+| Logging | structured, with redaction; PII minimised (customers are referenced by `external_ref`) |
+| Privacy | no end-user PII required; `metadata` documentation warns against storing PII; data export and deletion requests for dashboard users (GDPR-style) planned for Beta |
+
+## 6. Security process
+
+- `SECURITY.md`: private vulnerability reporting through GitHub Security Advisories; response
+  SLA targets (acknowledge within 72 h); safe-harbour language.
+- Security review checklist in the PR template for changes touching auth, ledger, indexer
+  decoding, webhooks or the contract.
+- Pre-mainnet gate (Phase 12): external pentest, contract review, threat model refresh,
+  incident-response drill, backup/restore drill.

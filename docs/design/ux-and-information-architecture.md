@@ -1,0 +1,175 @@
+# UX and Information Architecture
+
+> **Status:** Proposed · **Related:** design-system.md, prd-mvp.md, spec §14
+> **Change from spec:** one application shell with **grouped navigation** (Operations, Developers,
+> Settings), instead of two switchable "workspaces". The spec itself warns against two
+> disconnected products (§14). Grouping keeps one identity, permission and environment model,
+> while each persona still finds their area immediately.
+
+## 1. Application shell
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ▲ TESTNET · test assets only · no real value                         [Docs ↗] │  ← environment band (testnet)
+├───────────────┬──────────────────────────────────────────────────────────────┤
+│ [C] Acme Pay ▾│  ⌘K Search deposits, customers, tx hash, address…   ◐  (SM)▾ │  ← top bar
+│ Testnet  ▾    ├──────────────────────────────────────────────────────────────┤
+│               │                                                              │
+│ Overview      │   Page title                               [Primary action]  │
+│               │   Short description of what this page is for.               │
+│ OPERATIONS    │                                                              │
+│ Deposits      │   ┌───────────────────── content ──────────────────────┐    │
+│ Customers     │   │                                                     │    │
+│ Balances      │   │                                                     │    │
+│ Outflows      │   └─────────────────────────────────────────────────────┘    │
+│ Reconciliation│                                                              │
+│ Exceptions (3)│                                                              │
+│               │                                                              │
+│ DEVELOPERS    │                                                              │
+│ Quick start   │                                                              │
+│ Destinations  │                                                              │
+│ API keys      │                                                              │
+│ Webhooks      │                                                              │
+│ Event log     │                                                              │
+│               │                                                              │
+│ SETTINGS      │                                                              │
+│ Organization  │                                                              │
+│ Members       │                                                              │
+│ Security      │                                                              │
+│ Audit log     │                                                              │
+│ ─────────     │                                                              │
+│ Indexer ● Healthy                                                            │
+└───────────────┴──────────────────────────────────────────────────────────────┘
+```
+
+- Sidebar footer shows **indexer health** for the current network at all times. If the indexer
+  is delayed or stopped, every financial page shows a `StaleDataNotice` ("Data current to ledger
+  N, 4 min ago").
+- Items the user cannot access are hidden. Actions the user cannot perform are disabled, with a
+  tooltip explaining the required role. The server enforces regardless (spec §14.5).
+- Landing page: developers see **Quick start** until the org's first credited deposit; everyone
+  else sees **Overview**.
+
+## 2. Sitemap and routes (`apps/web/app`)
+
+```
+(auth)/sign-in · sign-up · verify-email · forgot-password · reset-password · two-factor
+(onboarding)/onboarding/{organization, destination, first-customer, first-deposit}
+(app)/[org]/[env]/
+  overview
+  deposits · deposits/[id]
+  customers · customers/[id]
+  balances
+  outflows · outflows/[id]
+  reconciliation · reconciliation/[id]
+  exceptions · exceptions/[id]
+  developers/quick-start
+  developers/destinations · developers/destinations/[id]
+  developers/api-keys
+  developers/webhooks · developers/webhooks/[id]
+  developers/events · developers/events/[id]
+  settings/organization · settings/members · settings/security · settings/audit-log
+```
+
+`[org]` (slug) and `[env]` (`testnet` | `mainnet`) in the URL make links shareable and
+environment-explicit. A copied testnet link never opens mainnet data.
+
+## 3. Key flows
+
+### 3.1 Sign-up → first credited deposit (target < 15 min)
+
+```mermaid
+flowchart LR
+  A[Sign up] --> B[Verify email] --> C[Create organization] --> D{Have a vault?}
+  D -- No --> E[Deploy template<br/>copy pre-filled CLI commands] --> F
+  D -- Yes --> F[Register destination C…<br/>select allowed assets]
+  F --> G[Create first customer] --> H[Get W… deposit address]
+  H --> I[Send test deposit<br/>built-in testnet helper or own wallet]
+  I --> J[Watch live: detected → credited] --> K[Next: API key + webhook]
+```
+
+The onboarding checklist stays visible on Overview until all steps are done (dismissible).
+
+### 3.2 Developer integration (spec §14.2)
+
+Quick start page = a numbered guide with live state ticks:
+1. Create a testnet API key → `SecretReveal`
+2. Install the SDK (`pnpm add @centrava/sdk`)
+3. Create a customer (snippet with the user's real IDs pre-filled)
+4. Create a deposit address
+5. Send a test deposit
+6. Add a webhook endpoint → send test event → see delivery
+7. Verify signatures (snippet) → done
+
+Each step shows ✓ automatically when the API sees it happen.
+
+### 3.3 Operations: investigate an unmatched deposit
+
+1. **Exceptions** (badge count) → filter `Unmatched deposit` → open.
+2. Exception detail: why it is unmatched (e.g. "Routing ID 1002 is not allocated on this
+   destination"), amount, asset, sender, tx hash, ledger and time, plus the evidence panel.
+3. Helpful context: other deposits from the same sender address, and known customers who
+   previously deposited from it. Shown as hints only, never auto-applied.
+4. Actions by role: **Mark investigating**, **Add note**; Beta: **Attribute to customer**
+   (reason required; approval above threshold) and **Mark for refund**.
+5. Every action appears in the exception trail and in the audit log.
+
+### 3.4 Reconciliation (spec §14.2)
+
+1. **Reconciliation** → **Run reconciliation** → choose destination(s) and asset(s) (default:
+   all).
+2. Progress: "Reading on-chain balances at ledger N… waiting for indexer to reach N…
+   comparing…"
+3. Result card per destination and asset: on-chain, ledger, difference, components (customers,
+   suspense, unclassified outflows), identity check.
+4. A discrepancy links to its exception, and offers "Show deposits/outflows since last matched
+   run".
+
+## 4. Page specifications
+
+Every data page MUST implement: **loading** (skeletons), **empty** (explains what will appear
+and how to make it happen), **error** (message + request ID + retry), **stale** (indexer
+behind), and **permission-limited** states.
+
+| Page | Content | Primary actions |
+|---|---|---|
+| **Overview** | KPI cards (credited volume per asset for period, deposit count, unmatched count, open exceptions, last reconciliation result); indexer and webhook health; recent activity feed; onboarding checklist | Run reconciliation, View exceptions |
+| **Deposits** | `DataTable`: time, customer, amount + asset, status, reconciliation badge, destination, tx hash. Filters: status, customer, asset, destination, date range, ledger range. Saved in URL. | Export CSV (Beta) |
+| **Deposit detail** | Header: amount + asset + status. `EventTimeline` (on-chain at ledger N → detected → attributed/unmatched → credited → webhook delivered → reconciled). Attribution panel (address, strategy, routing ID, customer). Evidence panel. Ledger entry (postings). Webhook deliveries. Reconciliation status. | Open exception, Copy JSON, View in explorer |
+| **Customers** | table: external ref, display name, addresses count, balances (top assets), last deposit | Create customer |
+| **Customer detail** | profile, deposit addresses (with copy and QR code), balances per asset, deposits, ledger entries | Create deposit address, Disable address |
+| **Balances** | per destination and asset: on-chain (last read), ledger holdings, customer liabilities, suspense, unclassified outflows, last reconciled | Run reconciliation |
+| **Outflows** | table: time, destination, to address, amount, classification | Classify (Beta) |
+| **Reconciliation** | runs table: time, scope, snapshot ledger, result, by whom | Run reconciliation |
+| **Exceptions** | queue: severity, type, title, age, status, assignee (Beta). Default filter: open | Mark investigating / resolve / dismiss |
+| **Destinations** | list + detail: address, kind, allowed assets, status, deposit count, watch status | Add destination, Edit allow-list, Pause allocation |
+| **API keys** | name, prefix…last4, environment, permissions, created by, last used | Create key, Revoke |
+| **Webhooks** | endpoints list; detail = config, secret rotation, delivery log with attempts | Add endpoint, Send test, Retry |
+| **Event log** | all events (type, object, time), JSON viewer, "deliveries" tab | Resend to endpoint |
+| **Members** | members, roles, pending invitations | Invite, Change role, Remove |
+| **Security** | 2FA enrolment, require 2FA (org), active sessions | Revoke session |
+| **Audit log** | actor, action, target, time, IP; filters | Export (Beta) |
+
+## 5. Content and copy guidelines
+
+- **Plain language first, jargon second.** "Routing ID (muxed ID)", "Deposit address (W…,
+  Soroban)". Add an ⓘ explanation for every protocol term on first appearance on a page.
+- Never say "Success" for a deposit. Say **Credited**, and explain that it means added to the
+  ledger (spec §14.5).
+- Error messages say what happened, why, and what to do next. Include the request ID for support.
+- Sentence case for all UI labels. No exclamation marks in financial contexts.
+- Numbers: `125.0000000 USDC` (detail), `125 USDC` (list, trailing zeros trimmed, exact value in
+  tooltip).
+- Dangerous actions name the object and environment: "Revoke API key 'Backend prod' in
+  **Testnet**?"
+
+## 6. Responsive behaviour
+
+Desktop-first (≥ 1280 px ideal, ≥ 1024 px supported). Below 1024 px the sidebar collapses to a
+drawer and tables switch to stacked cards for key columns. Mobile is read-only friendly (check a
+deposit, acknowledge an exception), and complex configuration is not optimised for it.
+
+## 7. Keyboard shortcuts
+
+`⌘K` command menu · `g` then `d` Deposits · `g c` Customers · `g e` Exceptions · `/` focus
+filter · `j`/`k` move between table rows · `Enter` open · `Esc` close drawer. All listed under `?`.
