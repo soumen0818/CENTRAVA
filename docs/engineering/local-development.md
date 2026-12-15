@@ -8,15 +8,15 @@
 | Tool | Version | Install |
 |---|---|---|
 | Node.js | 26 LTS (`.nvmrc`) | `fnm` / `nvm` / `mise` |
-| pnpm | via Corepack (`packageManager` field) | `corepack enable` |
+| pnpm | 12.29.0 (`packageManager` field) | `npm install -g pnpm@12.29.0` (Node 26 no longer bundles Corepack, and Corepack 0.34 cannot run pnpm 12's native binary; P0) |
 | Docker + Compose | current | Docker Desktop / Engine |
-| Rust + stellar-cli | only for contract work | `rustup`, `cargo install --locked stellar-cli` (≥ 30.0.1) |
+| Rust + stellar-cli | only for contract work | `rustup` + `rustup target add wasm32v1-none`; stellar-cli ≥ 30.0.1 from the [GitHub release](https://github.com/stellar/stellar-cli/releases) (verify the SHA-256 digest) or `cargo install --locked stellar-cli` |
 
 ## 2. First run (target: < 10 minutes)
 
 ```bash
 git clone https://github.com/<org>/centrava && cd centrava
-corepack enable && pnpm install
+pnpm install
 cp .env.example .env              # safe local defaults; no real secrets needed
 pnpm dev:infra                    # docker compose: postgres:18 + stellar quickstart (local network)
 pnpm db:migrate && pnpm db:seed   # schema + clearly labelled sample data

@@ -38,10 +38,12 @@ issuer and network.
 only trust events from the real SAC address, which we calculate ourselves.
 
 ### Finality (SCP)
-**What:** on Stellar, once a ledger (block) closes, about every 5–6 seconds, it never changes.
-Some other chains can "reorganise" recent blocks, so you wait for several confirmations.
-**Why it matters:** a Stellar deposit is final as soon as we see it. We still keep the `observed`
-and `confirmed` states in our model for future chains.
+**What:** Stellar's consensus (SCP) guarantees that honest validators never agree on different
+ledgers, so a closed ledger (every 5 seconds; measured in P0) is not replaced later. Some other
+chains can "reorganise" recent blocks, so you wait for several confirmations.
+**Why it matters:** a Stellar deposit can be treated as settled once its ledger closes. We still
+keep the `observed` and `confirmed` states in our model for future chains. We also avoid the word
+"final" in public claims until we can cite an official statement (verification log V9).
 
 ### RPC retention window
 **What:** the Stellar RPC server only remembers the last ~7 days of events.
@@ -50,9 +52,14 @@ and `confirmed` states in our model for future chains.
 from an archive. So we alert early, and never skip silently.
 
 ### State archival / TTL (Soroban)
-**What:** smart-contract data on Stellar has a "time to live". If nobody extends it, the data is
-archived and must be restored before use.
-**Why it matters:** the vault template documents how to keep its data alive.
+**What:** smart-contract data on Stellar has a "time to live" (TTL), counted in ledgers. When it
+runs out, the data is **archived**, not deleted. The next transaction that needs it restores it
+automatically, for a small extra fee (since Protocol 23).
+**Analogy:** a storage unit with prepaid rent. If the rent runs out, your boxes go to the
+warehouse. They are still yours, but fetching them costs a little extra.
+**Why it matters:** a vault that only *receives* money never runs its own code, so it never
+renews its own "rent". Centrava will watch each vault's TTL and warn the business early. Anyone
+can pay to extend it, without needing any key to the vault.
 
 ---
 

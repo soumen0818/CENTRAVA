@@ -25,6 +25,12 @@ vault only needs code for **outflows and administration**.
 
 ## 3. Interface (design sketch; verify signatures against soroban-sdk 30 in P3)
 
+> **P0 status (2026-12-16):** a minimal version (`__constructor(admin)`, `admin`, `withdraw`,
+> `balance`) is proven on testnet: `spikes/p0-protocol-proof/contracts/vault`. Verified against
+> soroban-sdk 30.0.0: `TokenInterface::transfer(env, from: Address, to: MuxedAddress, amount:
+> i128)`; `MuxedAddress: From<Address>`; `env.register(Contract, (args,))` runs the constructor
+> in tests.
+
 ```rust
 #[contract]
 pub struct CentravaVault;
@@ -64,21 +70,30 @@ impl CentravaVault {
 ```
 
 Implementation guidance:
-- Prefer **OpenZeppelin Stellar Contracts** modules (access control, pausable, upgradeable)
-  over hand-written role logic *(verify crate name, version and soroban-sdk 30 compatibility in
-  P0; if unavailable, implement minimal equivalents with the same test suite)*.
+- **OpenZeppelin Stellar Contracts** (crates `stellar-access`, `stellar-contract-utils`,
+  `stellar-macros`; latest 0.8.0, 2026-10-20) require `soroban-sdk ^28`, so they are **not
+  compatible with 30.0.0** yet (P0). Decision **D-P3** at the start of P3: use a compatible OZ
+  release if one exists by then; otherwise implement minimal role and pause logic with the same
+  test suite. Do not downgrade soroban-sdk.
+- soroban-sdk 30 API notes (P0): use `token::TokenClient` (`token::Client` is deprecated). Emit
+  events with `#[contractevent]` structs (`env.events().publish` is deprecated).
 - `withdraw`:
   1. `operator.require_auth()`; check `has_role(Operator, operator)`;
   2. `!is_paused()`;
   3. `is_token_allowed(token)`;
   4. `amount > 0`;
-  5. `token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount)`;
+  5. `token::TokenClient::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount)`;
   6. emit a `withdraw` event `{operator, token, to (base), to_muxed_id?, amount}`.
 - Never use a `MuxedAddress` (or anything containing one) as a storage key. The host rejects it
   (CAP-84). Store base address and ID separately if ever needed.
-- Config lives in **instance storage**. Extend its TTL on every state-changing call, and
-  document how the business extends TTL so the vault never becomes archived *(verify the current
-  state-archival and auto-restore behaviour in P0)*.
+- Config lives in **instance storage**. Extend its TTL on every state-changing call (P0 vault:
+  extend to 518,400 ledgers ≈ 30 days when < 120,960 ≈ 7 days remain).
+- State archival (P0, CAP-66): persistent and instance entries are **archived, not deleted**, at
+  TTL 0, and are **auto-restored** by the next simulated `InvokeHostFunction` that touches them
+  (extra fee). A vault that only *receives* never runs its own code, so it never extends its own
+  TTL. Centrava monitors the TTL of the vault instance, its Wasm code, and the SAC instances, and
+  alerts before expiry. Anyone can extend TTL (`stellar contract extend` /
+  `ExtendFootprintTTLOp`) without any role on the vault.
 - No `deposit` function. No per-customer storage. No PII. No secrets.
 
 ## 4. Admin and key-custody recommendations (shipped in the template README)

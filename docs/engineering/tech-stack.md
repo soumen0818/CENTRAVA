@@ -46,8 +46,8 @@
 | JS SDK | `@stellar/stellar-sdk` | **17.5.0** (minimum 17.4.0 for W addresses) | bundles stellar-base, XDR, RPC client. Verified APIs: spec-review A2. |
 | Contract SDK | `soroban-sdk` (Rust) | **30.0.0** | `MuxedAddress`, Protocol 30 |
 | CLI | `stellar-cli` | ≥ 30.0.1 | build, deploy, local network (`stellar container start local`) |
-| Contract libraries | OpenZeppelin Stellar Contracts | verify in P0 | access control, pausable, upgradeable |
-| Rust toolchain | stable, pinned via `rust-toolchain.toml` | pin at P3 | target `wasm32v1-none` *(verify current recommended target in P0)* |
+| Contract libraries | OpenZeppelin Stellar Contracts | 0.8.0 needs soroban-sdk ^28 → **not yet compatible** (P0) | decision D-P3 at P3 (p0-report S6) |
+| Rust toolchain | stable, pinned via `rust-toolchain.toml` | pin at P3 (P0 used 1.100.1) | target `wasm32v1-none` (used by `stellar contract build` 30.0.1, P0) |
 | Contract testing | soroban-sdk `testutils`, `proptest`, `cargo-fuzz` | pin at P3 | |
 | Local chain | Stellar Quickstart Docker image (via stellar-cli) | pin image digest at P1 | deterministic CI integration tests |
 

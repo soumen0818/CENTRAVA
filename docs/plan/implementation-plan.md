@@ -73,20 +73,24 @@ committed).
 | ID | Task | Depends | AC |
 |---|---|---|---|
 | P0-T01 ✅ | Founder confirms decisions D1, D2 in spec-review Part C (D1, D2 confirmed 2026-12-16; D4 confirmed 2026-12-15; D3 deferred to before the repo goes public) | — | ADRs 0003, 0004 set to Accepted or replaced |
-| P0-T02 | Initialise git repo, `.gitignore`, root README already present, `CLAUDE.md`; first commit of docs | — | repo on GitHub (private until the founder decides to open it) |
-| P0-T03 | Spike setup: TS script project with pinned `@stellar/stellar-sdk@17.5.0`; stellar-cli ≥ 30.0.1 installed; testnet identities funded by friendbot | P0-T02 | `pnpm spike:setup` prints funded addresses |
-| P0-T04 | Issue a test asset (`CTEST`) from a test issuer; deploy its SAC; derive SAC IDs for native XLM and `CTEST` with the SDK and compare with on-chain IDs | P0-T03 | derived ID == deployed ID for both |
-| P0-T05 | Write and deploy a minimal vault (Rust, soroban-sdk 30.0.0) with `__constructor(admin)` + `withdraw`; check OpenZeppelin Stellar Contracts availability and compatibility | P0-T03 | contract `C…` on testnet; notes on the OZ library in verification log |
-| P0-T06 | Encode W addresses for IDs 1001, 1002, random 63-bit, `2^63−1`; send SAC transfers of different amounts to each | P0-T04, T05 | 4 successful transactions |
-| P0-T07 | Fetch with `getEvents` (filter: topics with vault address, no `contractIds`); decode `to`, `to_muxed_id`, amount; attribute to the correct ID; **record raw responses as fixtures** | P0-T06 | each transfer maps to the right ID; fixtures saved; answers: 4th-topic presence, omitted-`contractIds` behaviour, max topic arrays per filter, event ID format → `event_index` parsing |
-| P0-T08 | Send classic payment with `MEMO_ID` to a G account and a payment to an `M…` address; record event shapes (for Beta) | P0-T03 | fixtures + confirmation of CAP-67 memo → `to_muxed_id` |
-| P0-T09 | Issuer sends to W (expect `mint`); vault withdraws (expect outbound `transfer`); failed transaction attempt (confirm no transfer event) | P0-T06 | fixtures; failed-tx behaviour documented |
-| P0-T10 | Fake-token attack: deploy a custom contract that emits `["transfer", X, VAULT]` with `to_muxed_id`; confirm our filter logic would reject it (not allow-listed) | P0-T07 | fixture + note |
-| P0-T11 | Measure ledger close times (sample 1,000 ledgers); cite SDF's finality documentation; record `getHealth` retention on SDF testnet RPC | P0-T03 | numbers in verification log |
-| P0-T12 | Check state-archival/TTL behaviour for the vault instance and SAC balances (auto-restore since CAP-66?) | P0-T05 | documented guidance for vault README |
-| P0-T13 | Write the **P0 report**: answers, surprises, required doc updates, GO/NO-GO | all | `docs/research/p0-report.md`; affected docs updated in the same PR |
+| P0-T02 ⏳ | Initialise git repo, `.gitignore`, root README already present, `CLAUDE.md`; first commit of docs | — | repo on GitHub (private until the founder decides to open it) |
+| P0-T03 ✅ | Spike setup: TS script project with pinned `@stellar/stellar-sdk@17.5.0`; stellar-cli ≥ 30.0.1 installed; testnet identities funded by friendbot | P0-T02 | `pnpm spike:setup` prints funded addresses |
+| P0-T04 ✅ | Issue a test asset (`CTEST`) from a test issuer; deploy its SAC; derive SAC IDs for native XLM and `CTEST` with the SDK and compare with on-chain IDs | P0-T03 | derived ID == deployed ID for both |
+| P0-T05 ✅ | Write and deploy a minimal vault (Rust, soroban-sdk 30.0.0) with `__constructor(admin)` + `withdraw`; check OpenZeppelin Stellar Contracts availability and compatibility | P0-T03 | contract `C…` on testnet; notes on the OZ library in verification log |
+| P0-T06 ✅ | Encode W addresses for IDs 1001, 1002, random 63-bit, `2^63−1`; send SAC transfers of different amounts to each | P0-T04, T05 | 4 successful transactions |
+| P0-T07 ✅ | Fetch with `getEvents` (filter: topics with vault address, no `contractIds`); decode `to`, `to_muxed_id`, amount; attribute to the correct ID; **record raw responses as fixtures** | P0-T06 | each transfer maps to the right ID; fixtures saved; answers: 4th-topic presence, omitted-`contractIds` behaviour, max topic arrays per filter, event ID format → `event_index` parsing |
+| P0-T08 ✅ | Send classic payment with `MEMO_ID` to a G account and a payment to an `M…` address; record event shapes (for Beta) | P0-T03 | fixtures + confirmation of CAP-67 memo → `to_muxed_id` |
+| P0-T09 ✅ | Issuer sends to W (expect `mint`); vault withdraws (expect outbound `transfer`); failed transaction attempt (confirm no transfer event) | P0-T06 | fixtures; failed-tx behaviour documented |
+| P0-T10 ✅ | Fake-token attack: deploy a custom contract that emits `["transfer", X, VAULT]` with `to_muxed_id`; confirm our filter logic would reject it (not allow-listed) | P0-T07 | fixture + note |
+| P0-T11 ✅ | Measure ledger close times (sample 1,000 ledgers); cite SDF's finality documentation; record `getHealth` retention on SDF testnet RPC | P0-T03 | numbers in verification log |
+| P0-T12 ✅ | Check state-archival/TTL behaviour for the vault instance and SAC balances (auto-restore since CAP-66?) | P0-T05 | documented guidance for vault README |
+| P0-T13 ✅ | Write the **P0 report**: answers, surprises, required doc updates, GO/NO-GO | all | `docs/research/p0-report.md`; affected docs updated in the same PR |
 
 **Exit:** GO decision recorded. On NO-GO: stop, discuss, and revise architecture docs before P1.
+
+> **Status 2026-12-16:** all tasks done except P0-T02's GitHub step (the local repo exists;
+> creating the private GitHub repo needs founder approval). Report and recommendation **GO**:
+> [`../research/p0-report.md`](../research/p0-report.md). The GO decision becomes final when the founder confirms.
 
 ---
 

@@ -16,7 +16,10 @@
     "spike:w-events": "node src/verify-w-events.ts",
     "spike:classic-memo": "node src/send-classic-memo.ts",
     "spike:mint-withdraw-failure": "node src/verify-mint-withdraw-failure.ts",
-    "spike:fake-token": "node src/verify-fake-token.ts"
+    "spike:fake-token": "node src/verify-fake-token.ts",
+    "spike:network": "node src/measure-network.ts",
+    "spike:vault": "node src/deploy-vault.ts",
+    "spike:all": "pnpm spike:setup && pnpm spike:asset && pnpm spike:vault && pnpm spike:w-transfers && pnpm spike:w-events && pnpm spike:classic-memo && pnpm spike:mint-withdraw-failure && pnpm spike:fake-token && pnpm spike:network"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

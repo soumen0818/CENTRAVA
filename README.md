@@ -80,8 +80,12 @@ docs/
 ├── learning/
 │   └── concepts-explained.md          ← plain-language teaching notes for every new concept
 └── research/
-    └── verification-log.md            ← what was verified, from which source, on which date
+    ├── verification-log.md            ← what was verified, from which source, on which date
+    └── p0-report.md                   ← Phase 0 testnet proof: results, surprises, GO/NO-GO
 ```
+
+Phase 0 evidence (scripts, spike contracts, raw RPC fixtures) lives in
+[`spikes/p0-protocol-proof/`](spikes/p0-protocol-proof/).
 
 ### Documentation conventions
 

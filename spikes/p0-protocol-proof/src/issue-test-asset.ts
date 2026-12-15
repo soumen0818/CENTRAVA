@@ -23,8 +23,9 @@ const sender = keypairOf("sender");
 
 // 1) Sender trusts CTEST, issuer pays sender 1,000,000 CTEST (classic payment from issuer = mint).
 let trustlineExists = true;
+let senderBalance = 0n;
 try {
-  await server.getTrustline(sender.publicKey(), ctest);
+  senderBalance = (await server.getTrustline(sender.publicKey(), ctest)).balance;
 } catch {
   trustlineExists = false;
 }
@@ -32,10 +33,17 @@ if (!trustlineExists) {
   const trust = await submit(sender, [Operation.changeTrust({ asset: ctest })]);
   console.log(`changeTrust  ${trust.hash} (ledger ${trust.ledger})`);
 }
-const mint = await submit(keypairOf("issuer"), [
-  Operation.payment({ destination: sender.publicKey(), asset: ctest, amount: "1000000.0000000" }),
-]);
-console.log(`issue CTEST  ${mint.hash} (ledger ${mint.ledger})`);
+// Re-runnable: only issue when the sender is low (< 100,000 CTEST = 1e12 base units).
+let mintHash: string | null = null;
+if (senderBalance < 1_000_000_000_000n) {
+  const mint = await submit(keypairOf("issuer"), [
+    Operation.payment({ destination: sender.publicKey(), asset: ctest, amount: "1000000.0000000" }),
+  ]);
+  mintHash = mint.hash;
+  console.log(`issue CTEST  ${mint.hash} (ledger ${mint.ledger})`);
+} else {
+  console.log(`sender already holds ${senderBalance} CTEST base units; not issuing more`);
+}
 
 // 2) Derive SAC IDs with the SDK (no network call).
 const derivedCtest = ctest.contractId(NETWORK_PASSPHRASE);
@@ -70,7 +78,7 @@ const result = {
   ctest: { asset: `CTEST:${issuer}`, derived: derivedCtest, deployed: deployedCtest, executable: ctestExec },
   native: { asset: "native", derived: derivedNative, executable: nativeExec },
   match: derivedCtest === deployedCtest,
-  txs: { mint: mint.hash },
+  txs: { mint: mintHash },
 };
 writeFixture("p0-t04-sac-ids", result);
 saveState({ issuer, ctestSac: derivedCtest, nativeSac: derivedNative });

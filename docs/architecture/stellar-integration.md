@@ -1,7 +1,7 @@
 # Stellar Integration
 
-> **Status:** Proposed. Every item marked **(verify in P0)** must be proven on testnet, with
-> recorded fixtures, before Phase 3 begins.
+> **Status:** Proposed. All former **(verify in P0)** items were proven on testnet on 2026-12-16
+> ([`p0-report.md`](../research/p0-report.md)); fixtures in `spikes/p0-protocol-proof/fixtures/`.
 > **Verified sources and dates:** [`../research/verification-log.md`](../research/verification-log.md)
 
 ## 1. Protocol facts we rely on
@@ -18,10 +18,14 @@
 | `getEvents`: ≤5 filters/request, ≤5 contract IDs/request, 1–4 topic segments + `*` / trailing `**`, limit 1–10,000, ascending by id (ledger, tx, op, event) | Stellar docs: getEvents | 2026-12-15 |
 | RPC retention default 120,960 ledgers (~7 days), operator-configurable; `getHealth` reports window | Stellar docs: RPC | 2026-12-15 |
 | SDF public RPC exists for Testnet (`https://soroban-testnet.stellar.org`); none listed for Mainnet | Stellar docs: providers | 2026-12-15 |
-| SAC events also carry the SEP-11 asset string as the 4th topic | CAP-0067 | 2026-12-15 (exact presence for muxed transfers: **verify in P0**) |
-| Events are only emitted for successful transactions (except fee events) | — | **verify in P0** |
-| Omitting `contractIds` in a filter matches events from any contract | — | **verify in P0** |
-| Ledger close ≈ 5–6 s; closed ledgers are final (no re-orgs) | SCP design | **cite official statement in P0** |
+| SAC events carry the SEP-11 asset string (`CODE:ISSUER` or `native`) as the last topic: `transfer` has 4 topics, `mint` has 3 (`["mint", to, sep11]`); the `to` topic is always the **base** address | CAP-0067; P0-T07/T09 | 2026-12-16 ✅ observed |
+| No token events are emitted for failed transactions (classic or Soroban) | P0-T09 | 2026-12-16 ✅ observed |
+| Omitting `contractIds` matches events from **any** contract (so the allow-list is mandatory) | P0-T07/T10 | 2026-12-16 ✅ observed |
+| RPC limits enforced: 5 filters/request, 5 topic arrays/filter, ≤4 segments, limit ≤10,000 | P0-T07 probes | 2026-12-16 ✅ observed |
+| Event `id` = `<19-digit TOID>-<10-digit event index>`; TOID = `ledger<<32 \| txOrder<<12 \| opIndex` | P0-T07 | 2026-12-16 ✅ observed |
+| `MEMO_HASH` and `MEMO_RETURN` both arrive as `bytes` (indistinguishable in the event) | P0-T08 | 2026-12-16 ✅ observed |
+| Testnet ledger close interval 5.000 s (1,000-ledger sample, p99 5.001 s); headers carry ms close time (CAP-88) | P0-T11 | 2026-12-16 ✅ measured |
+| Closed ledgers are final (no re-orgs) | SCP safety property ("no two nodes ever agree on different values") | ⚠️ explicit official "finality" wording still to cite (verification log V9) |
 
 ## 2. Networks
 
@@ -178,7 +182,9 @@ export interface ChainSource {
 Each watched destination `D` needs:
 - `{ type: 'contract', topics: [['transfer', '*', D, '**'], ['transfer', D, '*', '**'], ['mint', D, '**'], ['burn', D, '**'], ['clawback', D, '**']] }`
   with **no `contractIds`**, so that events from non-allow-listed contracts are also seen
-  (§4.2.3). *(verify in P0: omitted `contractIds` behaviour, and max topic arrays per filter.)*
+  (§4.2.3). P0 confirmed both: omitted `contractIds` matches every contract, and the limit is
+  **5 topic arrays per filter**, so this 5-array destination filter fits exactly. One filter =
+  one destination, so one request covers up to 5 destinations.
 
 With ≤5 filters per request, the indexer batches destinations into groups and issues one
 `getEvents` call per group per poll, each with its own cursor. When the number of destinations
@@ -200,6 +206,27 @@ rows.
   `cursor_ledger < oldestLedger`, the stream status becomes `halted_gap` and a critical
   exception is raised (FR-IDX-5).
 
+### 5.4 Decoding with SDK 17 (P0 findings)
+
+`@stellar/stellar-sdk` 17.x generates a **new XDR API**. Examples written for SDK ≤ 16 are wrong:
+
+| Old style (≤ 16) | SDK 17 |
+|---|---|
+| `entry.balance()` returns `Int64` | `entry.balance` is a `bigint` property |
+| `scv.switch().name === "scvU64"` | `scv.type === "scvU64"`; value in `scv.u64` (`bigint`) |
+| `executable.switch()` | `executable.type === "contractExecutableStellarAsset"` |
+
+Rules for `packages/stellar`:
+- Switch on `.type` with an exhaustive `never` check. An unknown variant becomes a
+  `decode_error` exception, never a guess.
+- `i128` amounts: `scValToBigInt`. `u64` IDs: `.u64.toString()`. Never convert to `number`.
+- Addresses: `Address.fromScVal(v).toString()`.
+- Data is either `scvI128` (no routing info) or `scvMap` with keys `amount` and optional
+  `to_muxed_id` (`scvU64` / `scvString` / `scvBytes`).
+- Parse event IDs with a regex and `BigInt`.
+
+Reference implementation: `spikes/p0-protocol-proof/src/lib/events.ts`.
+
 ## 6. Vault destinations (template)
 
 See [`vault-contract.md`](vault-contract.md). Key integration points:
@@ -212,6 +239,9 @@ See [`vault-contract.md`](vault-contract.md). Key integration points:
 
 - Use SAC `balance(id: Address)` via `simulateTransaction` (read-only, no signature, no fee).
   This works for both `C…` and `G…` holders. The response includes `latestLedger`.
+- SDK helper caveats (P0): `getSACBalance` accepts only `C…` holders. `getAssetBalance(G…,
+  native)` throws in 17.5.0. For `G…` use `getTrustline().balance` (issued assets) or
+  `getAccountEntry().balance` (XLM).
 - Consistency: record the ledger `L` of the balance read, wait until the indexer's processed
   ledger is ≥ `L`, then compare with ledger balances computed from postings with
   `ledger_seq ≤ L`. Details in `ledger-and-reconciliation.md`.
@@ -241,6 +271,8 @@ ledger sequence numbers restart.
   later.
 
 ## 10. Phase 0 protocol proof (go/no-go)
+
+> ✅ **Done 2026-12-16; all items proven.** Results: [`p0-report.md`](../research/p0-report.md).
 
 Before building the platform, scripts in `spikes/p0-protocol-proof/` (TypeScript + Stellar CLI)
 MUST demonstrate on **testnet**:

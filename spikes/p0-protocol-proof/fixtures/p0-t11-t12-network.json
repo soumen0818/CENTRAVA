@@ -1,0 +1,58 @@
+{
+  "t11": {
+    "sampledLedgers": 1000,
+    "range": [
+      6266509,
+      6267508
+    ],
+    "headerExtTypes": {
+      "stellarValueSignedMs": 1000
+    },
+    "closeIntervalMs": {
+      "mean": 5000,
+      "p50": 5000,
+      "p95": 5000,
+      "p99": 5001,
+      "min": 5000,
+      "max": 5001
+    },
+    "rpcHealth": {
+      "status": "healthy",
+      "latestLedger": 6267514,
+      "latestLedgerCloseTime": "1797361223",
+      "oldestLedger": 6146555,
+      "oldestLedgerCloseTime": "1796756424",
+      "ledgerRetentionWindow": 120960
+    },
+    "retentionDaysAtMean": 7,
+    "rpcGetLedgersRetention": {
+      "oldest": 6146565,
+      "latest": 6267524
+    }
+  },
+  "t12": {
+    "latestLedger": 6267527,
+    "vaultInstance": {
+      "liveUntilLedgerSeq": 6785775,
+      "ledgersLeft": 518248,
+      "daysLeft": 30
+    },
+    "vaultWasmCode": {
+      "liveUntilLedgerSeq": 6785775,
+      "ledgersLeft": 518248,
+      "daysLeft": 30
+    },
+    "vaultCtestBalanceEntry": {
+      "amount": "103007000002",
+      "liveUntilLedgerSeq": 6785785,
+      "ledgersLeft": 518258,
+      "daysLeft": 30
+    },
+    "ctestSacInstance": {
+      "liveUntilLedgerSeq": 6388305,
+      "ledgersLeft": 120778,
+      "daysLeft": 7
+    },
+    "note": "Vault constructor/withdraw extend instance TTL to 518,400 ledgers when < 120,960 remain."
+  }
+}

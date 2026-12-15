@@ -1,9 +1,13 @@
 {
   "vault": "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S",
-  "eventsFound": 5,
+  "eventsFound": 9,
   "kinds": [
     "transfer:map:topics=4",
     "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "transfer:map:topics=4",
+    "mint:map:topics=3",
     "transfer:map:topics=4",
     "transfer:map:topics=4",
     "transfer:map:topics=4"
@@ -113,6 +117,46 @@
       "parsed": {
         "ledger": 6267433,
         "txOrder": 11,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918565793812480-0000000000",
+      "parsed": {
+        "ledger": 6267467,
+        "txOrder": 13,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918570088767488-0000000000",
+      "parsed": {
+        "ledger": 6267468,
+        "txOrder": 10,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918587268673536-0000000000",
+      "parsed": {
+        "ledger": 6267472,
+        "txOrder": 19,
+        "opIndex": 0,
+        "eventIndex": 0
+      },
+      "ledgerMatches": true
+    },
+    {
+      "id": "0026918724707614720-0000000000",
+      "parsed": {
+        "ledger": 6267504,
+        "txOrder": 16,
         "opIndex": 0,
         "eventIndex": 0
       },
