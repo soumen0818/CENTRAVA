@@ -2,13 +2,7 @@
 // Confirms CAP-67: memo / M-id lands in `to_muxed_id` (M-id wins over memo). Beta groundwork.
 // Resumable: each sent case is saved to state immediately; re-runs skip it.
 import { createHash } from "node:crypto";
-import {
-  Asset,
-  encodeMuxedAccount,
-  encodeMuxedAccountToAddress,
-  Memo,
-  Operation,
-} from "@stellar/stellar-sdk";
+import { Asset, encodeMuxedAccount, encodeMuxedAccountToAddress, Memo, Operation } from "@stellar/stellar-sdk";
 import { keypairOf, server, toJson, writeFixture } from "./lib/config.ts";
 import { addrB64, decodeTokenEvent, fetchEvents, symB64 } from "./lib/events.ts";
 import { readState, saveState, stateString, submit } from "./lib/tx.ts";
@@ -38,12 +32,53 @@ interface Case {
   expect: unknown; // expected to_muxed_id
 }
 const cases: Case[] = [
-  { label: "memo-id", destination: admin.publicKey(), asset: ctest, amount: "10.0000000", memo: Memo.id("1001"), expect: { type: "u64", value: "1001" } },
-  { label: "memo-text", destination: admin.publicKey(), asset: Asset.native(), amount: "1.0000000", memo: Memo.text("cust-1002"), expect: { type: "string", value: "cust-1002" } },
-  { label: "memo-hash", destination: admin.publicKey(), asset: Asset.native(), amount: "1.0000001", memo: Memo.hash(hashHex), expect: { type: "bytes", hex: hashHex } },
-  { label: "memo-return", destination: admin.publicKey(), asset: Asset.native(), amount: "1.0000002", memo: Memo.return(hashHex), expect: { type: "bytes", hex: hashHex } },
-  { label: "m-address", destination: m1003, asset: ctest, amount: "20.0000000", expect: { type: "u64", value: "1003" } },
-  { label: "m-address+memo", destination: m1004, asset: Asset.native(), amount: "2.0000000", memo: Memo.id("55"), expect: { type: "u64", value: "1004" } },
+  {
+    label: "memo-id",
+    destination: admin.publicKey(),
+    asset: ctest,
+    amount: "10.0000000",
+    memo: Memo.id("1001"),
+    expect: { type: "u64", value: "1001" },
+  },
+  {
+    label: "memo-text",
+    destination: admin.publicKey(),
+    asset: Asset.native(),
+    amount: "1.0000000",
+    memo: Memo.text("cust-1002"),
+    expect: { type: "string", value: "cust-1002" },
+  },
+  {
+    label: "memo-hash",
+    destination: admin.publicKey(),
+    asset: Asset.native(),
+    amount: "1.0000001",
+    memo: Memo.hash(hashHex),
+    expect: { type: "bytes", hex: hashHex },
+  },
+  {
+    label: "memo-return",
+    destination: admin.publicKey(),
+    asset: Asset.native(),
+    amount: "1.0000002",
+    memo: Memo.return(hashHex),
+    expect: { type: "bytes", hex: hashHex },
+  },
+  {
+    label: "m-address",
+    destination: m1003,
+    asset: ctest,
+    amount: "20.0000000",
+    expect: { type: "u64", value: "1003" },
+  },
+  {
+    label: "m-address+memo",
+    destination: m1004,
+    asset: Asset.native(),
+    amount: "2.0000000",
+    memo: Memo.id("55"),
+    expect: { type: "u64", value: "1004" },
+  },
   { label: "no-memo", destination: admin.publicKey(), asset: Asset.native(), amount: "3.0000000", expect: null },
 ];
 
@@ -53,7 +88,11 @@ for (const c of cases) {
     console.log(`${c.label.padEnd(15)} already sent tx=${done[c.label]?.hash}`);
     continue;
   }
-  const r = await submit(sender, [Operation.payment({ destination: c.destination, asset: c.asset, amount: c.amount })], c.memo ? { memo: c.memo } : {});
+  const r = await submit(
+    sender,
+    [Operation.payment({ destination: c.destination, asset: c.asset, amount: c.amount })],
+    c.memo ? { memo: c.memo } : {},
+  );
   done[c.label] = { hash: r.hash, ledger: r.ledger };
   saveState({ classicPayments: done });
   console.log(`${c.label.padEnd(15)} tx=${r.hash} ledger=${r.ledger}`);

@@ -1,0 +1,35 @@
+{
+  "name": "@centrava/observability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Logger factory with redaction, request IDs, metrics registry, optional OpenTelemetry.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo"
+  },
+  "devDependencies": {
+    "@centrava/config": "workspace:*",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "prom-client": "15.1.3"
+  }
+}

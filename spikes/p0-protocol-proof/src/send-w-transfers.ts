@@ -4,11 +4,11 @@
 import { webcrypto } from "node:crypto";
 import {
   Address,
-  StrKey,
   encodeMuxedContractAddress,
   extractBaseAddress,
   nativeToScVal,
   Operation,
+  StrKey,
 } from "@stellar/stellar-sdk";
 import { keypairOf, server, writeFixture } from "./lib/config.ts";
 import { decodeTokenEvent, fetchEvents, vaultFilters } from "./lib/events.ts";
@@ -55,7 +55,8 @@ const cases: Case[] = [
 
 // What has already arrived at the vault since it was deployed?
 const deployTx = await server.getTransaction(stateString("vaultDeployTx"));
-if (deployTx.status !== "SUCCESS") throw new Error(`vault deploy tx status ${deployTx.status} (outside RPC retention?)`);
+if (deployTx.status !== "SUCCESS")
+  throw new Error(`vault deploy tx status ${deployTx.status} (outside RPC retention?)`);
 const deployLedger = deployTx.ledger;
 const { events } = await fetchEvents(vaultFilters(vault), deployLedger);
 const delivered = events.map(decodeTokenEvent).filter((d) => d.kind === "transfer" && d.to === vault);
@@ -91,6 +92,15 @@ for (const c of cases) {
 
 writeFixture("p0-t06-w-transfers", { vault, transfers: results });
 saveState({
-  wTransfers: results.map(({ label, id, w, asset, sac, amount, hash, ledger }) => ({ label, id, w, asset, sac, amount, hash, ledger })),
+  wTransfers: results.map(({ label, id, w, asset, sac, amount, hash, ledger }) => ({
+    label,
+    id,
+    w,
+    asset,
+    sac,
+    amount,
+    hash,
+    ledger,
+  })),
   vaultDeployLedger: deployLedger,
 });

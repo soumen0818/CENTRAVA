@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain safety (docs/security/threat-model.md, verification log O12):
+# do not install package versions published less than 1 day ago (value in minutes).
+minimumReleaseAge: 1440
+
+# Refuse git/tarball URL sub-dependencies; everything comes from the registry.
+blockExoticSubdeps: true
+
+# Lifecycle (install) scripts are denied unless a package is listed here explicitly.
+# Denied on purpose: @swc/core gets its native binary from a platform package; lefthook hooks
+# are installed by our own `prepare` script; protobufjs (via OpenTelemetry) works without its script.
+allowBuilds:
+  "@swc/core": false
+  lefthook: false
+  protobufjs: false

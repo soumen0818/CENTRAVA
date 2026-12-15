@@ -43,3 +43,4 @@ Thumbs.db
 # Playwright / test artefacts
 playwright-report/
 test-results/
+next-env.d.ts

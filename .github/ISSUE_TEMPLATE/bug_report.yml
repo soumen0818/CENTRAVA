@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems must not be reported here**: see SECURITY.md.
+        Never paste secret keys, API keys, passwords or real customer data.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `pnpm dev:infra`
+        2. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - API
+        - Indexer / deposit attribution
+        - Ledger / reconciliation
+        - Webhooks / worker
+        - Dashboard (web)
+        - Docs site
+        - SDK
+        - Contracts
+        - Local setup / Docker / CI
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Stellar network
+      options:
+        - local (quickstart)
+        - testnet
+        - not related to the network
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      placeholder: output of `git rev-parse --short HEAD`
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log lines (check that they contain no secrets).
+      render: text

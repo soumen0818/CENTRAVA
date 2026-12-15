@@ -1,0 +1,24 @@
+# Git hooks, installed automatically by `pnpm install` (the root `prepare` script).
+# Skip once in an emergency with `LEFTHOOK=0 git commit …`; CI runs the same checks anyway.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome
+      glob: "*.{js,jsx,ts,tsx,cjs,mjs,cts,mts,json,jsonc,css}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+
+    - name: gitleaks
+      # Scans only what is being committed. Install: https://github.com/gitleaks/gitleaks#installing
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --pre-commit --staged --redact --no-banner
+        else
+          echo "gitleaks is not installed: secret scan skipped locally (CI still runs it)"
+        fi
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}

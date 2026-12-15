@@ -1,0 +1,17 @@
+# Keep the Docker build context small and free of secrets.
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+private/
+spikes/
+docs/
+infra/compose/
+**/target
+**/*.wasm

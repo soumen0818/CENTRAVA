@@ -1,0 +1,56 @@
+# Local development infrastructure: PostgreSQL + a private Stellar network.
+#
+#   pnpm dev:infra        start and wait until both are healthy
+#   pnpm dev:infra:logs   follow logs (append a service name: postgres | stellar)
+#   pnpm dev:infra:down   stop (data kept)
+#   pnpm dev:reset        stop, delete the database volume, start fresh
+#
+# Values come from the repository's .env (pnpm env:init). Ports bind to 127.0.0.1 only, so
+# nothing is reachable from other machines. Images are pinned by digest; Renovate updates them.
+name: centrava
+
+services:
+  postgres:
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run pnpm env:init}"
+      # Read only by postgres/create-roles.sh on first start.
+      DATABASE_URL_MIGRATE: "${DATABASE_URL_MIGRATE:?run pnpm env:init}"
+      DATABASE_URL_APP: "${DATABASE_URL_APP:?run pnpm env:init}"
+      DATABASE_URL_SYSTEM: "${DATABASE_URL_SYSTEM:?run pnpm env:init}"
+    ports:
+      # Change POSTGRES_HOST_PORT (and the port in DATABASE_URL_*) if 5432 is already taken.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/create-roles.sh:/docker-entrypoint-initdb.d/create-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username postgres --dbname centrava"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  stellar:
+    # Private Stellar network (Protocol 30): stellar-core + stellar-rpc + friendbot.
+    # Horizon is not needed (Centrava uses RPC only). Resets on every restart by design.
+    image: stellar/quickstart:latest@sha256:fcf2846f875e21226f3913dd0ef8baf8ab9db89047dc2c65b971837f4423e201
+    command: ["--local", "--enable", "core,rpc"]
+    ports:
+      # RPC at http://localhost:8000/rpc, friendbot at http://localhost:8000/friendbot
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS -X POST -H 'content-type: application/json'
+          -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://localhost:8000/rpc
+          | grep -q '"status":"healthy"'
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+volumes:
+  postgres-data:

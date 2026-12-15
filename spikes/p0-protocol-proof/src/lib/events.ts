@@ -4,9 +4,7 @@ import { Address, nativeToScVal, type rpc, scValToBigInt, type xdr } from "@stel
 import { server } from "./config.ts";
 
 export type MuxedId =
-  | { type: "u64"; value: string }
-  | { type: "string"; value: string }
-  | { type: "bytes"; hex: string };
+  { type: "u64"; value: string } | { type: "string"; value: string } | { type: "bytes"; hex: string };
 
 export interface DecodedTokenEvent {
   id: string; // RPC event ID (TOID-based)
@@ -42,7 +40,11 @@ export interface FetchResult {
 }
 
 /** Page through getEvents from startLedger until the RPC returns an empty page. */
-export async function fetchEvents(filters: rpc.Api.EventFilter[], startLedger: number, limit = 100): Promise<FetchResult> {
+export async function fetchEvents(
+  filters: rpc.Api.EventFilter[],
+  startLedger: number,
+  limit = 100,
+): Promise<FetchResult> {
   const pages: rpc.Api.GetEventsResponse[] = [];
   const events: rpc.Api.EventResponse[] = [];
   let page = await server.getEvents({ filters, startLedger, limit });
@@ -56,7 +58,7 @@ export async function fetchEvents(filters: rpc.Api.EventFilter[], startLedger: n
 }
 
 function addressOf(v: xdr.ScVal | undefined): string | null {
-  if (!v || v.type !== "scvAddress") return null;
+  if (v?.type !== "scvAddress") return null;
   return Address.fromScVal(v).toString();
 }
 

@@ -1,0 +1,18 @@
+# Code owners are asked to review every pull request that touches their paths.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+# Later lines win. Money-path code is listed explicitly so stricter owners can be added there.
+
+*                         @soumen0818
+
+# Money path: ledger, chain integration, deposit processing, contracts.
+/packages/ledger/         @soumen0818
+/packages/stellar/        @soumen0818
+/apps/indexer/            @soumen0818
+/contracts/               @soumen0818
+
+# Supply chain and security configuration.
+/.github/                 @soumen0818
+/infra/                   @soumen0818
+/pnpm-workspace.yaml      @soumen0818
+/.gitleaks.toml           @soumen0818
+/SECURITY.md              @soumen0818

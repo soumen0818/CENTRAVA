@@ -46,7 +46,11 @@ if (!done.issuerToW) {
   const op = Operation.invokeContractFunction({
     contract: ctestSac,
     function: "transfer",
-    args: [new Address(issuer.publicKey()).toScVal(), Address.fromString(w).toScVal(), nativeToScVal(7_000_000n, { type: "i128" })],
+    args: [
+      new Address(issuer.publicKey()).toScVal(),
+      Address.fromString(w).toScVal(),
+      nativeToScVal(7_000_000n, { type: "i128" }),
+    ],
   });
   const r = await submit(issuer, [op], { soroban: true });
   record("issuerToW", { hash: r.hash, ledger: r.ledger, status: r.status });
@@ -58,7 +62,11 @@ if (!done.withdrawToM) {
   const op = Operation.invokeContractFunction({
     contract: vault,
     function: "withdraw",
-    args: [new Address(ctestSac).toScVal(), Address.fromString(mSender77).toScVal(), nativeToScVal(500_000_000n, { type: "i128" })],
+    args: [
+      new Address(ctestSac).toScVal(),
+      Address.fromString(mSender77).toScVal(),
+      nativeToScVal(500_000_000n, { type: "i128" }),
+    ],
   });
   const r = await submit(admin, [op], { soroban: true });
   record("withdrawToM", { hash: r.hash, ledger: r.ledger, status: r.status });
@@ -82,14 +90,24 @@ if (!done.failedSoroban) {
   const w = Address.fromString(encodeMuxedContractAddress(vault, "3001")).toScVal();
   const from = new Address(sender.publicKey()).toScVal();
   const mk = (amount: bigint) =>
-    Operation.invokeContractFunction({ contract: ctestSac, function: "transfer", args: [from, w, nativeToScVal(amount, { type: "i128" })] });
+    Operation.invokeContractFunction({
+      contract: ctestSac,
+      function: "transfer",
+      args: [from, w, nativeToScVal(amount, { type: "i128" })],
+    });
 
   const acct = await server.getAccount(sender.publicKey());
   const tx1 = await server.prepareTransaction(
-    new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE }).addOperation(mk(1n)).setTimeout(120).build(),
+    new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+      .addOperation(mk(1n))
+      .setTimeout(120)
+      .build(),
   );
   const tx2 = await server.prepareTransaction(
-    new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE }).addOperation(mk(full)).setTimeout(120).build(),
+    new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+      .addOperation(mk(full))
+      .setTimeout(120)
+      .build(),
   );
   tx1.sign(sender);
   tx2.sign(sender);
@@ -100,7 +118,11 @@ if (!done.failedSoroban) {
 }
 
 // Fetch events: vault (in/out), and transfers to admin G (for the failed classic payment).
-const startLedger = Math.min(...Object.values(done).filter((d) => d.ledger > 0).map((d) => d.ledger));
+const startLedger = Math.min(
+  ...Object.values(done)
+    .filter((d) => d.ledger > 0)
+    .map((d) => d.ledger),
+);
 const filters = [
   ...vaultFilters(vault),
   { type: "contract" as const, topics: [[symB64("transfer"), "*", addrB64(admin.publicKey()), "**"]] },
@@ -119,9 +141,31 @@ const failedTxDetail = async (label: string) => {
 };
 
 const summary = {
-  issuerToW: { tx: done.issuerToW, events: evFor("issuerToW").map((d) => ({ kind: d.kind, to: d.to, toMuxedId: d.toMuxedId, amount: d.amount, topics: d.topicCount })) },
-  withdrawToM: { tx: done.withdrawToM, events: evFor("withdrawToM").map((d) => ({ kind: d.kind, from: d.from, to: d.to, toMuxedId: d.toMuxedId, amount: d.amount })) },
-  failedClassic: { tx: done.failedClassic, onChain: await failedTxDetail("failedClassic"), tokenEvents: evFor("failedClassic").length },
+  issuerToW: {
+    tx: done.issuerToW,
+    events: evFor("issuerToW").map((d) => ({
+      kind: d.kind,
+      to: d.to,
+      toMuxedId: d.toMuxedId,
+      amount: d.amount,
+      topics: d.topicCount,
+    })),
+  },
+  withdrawToM: {
+    tx: done.withdrawToM,
+    events: evFor("withdrawToM").map((d) => ({
+      kind: d.kind,
+      from: d.from,
+      to: d.to,
+      toMuxedId: d.toMuxedId,
+      amount: d.amount,
+    })),
+  },
+  failedClassic: {
+    tx: done.failedClassic,
+    onChain: await failedTxDetail("failedClassic"),
+    tokenEvents: evFor("failedClassic").length,
+  },
   failedSoroban: {
     setupTx: done.failedSorobanSetup,
     tx: done.failedSoroban,
@@ -130,9 +174,14 @@ const summary = {
   },
 };
 const checks = {
-  issuerToWIsMint: summary.issuerToW.events.length === 1 && summary.issuerToW.events[0]?.kind === "mint" && summary.issuerToW.events[0]?.toMuxedId?.type === "u64",
+  issuerToWIsMint:
+    summary.issuerToW.events.length === 1 &&
+    summary.issuerToW.events[0]?.kind === "mint" &&
+    summary.issuerToW.events[0]?.toMuxedId?.type === "u64",
   withdrawIsOutboundTransfer:
-    summary.withdrawToM.events.length === 1 && summary.withdrawToM.events[0]?.kind === "transfer" && summary.withdrawToM.events[0]?.from === vault,
+    summary.withdrawToM.events.length === 1 &&
+    summary.withdrawToM.events[0]?.kind === "transfer" &&
+    summary.withdrawToM.events[0]?.from === vault,
   failedClassicNoEvents: done.failedClassic?.status !== "SUCCESS" && summary.failedClassic.tokenEvents === 0,
   failedSorobanNoEvents: done.failedSoroban?.status !== "SUCCESS" && summary.failedSoroban.tokenEvents === 0,
 };

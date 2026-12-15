@@ -223,3 +223,43 @@ embed (SDK, contract) and AGPL for the platform itself.
 ### Conventional Commits + Changesets + SemVer
 **What:** commit messages like `feat(api): …` / `fix(indexer): …`; tools turn them into
 changelogs and version numbers (`MAJOR.MINOR.PATCH`). A breaking change bumps MAJOR.
+
+### Module boundaries (dependency-cruiser)
+**What:** written rules about which parts of the code may import which, checked automatically.
+Example from our repo: `packages/ledger` may import only `packages/core`, so the ledger can never
+reach the database or the network by accident.
+**Why:** keeps the money logic pure and testable, and stops the code from turning into a tangle
+as it grows. `pnpm lint` fails if a rule is broken.
+
+### Structured logs, request IDs, metrics, traces
+**Structured log:** one JSON object per line (`{"level":"warn","service":"api","requestId":…}`)
+instead of free text, so tools can search and filter it. Secrets such as `authorization` headers
+are replaced with `[REDACTED]` before they are written.
+**Request ID:** a unique label for one HTTP request, returned in the `x-request-id` header and
+added to every log line of that request, so you can follow one request through the logs.
+**Metrics:** numbers that are counted all the time (memory, request count, later "deposits
+processed"). Prometheus reads them from `/metrics`. The API serves them on a separate internal
+port (9464) so the public never sees them.
+**Traces:** a timeline of one request across services (OpenTelemetry). Off unless configured.
+
+### Multi-stage, non-root Docker images
+**Multi-stage:** the Dockerfile first builds the app in a big "build" image, then copies only
+the finished result into a small "runtime" image. Compilers, dev tools and source code stay
+behind.
+**Non-root:** the app runs as an ordinary user (`node`) and its files belong to `root`, so even
+if an attacker breaks into the process, they cannot change the program or take over the
+container.
+
+### Supply-chain security
+**What:** protecting against attacks that come through the code we *use*, not the code we write
+(for example a hijacked npm package).
+**How we do it:** pnpm refuses package versions younger than 24 hours (most malicious versions
+are found and removed within hours) and blocks install scripts; every GitHub Action and Docker
+base image is pinned to an exact, unchangeable hash, not a tag that someone could move; gitleaks
+scans for leaked secrets; CodeQL and OpenSSF Scorecard check the code and the project setup.
+
+### DCO (Developer Certificate of Origin)
+**What:** a line `Signed-off-by: Name <email>` at the end of each commit (`git commit -s`). With
+it the author states "I wrote this, or I have the right to submit it".
+**Why:** a lightweight way to keep the project's legal history clean, used by the Linux kernel.
+A check in CI rejects pull requests with unsigned commits.

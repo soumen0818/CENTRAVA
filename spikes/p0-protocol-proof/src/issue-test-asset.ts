@@ -5,9 +5,9 @@ import { Asset, Operation } from "@stellar/stellar-sdk";
 import {
   FIXTURES_DIR,
   IDENTITIES,
+  keypairOf,
   NETWORK,
   NETWORK_PASSPHRASE,
-  keypairOf,
   publicKeyOf,
   server,
   stellarCli,
@@ -53,10 +53,15 @@ const derivedNative = Asset.native().contractId(NETWORK_PASSPHRASE);
 let deployedCtest: string;
 try {
   deployedCtest = stellarCli([
-    "contract", "asset", "deploy",
-    "--asset", `CTEST:${issuer}`,
-    "--source-account", IDENTITIES.issuer,
-    "--network", NETWORK,
+    "contract",
+    "asset",
+    "deploy",
+    "--asset",
+    `CTEST:${issuer}`,
+    "--source-account",
+    IDENTITIES.issuer,
+    "--network",
+    NETWORK,
   ]);
 } catch (err) {
   const msg = String((err as { stderr?: unknown }).stderr ?? err);

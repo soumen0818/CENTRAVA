@@ -1,13 +1,6 @@
 // Build, sign, submit and confirm a transaction on testnet.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import {
-  BASE_FEE,
-  type Keypair,
-  type Memo,
-  type rpc,
-  TransactionBuilder,
-  type xdr,
-} from "@stellar/stellar-sdk";
+import { BASE_FEE, type Keypair, type Memo, type rpc, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, STATE_FILE, server, toJson } from "./config.ts";
 
 export interface SubmitResult {

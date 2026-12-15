@@ -20,7 +20,10 @@ const startLedger = state.vaultDeployLedger as number;
 
 // 1) Raw responses (base64 XDR, exactly what the RPC sends) → fixtures for decoder tests.
 const raw = await server._getEvents({ filters: vaultFilters(vault), startLedger, limit: 100 });
-writeFixture("p0-t07-getEvents-raw", { request: { filters: vaultFilters(vault), startLedger, limit: 100 }, response: raw });
+writeFixture("p0-t07-getEvents-raw", {
+  request: { filters: vaultFilters(vault), startLedger, limit: 100 },
+  response: raw,
+});
 
 // 2) Parsed + decoded.
 const { events } = await fetchEvents(vaultFilters(vault), startLedger);
@@ -59,7 +62,10 @@ const idFormat = decoded.map((d) => {
 });
 
 // 5) Limits probes: send requests that should be at / over documented limits and record answers.
-async function probe(label: string, fn: () => Promise<unknown>): Promise<{ label: string; ok: boolean; detail: string }> {
+async function probe(
+  label: string,
+  fn: () => Promise<unknown>,
+): Promise<{ label: string; ok: boolean; detail: string }> {
   try {
     await fn();
     return { label, ok: true, detail: "accepted" };
@@ -69,14 +75,30 @@ async function probe(label: string, fn: () => Promise<unknown>): Promise<{ label
 }
 const topicArray = [symB64("transfer"), "*", addrB64(vault), "**"];
 const probes = [
-  await probe("5 filters", () => server.getEvents({ filters: Array(5).fill({ topics: [topicArray] }), startLedger, limit: 1 })),
-  await probe("6 filters", () => server.getEvents({ filters: Array(6).fill({ topics: [topicArray] }), startLedger, limit: 1 })),
-  await probe("5 topic arrays in 1 filter", () => server.getEvents({ filters: [{ topics: Array(5).fill(topicArray) }], startLedger, limit: 1 })),
-  await probe("6 topic arrays in 1 filter", () => server.getEvents({ filters: [{ topics: Array(6).fill(topicArray) }], startLedger, limit: 1 })),
-  await probe("limit 10000", () => server.getEvents({ filters: [{ topics: [topicArray] }], startLedger, limit: 10_000 })),
-  await probe("limit 10001", () => server.getEvents({ filters: [{ topics: [topicArray] }], startLedger, limit: 10_001 })),
+  await probe("5 filters", () =>
+    server.getEvents({ filters: Array(5).fill({ topics: [topicArray] }), startLedger, limit: 1 }),
+  ),
+  await probe("6 filters", () =>
+    server.getEvents({ filters: Array(6).fill({ topics: [topicArray] }), startLedger, limit: 1 }),
+  ),
+  await probe("5 topic arrays in 1 filter", () =>
+    server.getEvents({ filters: [{ topics: Array(5).fill(topicArray) }], startLedger, limit: 1 }),
+  ),
+  await probe("6 topic arrays in 1 filter", () =>
+    server.getEvents({ filters: [{ topics: Array(6).fill(topicArray) }], startLedger, limit: 1 }),
+  ),
+  await probe("limit 10000", () =>
+    server.getEvents({ filters: [{ topics: [topicArray] }], startLedger, limit: 10_000 }),
+  ),
+  await probe("limit 10001", () =>
+    server.getEvents({ filters: [{ topics: [topicArray] }], startLedger, limit: 10_001 }),
+  ),
   await probe("5 segments + ** (too many)", () =>
-    server.getEvents({ filters: [{ topics: [[symB64("transfer"), "*", addrB64(vault), "*", "*", "**"]] }], startLedger, limit: 1 }),
+    server.getEvents({
+      filters: [{ topics: [[symB64("transfer"), "*", addrB64(vault), "*", "*", "**"]] }],
+      startLedger,
+      limit: 1,
+    }),
   ),
 ];
 
@@ -84,7 +106,9 @@ const summary = {
   vault,
   eventsFound: decoded.length,
   kinds: decoded.map((d) => `${d.kind}:${d.dataShape}:topics=${d.topicCount}`),
-  fourthTopicPresent: decoded.filter((d) => d.kind === "transfer").every((d) => d.topicCount === 4 && d.sep11Asset !== null),
+  fourthTopicPresent: decoded
+    .filter((d) => d.kind === "transfer")
+    .every((d) => d.topicCount === 4 && d.sep11Asset !== null),
   sep11Values: [...new Set(decoded.map((d) => d.sep11Asset))],
   omittedContractIdsWorks: decoded.length > 0,
   attribution,

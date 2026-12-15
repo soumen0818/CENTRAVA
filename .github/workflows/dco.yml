@@ -1,0 +1,36 @@
+# Developer Certificate of Origin: every commit in a pull request must carry a
+# "Signed-off-by:" trailer that matches its author (git commit -s). See CONTRIBUTING.md.
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: DCO sign-off
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check sign-off on every commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          failed=0
+          for commit in $(git rev-list --no-merges "${BASE_SHA}..${HEAD_SHA}"); do
+            author="$(git log -1 --format='%an <%ae>' "$commit")"
+            if git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$commit" | grep -qxF "$author"; then
+              echo "ok   ${commit:0:12} $(git log -1 --format=%s "$commit")"
+            else
+              echo "::error::Commit ${commit:0:12} has no 'Signed-off-by: ${author}'. Fix: git rebase --signoff ${BASE_SHA:0:12}"
+              failed=1
+            fi
+          done
+          exit "$failed"

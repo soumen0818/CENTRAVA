@@ -5,19 +5,36 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Address, Asset, nativeToScVal, Operation } from "@stellar/stellar-sdk";
-import { IDENTITIES, NETWORK, NETWORK_PASSPHRASE, keypairOf, stellarCli, toJson, writeFixture } from "./lib/config.ts";
+import { IDENTITIES, keypairOf, NETWORK, NETWORK_PASSPHRASE, stellarCli, toJson, writeFixture } from "./lib/config.ts";
 import { type DecodedTokenEvent, decodeTokenEvent, fetchEvents, vaultFilters } from "./lib/events.ts";
 import { readState, saveState, stateString, submit } from "./lib/tx.ts";
 
 const vault = stateString("vault");
 const issuer = stateString("issuer");
 const attacker = keypairOf("attacker");
-const wasm = join(dirname(fileURLToPath(import.meta.url)), "..", "contracts", "target", "wasm32v1-none", "release", "p0_fake_token.wasm");
+const wasm = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "contracts",
+  "target",
+  "wasm32v1-none",
+  "release",
+  "p0_fake_token.wasm",
+);
 
 // 1) Deploy the attacker's contract (once).
 let fakeToken = readState().fakeToken as string | undefined;
 if (!fakeToken) {
-  fakeToken = stellarCli(["contract", "deploy", "--wasm", wasm, "--source-account", IDENTITIES.attacker, "--network", NETWORK]);
+  fakeToken = stellarCli([
+    "contract",
+    "deploy",
+    "--wasm",
+    wasm,
+    "--source-account",
+    IDENTITIES.attacker,
+    "--network",
+    NETWORK,
+  ]);
   saveState({ fakeToken });
 }
 
@@ -57,10 +74,20 @@ const summary = {
   fakeToken,
   forgedEvent: forged ?? null,
   forgedLooksLikeRealTransfer:
-    forged !== undefined && forged.kind === "transfer" && forged.to === vault && forged.sep11Asset === `CTEST:${issuer}` && forged.toMuxedId?.type === "u64",
+    forged !== undefined &&
+    forged.kind === "transfer" &&
+    forged.to === vault &&
+    forged.sep11Asset === `CTEST:${issuer}` &&
+    forged.toMuxedId?.type === "u64",
   forgedReturnedByOurFilter: forged !== undefined,
   forgedDecision: forged ? classify(forged) : null,
-  decisions: decoded.map((d) => ({ tx: d.txHash.slice(0, 10), kind: d.kind, emitter: d.contractId, sep11: d.sep11Asset, decision: classify(d) })),
+  decisions: decoded.map((d) => ({
+    tx: d.txHash.slice(0, 10),
+    kind: d.kind,
+    emitter: d.contractId,
+    sep11: d.sep11Asset,
+    decision: classify(d),
+  })),
 };
 writeFixture("p0-t10-fake-token", summary);
 console.log(toJson(summary));

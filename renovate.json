@@ -1,0 +1,57 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates. Grouped, never auto-merged for runtime code; Stellar updates need review.",
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "rangeStrategy": "pin",
+  "automerge": false,
+  "dependencyDashboard": true,
+  "commitBody": "Signed-off-by: {{{gitAuthor}}}",
+  "postUpdateOptions": ["pnpmDedupe"],
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on the first day of the month"] },
+  "vulnerabilityAlerts": { "labels": ["security"], "schedule": ["at any time"], "minimumReleaseAge": null },
+  "packageRules": [
+    {
+      "description": "Dev tooling (minor/patch) in one PR; CI is the gate.",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev tooling (non-major)"
+    },
+    {
+      "description": "GitHub Actions, pinned by digest, in one PR.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    { "matchPackageNames": ["@nestjs/**", "nestjs-pino"], "groupName": "NestJS" },
+    {
+      "matchPackageNames": ["next", "react", "react-dom", "@types/react", "@types/react-dom"],
+      "groupName": "Next.js and React"
+    },
+    { "matchPackageNames": ["@opentelemetry/**"], "groupName": "OpenTelemetry" },
+    { "matchPackageNames": ["pino", "pino-http"], "groupName": "Pino" },
+    { "matchPackageNames": ["vitest", "@vitest/**", "unplugin-swc", "@swc/core"], "groupName": "Vitest and SWC" },
+    {
+      "description": "TypeScript stays on 6.0.x (ADR-0014).",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "6.0.x"
+    },
+    {
+      "description": "Stellar packages and images: protocol-sensitive. Separate PRs, approval on the dashboard first.",
+      "matchPackageNames": ["@stellar/**", "stellar/quickstart", "soroban-sdk", "stellar-xdr", "stellar-strkey"],
+      "labels": ["stellar"],
+      "groupName": null,
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "⚠️ **Stellar dependency.** Check the release notes for protocol/XDR changes, run the chain integration tests against the local network, and update docs/research/verification-log.md before merging."
+      ]
+    },
+    {
+      "description": "Base images and databases: one PR each, reviewed by hand.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["node", "postgres"],
+      "labels": ["infra"]
+    }
+  ]
+}

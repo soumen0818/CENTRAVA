@@ -33,7 +33,7 @@
 |---|---|---|---|
 | Testnet | `Test SDF Network ; September 2015` | `https://soroban-testnet.stellar.org` | Friendbot funding; **reset periodically** (see §9) |
 | Mainnet | `Public Global Stellar Network ; September 2015` | provider (decided in Phase 12) | disabled in MVP |
-| Local (CI/dev) | from `stellar container start local` (quickstart) | `http://localhost:8000/rpc` | deterministic integration tests *(verify port and path in P1)* |
+| Local (CI/dev) | `Standalone Network ; February 2017` | `http://localhost:8000/rpc` | `pnpm dev:infra` (quickstart, `--local --enable core,rpc`); friendbot at `/friendbot`; resets on restart (verified V25) |
 
 Configuration per network: `network_passphrase`, `rpc_url[]` (primary + fallback), and
 `retention_alert_threshold_ledgers`. The passphrase returned by `getNetwork` MUST match the

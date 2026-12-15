@@ -33,7 +33,17 @@ if (typeof existing === "string") {
 
 const admin = publicKeyOf("admin");
 const { stdout, stderr } = run([
-  "contract", "deploy", "--wasm", wasm, "--source-account", IDENTITIES.admin, "--network", NETWORK, "--", "--admin", admin,
+  "contract",
+  "deploy",
+  "--wasm",
+  wasm,
+  "--source-account",
+  IDENTITIES.admin,
+  "--network",
+  NETWORK,
+  "--",
+  "--admin",
+  admin,
 ]);
 const vault = stdout.split("\n").at(-1) ?? "";
 const vaultDeployTx = /\/tx\/([0-9a-f]{64})/.exec(stderr)?.[1];

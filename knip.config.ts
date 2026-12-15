@@ -1,0 +1,23 @@
+// Finds unused files, exports and dependencies: `pnpm lint:unused`.
+import type { KnipConfig } from "knip";
+
+const config: KnipConfig = {
+  // The P0 spike is a standalone package with its own lockfile; it is not part of the workspace.
+  ignore: ["spikes/**"],
+  ignoreExportsUsedInFile: true,
+  workspaces: {
+    ".": {
+      entry: ["scripts/*.ts"],
+    },
+    "packages/*": {
+      // Package entry points are their public API (package.json `exports` points at dist/).
+      entry: ["src/index.ts", "src/*/index.ts"],
+      project: ["src/**/*.ts"],
+    },
+    "packages/config": {
+      entry: ["vitest/*.js"],
+    },
+  },
+};
+
+export default config;
