@@ -1,0 +1,23 @@
+# Secret scanning (gitleaks): pre-commit hook (lefthook) and CI.
+# Starts from gitleaks' default rules and adds what Stellar needs.
+title = "Centrava gitleaks config"
+
+[extend]
+useDefault = true
+
+# Stellar secret seeds (S…, 56 characters) move funds. They must never be committed.
+[[rules]]
+id = "stellar-secret-seed"
+description = "Stellar secret seed"
+regex = '''\bS[A-Z2-7]{55}\b'''
+entropy = 4.0
+
+# Public Stellar identifiers look random but are public by design: account IDs (G…),
+# contract IDs (C…) and muxed addresses (M…, W…). They appear in fixtures and docs.
+[[allowlists]]
+description = "Public Stellar strkeys"
+regexTarget = "secret"
+regexes = [
+  '''^[GC][A-Z2-7]{55}$''',
+  '''^[MW][A-Z2-7]{68}$''',
+]
