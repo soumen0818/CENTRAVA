@@ -1,0 +1,28 @@
+{
+  "name": "@centrava/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared TypeScript bases and Vitest presets for the Centrava monorepo.",
+  "type": "module",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/library.json": "./tsconfig/library.json",
+    "./tsconfig/nestjs.json": "./tsconfig/nestjs.json",
+    "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
+    "./vitest": {
+      "types": "./vitest/preset.d.ts",
+      "default": "./vitest/preset.js"
+    },
+    "./vitest/nestjs": {
+      "types": "./vitest/nestjs.d.ts",
+      "default": "./vitest/nestjs.js"
+    }
+  },
+  "dependencies": {
+    "@swc/core": "1.16.30",
+    "unplugin-swc": "2.0.0"
+  },
+  "peerDependencies": {
+    "vitest": "5.1.2"
+  }
+}

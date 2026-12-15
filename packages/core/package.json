@@ -1,0 +1,28 @@
+{
+  "name": "@centrava/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Foundations shared by every package: IDs, money (bigint), errors, environment parsing.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo"
+  },
+  "devDependencies": {
+    "@centrava/config": "workspace:*",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

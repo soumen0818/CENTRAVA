@@ -1,0 +1,39 @@
+{
+  "name": "centrava",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deposit intelligence, double-entry ledger and reconciliation platform (Stellar first).",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check . && pnpm lint:deps",
+    "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "lint:unused": "knip",
+    "format": "biome format --write .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "env:init": "node scripts/init-env.ts",
+    "dev:infra": "docker compose -f infra/compose/docker-compose.yml up -d --wait",
+    "dev:infra:down": "docker compose -f infra/compose/docker-compose.yml down",
+    "dev:infra:logs": "docker compose -f infra/compose/docker-compose.yml logs -f",
+    "dev:reset": "docker compose -f infra/compose/docker-compose.yml down -v && pnpm dev:infra",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@types/node": "26.6.12",
+    "dependency-cruiser": "18.9.1",
+    "knip": "6.56.0",
+    "lefthook": "2.3.3",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3"
+  }
+}
