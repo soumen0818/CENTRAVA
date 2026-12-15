@@ -73,7 +73,7 @@ committed).
 | ID | Task | Depends | AC |
 |---|---|---|---|
 | P0-T01 ✅ | Founder confirms decisions D1, D2 in spec-review Part C (D1, D2 confirmed 2026-12-16; D4 confirmed 2026-12-15; D3 deferred to before the repo goes public) | — | ADRs 0003, 0004 set to Accepted or replaced |
-| P0-T02 ⏳ | Initialise git repo, `.gitignore`, root README already present, `CLAUDE.md`; first commit of docs | — | repo on GitHub (private until the founder decides to open it) |
+| P0-T02 ✅ | Initialise git repo, `.gitignore`, root README already present, `CLAUDE.md`; first commit of docs | — | repo on GitHub (private until the founder decides to open it) |
 | P0-T03 ✅ | Spike setup: TS script project with pinned `@stellar/stellar-sdk@17.5.0`; stellar-cli ≥ 30.0.1 installed; testnet identities funded by friendbot | P0-T02 | `pnpm spike:setup` prints funded addresses |
 | P0-T04 ✅ | Issue a test asset (`CTEST`) from a test issuer; deploy its SAC; derive SAC IDs for native XLM and `CTEST` with the SDK and compare with on-chain IDs | P0-T03 | derived ID == deployed ID for both |
 | P0-T05 ✅ | Write and deploy a minimal vault (Rust, soroban-sdk 30.0.0) with `__constructor(admin)` + `withdraw`; check OpenZeppelin Stellar Contracts availability and compatibility | P0-T03 | contract `C…` on testnet; notes on the OZ library in verification log |
@@ -88,8 +88,8 @@ committed).
 
 **Exit:** GO decision recorded. On NO-GO: stop, discuss, and revise architecture docs before P1.
 
-> **Status 2026-12-16:** all tasks done except P0-T02's GitHub step (the local repo exists;
-> creating the private GitHub repo needs founder approval). Report and recommendation **GO**:
+> **Status 2026-12-16:** all tasks done. The founder created the GitHub repository
+> (`soumen0818/CENTRAVA`, public by founder decision; the private research stays out of git). Report and recommendation **GO**:
 > [`../research/p0-report.md`](../research/p0-report.md). The GO decision becomes final when the founder confirms.
 
 ---
@@ -98,18 +98,27 @@ committed).
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P1-T01 | Monorepo scaffold: pnpm workspace, Turborepo, `packages/config` (tsconfig bases with strict flags, Biome config, Vitest preset), `.nvmrc` (Node 26), `packageManager` pin, TypeScript 6.0.x | P0 | `pnpm install && pnpm build` succeeds on empty packages |
-| P1-T02 | Create all apps and packages as skeletons per repository-structure (each with `package.json`, `tsconfig`, `src/index.ts`, one passing test) | T01 | `pnpm test` runs one test per package |
-| P1-T03 | NestJS app skeletons (api, indexer, worker) with health endpoints; Next.js 16 skeletons (web, docs) | T02 | all start with `pnpm dev`; `/healthz` returns 200 |
-| P1-T04 | `packages/core/env`: Zod-validated env loader; `.env.example` with every variable (placeholders) | T02 | missing or placeholder secret → process exits with clear message (test) |
-| P1-T05 | `packages/observability`: Pino logger factory with redaction, request-ID middleware, prom-client registry, optional OTel bootstrap | T03 | log redaction test passes; `/metrics` exposed on internal port |
-| P1-T06 | Docker: multi-stage Dockerfiles per app (non-root, slim); `infra/compose/docker-compose.yml` with `postgres:18` + Stellar quickstart (pinned digest), health checks | T03 | `pnpm dev:infra` brings up healthy containers |
-| P1-T07 | Quality gates: Biome, dependency-cruiser boundary rules, knip, lefthook (format, lint-staged, gitleaks), commitlint | T02 | violating import fails `pnpm lint`; commit with bad message rejected |
-| P1-T08 | GitHub Actions `ci.yml` (lint, typecheck, unit, build), `codeql.yml`, `scorecard.yml`; actions pinned by SHA; Renovate config (group updates, no auto-merge for runtime deps, Stellar packages flagged) | T07 | CI green on PR |
-| P1-T09 | OSS files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and PR templates, `CODEOWNERS`, DCO check | P0-T01 | files present; CI checks DCO. LICENSE file(s) and the SPDX header check are added once D3 is decided, before the repo goes public |
-| P1-T10 | Update root README "Getting started"; finalise `local-development.md` to match reality | all | a fresh clone follows the README to a running stack |
+| P1-T01 ✅ | Monorepo scaffold: pnpm workspace, Turborepo, `packages/config` (tsconfig bases with strict flags, Biome config, Vitest preset), `.nvmrc` (Node 26), `packageManager` pin, TypeScript 6.0.x | P0 | `pnpm install && pnpm build` succeeds on empty packages |
+| P1-T02 ✅ | Create all apps and packages as skeletons per repository-structure (each with `package.json`, `tsconfig`, `src/index.ts`, one passing test) | T01 | `pnpm test` runs one test per package |
+| P1-T03 ✅ | NestJS app skeletons (api, indexer, worker) with health endpoints; Next.js 16 skeletons (web, docs) | T02 | all start with `pnpm dev`; `/healthz` returns 200 |
+| P1-T04 ✅ | `packages/core/env`: Zod-validated env loader; `.env.example` with every variable (placeholders) | T02 | missing or placeholder secret → process exits with clear message (test) |
+| P1-T05 ✅ | `packages/observability`: Pino logger factory with redaction, request-ID middleware, prom-client registry, optional OTel bootstrap | T03 | log redaction test passes; `/metrics` exposed on internal port |
+| P1-T06 ✅ | Docker: multi-stage Dockerfiles per app (non-root, slim); `infra/compose/docker-compose.yml` with `postgres:18` + Stellar quickstart (pinned digest), health checks | T03 | `pnpm dev:infra` brings up healthy containers |
+| P1-T07 ✅ | Quality gates: Biome, dependency-cruiser boundary rules, knip, lefthook (format, lint-staged, gitleaks), commitlint | T02 | violating import fails `pnpm lint`; commit with bad message rejected |
+| P1-T08 ⏳ | GitHub Actions `ci.yml` (lint, typecheck, unit, build), `codeql.yml`, `scorecard.yml`; actions pinned by SHA; Renovate config (group updates, no auto-merge for runtime deps, Stellar packages flagged) | T07 | CI green on PR |
+| P1-T09 ✅ | OSS files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and PR templates, `CODEOWNERS`, DCO check | P0-T01 | files present; CI checks DCO. LICENSE file(s) and the SPDX header check are added once D3 is decided, before the repo goes public |
+| P1-T10 ✅ | Update root README "Getting started"; finalise `local-development.md` to match reality | all | a fresh clone follows the README to a running stack |
 
 **Exit:** fresh clone → running stack in < 10 min; CI green; all OSS files present.
+
+> **Status 2026-12-16:** built on branch `feat/P1-repository-foundation`. A fresh clone reached a
+> running stack (infrastructure healthy + all five apps answering `/healthz`) in about one minute,
+> and `pnpm build && pnpm check` passed there. P1-T08 stays ⏳ until CI is green on the pull
+> request. Deviations: NestJS 12.6.3, Next.js 16.5.1, Turborepo 2.11.14 and `@swc/core` 1.16.30
+> are one patch behind because pnpm's 24-hour release-age rule refused the newest versions
+> ([tech stack](../engineering/tech-stack.md)); the local Stellar node runs without Horizon (V25).
+> Open items for the founder: the Code of Conduct contact address, enabling GitHub private
+> vulnerability reporting, and installing the Renovate app.
 
 ---
 
