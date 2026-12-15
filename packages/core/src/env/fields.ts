@@ -53,7 +53,12 @@ export function flag(defaultValue: boolean) {
 export function httpUrlList() {
   return z
     .string({ error: "is required" })
-    .transform((v) => v.split(",").map((s) => s.trim()).filter((s) => s.length > 0))
+    .transform((v) =>
+      v
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0),
+    )
     .pipe(z.array(httpUrl()).min(1, { error: "must contain at least one URL" }));
 }
 

@@ -1,5 +1,5 @@
 // Structured JSON logging with mandatory redaction of secrets (docs/security/security-architecture.md).
-import { pino, type DestinationStream, type Logger, type LoggerOptions } from "pino";
+import { type DestinationStream, type Logger, type LoggerOptions, pino } from "pino";
 
 export const REDACTED = "[REDACTED]";
 

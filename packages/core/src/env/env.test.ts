@@ -9,8 +9,8 @@ import {
   parseEnv,
   port,
   postgresUrl,
-  secret,
   STELLAR_PASSPHRASES,
+  secret,
   stellarEnvShape,
 } from "./index.js";
 
@@ -54,7 +54,13 @@ describe("parseEnv", () => {
 
   it("reports every missing variable by name", () => {
     const problems = problemsOf({});
-    for (const name of ["DATABASE_URL_APP", "BETTER_AUTH_SECRET", "STELLAR_NETWORK", "STELLAR_RPC_URLS", "STELLAR_NETWORK_PASSPHRASE"]) {
+    for (const name of [
+      "DATABASE_URL_APP",
+      "BETTER_AUTH_SECRET",
+      "STELLAR_NETWORK",
+      "STELLAR_RPC_URLS",
+      "STELLAR_NETWORK_PASSPHRASE",
+    ]) {
       expect(problems.some((p) => p.startsWith(`${name}:`))).toBe(true);
     }
   });
@@ -65,7 +71,9 @@ describe("parseEnv", () => {
   });
 
   it("rejects short secrets", () => {
-    expect(problemsOf({ ...valid, BETTER_AUTH_SECRET: "short" })).toEqual(["BETTER_AUTH_SECRET: must be at least 32 characters"]);
+    expect(problemsOf({ ...valid, BETTER_AUTH_SECRET: "short" })).toEqual([
+      "BETTER_AUTH_SECRET: must be at least 32 characters",
+    ]);
   });
 
   it("never includes secret values in the error message", () => {
@@ -79,7 +87,9 @@ describe("parseEnv", () => {
   });
 
   it("accepts only the literal strings true/false for flags", () => {
-    expect(problemsOf({ ...valid, ALLOW_HTTP_WEBHOOKS: "yes" })).toEqual(['ALLOW_HTTP_WEBHOOKS: must be "true" or "false"']);
+    expect(problemsOf({ ...valid, ALLOW_HTTP_WEBHOOKS: "yes" })).toEqual([
+      'ALLOW_HTTP_WEBHOOKS: must be "true" or "false"',
+    ]);
   });
 
   it("rejects a passphrase that does not match the network", () => {
@@ -113,9 +123,13 @@ describe("loadEnvOrExit", () => {
 });
 
 describe("isPlaceholder", () => {
-  it.each(["replace-with-x", "replace-me", "changeme", "CHANGE_ME", "<your-key>", "${SECRET}", "xxxx", "todo"])("detects %s", (v) => {
-    expect(isPlaceholder(v)).toBe(true);
-  });
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: a literal "${SECRET}" is one of the placeholders under test
+  it.each(["replace-with-x", "replace-me", "changeme", "CHANGE_ME", "<your-key>", "${SECRET}", "xxxx", "todo"])(
+    "detects %s",
+    (v) => {
+      expect(isPlaceholder(v)).toBe(true);
+    },
+  );
   it("accepts a random value", () => {
     expect(isPlaceholder("9f2c4e1b7a3d5f60")).toBe(false);
   });

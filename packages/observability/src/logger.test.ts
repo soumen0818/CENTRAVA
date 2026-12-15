@@ -10,7 +10,15 @@ function capture(): { stream: Writable; lines: () => Record<string, unknown>[] }
       cb();
     },
   });
-  return { stream, lines: () => chunks.join("").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>) };
+  return {
+    stream,
+    lines: () =>
+      chunks
+        .join("")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as Record<string, unknown>),
+  };
 }
 
 describe("createLogger redaction", () => {
@@ -22,7 +30,9 @@ describe("createLogger redaction", () => {
         password: "hunter2",
         apiKey: "ck_test_abc",
         webhook: { signingSecret: "whsec_123", url: "https://example.com/hook" },
-        req: { headers: { authorization: "Bearer xyz", cookie: "session=abc", "x-api-key": "ck_live_1", accept: "json" } },
+        req: {
+          headers: { authorization: "Bearer xyz", cookie: "session=abc", "x-api-key": "ck_live_1", accept: "json" },
+        },
       },
       "event",
     );
@@ -32,7 +42,7 @@ describe("createLogger redaction", () => {
       expect(serialized).not.toContain(secret);
     }
     expect(line?.["password"]).toBe(REDACTED);
-    expect((line?.["webhook"] as Record<string, unknown>)["url"]).toBe("https://example.com/hook");
+    expect((line?.["webhook"] as Record<string, unknown> | undefined)?.["url"]).toBe("https://example.com/hook");
   });
 
   it("adds service, ISO time and a string level to every line", () => {

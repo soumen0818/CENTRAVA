@@ -10,7 +10,10 @@ describe("resolveRequestId", () => {
   it("generates a UUID when the header is missing", () => {
     expect(resolveRequestId(undefined)).toMatch(UUID);
   });
-  it.each(["short", "has space here", "bad\nnewline-injection", "x".repeat(129)])("replaces malformed value %#", (v) => {
-    expect(resolveRequestId(v)).toMatch(UUID);
-  });
+  it.each(["short", "has space here", "bad\nnewline-injection", "x".repeat(129)])(
+    "replaces malformed value %#",
+    (v) => {
+      expect(resolveRequestId(v)).toMatch(UUID);
+    },
+  );
 });

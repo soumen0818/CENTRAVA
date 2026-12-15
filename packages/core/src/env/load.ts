@@ -28,7 +28,11 @@ function formatProblems(serviceName: string, problems: readonly EnvProblem[]): s
 type EnvSource = Readonly<Record<string, string | undefined>>;
 
 /** Parse and validate. Throws EnvValidationError listing every problem (values are never shown). */
-export function parseEnv<S extends z.ZodType>(serviceName: string, schema: S, source: EnvSource = process.env): z.output<S> {
+export function parseEnv<S extends z.ZodType>(
+  serviceName: string,
+  schema: S,
+  source: EnvSource = process.env,
+): z.output<S> {
   const result = schema.safeParse(source);
   if (result.success) return result.data;
   const problems = result.error.issues.map((issue) => ({
