@@ -58,5 +58,62 @@
       "ledger": 6267433
     }
   ],
-  "vaultDeployLedger": 6267375
+  "vaultDeployLedger": 6267375,
+  "classicPayments": {
+    "memo-id": {
+      "hash": "ddbdcb7f0e0b3385a22f7a5f80eee0c3ae4b5e196b466788a2577d46aabe0a48",
+      "ledger": 6267449
+    },
+    "memo-text": {
+      "hash": "873207c6a1d78f57be36a1a5ac39858566ad698ed16a41a8adc2f24ffd02c23d",
+      "ledger": 6267450
+    },
+    "memo-hash": {
+      "hash": "26c6aebab61186a78abeb5ee4578a6c7d009ad7061fac507e0ac1dc97acbfd48",
+      "ledger": 6267451
+    },
+    "memo-return": {
+      "hash": "8b8afd5854573ea381e978b8273cc477cf58ac7361dd447add67fd329f517da0",
+      "ledger": 6267452
+    },
+    "m-address": {
+      "hash": "c21fdd4201f3527d2a7c5fd7de8ffc4ac05b9bbc31f045630d78b4f1dc587b70",
+      "ledger": 6267453
+    },
+    "m-address+memo": {
+      "hash": "e61d1d6a883a2f37aef29b05d368013fa31b7413dd7605d945d34e9792068a10",
+      "ledger": 6267454
+    },
+    "no-memo": {
+      "hash": "32ba719ce58044c2c790bc4cb11d957c9bf5cf37dea2c28e7066f99a931ae1d5",
+      "ledger": 6267455
+    }
+  },
+  "t09": {
+    "issuerToW": {
+      "hash": "6163308e3b2625b00d9bd4d1499fe866a3a7ad2ae28bba9badcc1aea9ad1bbc1",
+      "ledger": 6267467,
+      "status": "SUCCESS"
+    },
+    "withdrawToM": {
+      "hash": "37287630a3e2e061d026c90d132f3230612048c3ae806bec12df2d14f8ef0d20",
+      "ledger": 6267468,
+      "status": "SUCCESS"
+    },
+    "failedClassic": {
+      "hash": "3d3cc0c265881a93fb8aa93b0f79720c21e3c6445a9c318f5552222ab7f4ff99",
+      "ledger": 6267469,
+      "status": "FAILED"
+    },
+    "failedSorobanSetup": {
+      "hash": "c6c4e5b3b0801328766721abc9bc46db77fc7866380435911345af3808e4cf39",
+      "ledger": 6267472,
+      "status": "SUCCESS"
+    },
+    "failedSoroban": {
+      "hash": "d55cfdf6e9865038bc6d9045eae583d8110757b0ab902ba57fd53d74a3722a0e",
+      "ledger": 6267473,
+      "status": "FAILED"
+    }
+  }
 }

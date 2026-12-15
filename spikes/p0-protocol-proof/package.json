@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "spike:asset": "node src/issue-test-asset.ts",
     "spike:w-transfers": "node src/send-w-transfers.ts",
-    "spike:w-events": "node src/verify-w-events.ts"
+    "spike:w-events": "node src/verify-w-events.ts",
+    "spike:classic-memo": "node src/send-classic-memo.ts",
+    "spike:mint-withdraw-failure": "node src/verify-mint-withdraw-failure.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

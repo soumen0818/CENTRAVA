@@ -1,0 +1,77 @@
+{
+  "summary": {
+    "issuerToW": {
+      "tx": {
+        "hash": "6163308e3b2625b00d9bd4d1499fe866a3a7ad2ae28bba9badcc1aea9ad1bbc1",
+        "ledger": 6267467,
+        "status": "SUCCESS"
+      },
+      "events": [
+        {
+          "kind": "mint",
+          "to": "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S",
+          "toMuxedId": {
+            "type": "u64",
+            "value": "2001"
+          },
+          "amount": "7000000",
+          "topics": 3
+        }
+      ]
+    },
+    "withdrawToM": {
+      "tx": {
+        "hash": "37287630a3e2e061d026c90d132f3230612048c3ae806bec12df2d14f8ef0d20",
+        "ledger": 6267468,
+        "status": "SUCCESS"
+      },
+      "events": [
+        {
+          "kind": "transfer",
+          "from": "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S",
+          "to": "GB57QKWQUO753NJM5C2LBCAHOKMGFEYM2PRG6OILGNG6G63SQKS4OU6Y",
+          "toMuxedId": {
+            "type": "u64",
+            "value": "77"
+          },
+          "amount": "500000000"
+        }
+      ]
+    },
+    "failedClassic": {
+      "tx": {
+        "hash": "3d3cc0c265881a93fb8aa93b0f79720c21e3c6445a9c318f5552222ab7f4ff99",
+        "ledger": 6267469,
+        "status": "FAILED"
+      },
+      "onChain": {
+        "status": "FAILED",
+        "ledger": 6267469
+      },
+      "tokenEvents": 0
+    },
+    "failedSoroban": {
+      "setupTx": {
+        "hash": "c6c4e5b3b0801328766721abc9bc46db77fc7866380435911345af3808e4cf39",
+        "ledger": 6267472,
+        "status": "SUCCESS"
+      },
+      "tx": {
+        "hash": "d55cfdf6e9865038bc6d9045eae583d8110757b0ab902ba57fd53d74a3722a0e",
+        "ledger": 6267473,
+        "status": "FAILED"
+      },
+      "onChain": {
+        "status": "FAILED",
+        "ledger": 6267473
+      },
+      "tokenEvents": 0
+    }
+  },
+  "checks": {
+    "issuerToWIsMint": true,
+    "withdrawIsOutboundTransfer": true,
+    "failedClassicNoEvents": true,
+    "failedSorobanNoEvents": true
+  }
+}

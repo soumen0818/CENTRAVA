@@ -1,0 +1,107 @@
+{
+  "destination": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+  "m1003": "MB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMGAAAAAAAAAAD5OEAY",
+  "m1004": "MB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMGAAAAAAAAAAD5RXXY",
+  "results": [
+    {
+      "label": "memo-id",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "u64",
+        "value": "1001"
+      },
+      "got": {
+        "type": "u64",
+        "value": "1001"
+      },
+      "ok": true
+    },
+    {
+      "label": "memo-text",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "string",
+        "value": "cust-1002"
+      },
+      "got": {
+        "type": "string",
+        "value": "cust-1002"
+      },
+      "ok": true
+    },
+    {
+      "label": "memo-hash",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "bytes",
+        "hex": "87241017da38afcbbac7c8329141a778a1abbf31c140d97ee5f2bf348958e144"
+      },
+      "got": {
+        "type": "bytes",
+        "hex": "87241017da38afcbbac7c8329141a778a1abbf31c140d97ee5f2bf348958e144"
+      },
+      "ok": true
+    },
+    {
+      "label": "memo-return",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "bytes",
+        "hex": "87241017da38afcbbac7c8329141a778a1abbf31c140d97ee5f2bf348958e144"
+      },
+      "got": {
+        "type": "bytes",
+        "hex": "87241017da38afcbbac7c8329141a778a1abbf31c140d97ee5f2bf348958e144"
+      },
+      "ok": true
+    },
+    {
+      "label": "m-address",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "u64",
+        "value": "1003"
+      },
+      "got": {
+        "type": "u64",
+        "value": "1003"
+      },
+      "ok": true
+    },
+    {
+      "label": "m-address+memo",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "map",
+      "expected": {
+        "type": "u64",
+        "value": "1004"
+      },
+      "got": {
+        "type": "u64",
+        "value": "1004"
+      },
+      "ok": true
+    },
+    {
+      "label": "no-memo",
+      "to": "GB2RGSCJRKO2O67P4I73VGOTWYI2OIS25GQAZV3SAABUOSOUFSIMH2I7",
+      "toIsBaseG": true,
+      "dataShape": "i128",
+      "expected": null,
+      "got": null,
+      "ok": true
+    }
+  ],
+  "allOk": true
+}
