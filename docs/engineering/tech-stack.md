@@ -1,9 +1,16 @@
 # Technology Stack
 
-> **Status:** Proposed · **Versions checked:** 2026-12-15 against the npm registry, crates.io,
-> nodejs.org and Docker Hub.
-> **Rule:** exact versions are pinned in lockfiles at Phase 1. Upgrades go through Renovate PRs.
-> Stellar packages are never auto-merged.
+> **Status:** Accepted for the parts built in Phase 1 (runtime, tooling, NestJS/Next.js skeletons,
+> observability, containers); the rest is Proposed until its phase. **Versions checked:** 2026-12-15
+> against the npm registry, crates.io, nodejs.org and Docker Hub; Phase 1 pins verified 2026-12-16.
+> **Rule:** exact versions are pinned in `pnpm-lock.yaml` and by image digest. Upgrades go through
+> Renovate PRs ([`renovate.json`](../../renovate.json)). Stellar packages are never auto-merged.
+>
+> **Supply-chain policy (pnpm 12, `pnpm-workspace.yaml`):** `minimumReleaseAge: 1440` refuses any
+> version published less than 24 hours ago (most malicious releases are caught and removed within
+> hours); `blockExoticSubdeps` refuses dependencies from git URLs or tarballs; `allowBuilds` blocks
+> install scripts unless listed. Because of the release-age rule, a few pins below are one patch
+> behind the newest release on the day they were installed.
 
 ## 1. Runtime and tooling
 
@@ -11,11 +18,12 @@
 |---|---|---|---|
 | JS runtime | **Node.js LTS** | 26.x ("Lithium", 26.15.0) | Active LTS; Next 16 needs ≥ 20.9, NestJS 12 ≥ 20 |
 | Package manager | **pnpm** (workspaces) | 12.29.0 | fast, strict dependency isolation, good monorepo support (spec §13.1) |
-| Monorepo tasks | **Turborepo** | 2.11.14 | cached, dependency-aware task graph; simple config |
+| Monorepo tasks | **Turborepo** | 2.11.14 (2.11.15 was < 24 h old at install) | cached, dependency-aware task graph; simple config |
 | Language | **TypeScript** | **6.0.x (pinned)**; 7.0.2 is latest | NestJS CLI depends on `~6.0`, and Nest needs legacy decorators + `emitDecoratorMetadata`. Move to TS 7 when NestJS supports it officially (ADR-0014). |
 | Lint + format | **Biome** | 2.6.11 | one fast tool for lint and format across the repo; fewer config files than ESLint + Prettier. Boundary rules via `dependency-cruiser` 18.9.1. |
 | Unused code | knip | 6.56.0 | finds unused files, exports and dependencies |
-| Git hooks | lefthook | 2.3.3 | fast, language-agnostic pre-commit (format, lint staged, gitleaks) |
+| Git hooks | lefthook | 2.3.3 | fast, language-agnostic pre-commit (Biome on staged files, gitleaks) and commit-msg (commitlint) |
+| Secret scanning | gitleaks | 8.30.1 (binary, checksum-verified) | pre-commit hook and CI; `.gitleaks.toml` adds Stellar secret seeds and allow-lists public strkeys |
 | Commit format | Conventional Commits + commitlint | 21.3.0 | readable history, automated changelogs |
 | Versioning | Changesets | 3.2.0 | per-package semver for published packages (SDK, stellar codec) |
 | Library builds | tsup | 9.0.0 | ESM + CJS + `.d.ts` for published packages |
@@ -24,7 +32,7 @@
 
 | Concern | Choice | Version | Why |
 |---|---|---|---|
-| API framework | **NestJS** (Express adapter) | 12.7.0 | modules, DI, guards, interceptors: structure for a growing infrastructure codebase (spec §10.1). Express adapter for maximum ecosystem compatibility (Better Auth handler, raw-body webhooks). |
+| API framework | **NestJS** (Express adapter), CLI 12.0.15 | **12.6.3** (12.7.0 was < 24 h old at install) | modules, DI, guards, interceptors: structure for a growing infrastructure codebase (spec §10.1). Express adapter for maximum ecosystem compatibility (Better Auth handler, raw-body webhooks). |
 | Validation / contracts | **Zod 4** + `nestjs-zod` | 4.6.7 / 5.6.0 | one schema → runtime validation, TS types, OpenAPI (ADR-0011). We use Zod instead of class-validator, so there is one validation system everywhere. |
 | OpenAPI generation | `@nestjs/swagger` + `nestjs-zod` integration (fallback: `zod-openapi` 6.0.3) | 12.1.3 | code-first OpenAPI 3.1, committed and diffed in CI |
 | API reference UI | Scalar (`@scalar/nestjs-api-reference`) | 1.2.49 | modern, readable reference; also embedded in the docs site |
@@ -49,7 +57,7 @@
 | Contract libraries | OpenZeppelin Stellar Contracts | 0.8.0 needs soroban-sdk ^28 → **not yet compatible** (P0) | decision D-P3 at P3 (p0-report S6) |
 | Rust toolchain | stable, pinned via `rust-toolchain.toml` | pin at P3 (P0 used 1.100.1) | target `wasm32v1-none` (used by `stellar contract build` 30.0.1, P0) |
 | Contract testing | soroban-sdk `testutils`, `proptest`, `cargo-fuzz` | pin at P3 | |
-| Local chain | Stellar Quickstart Docker image (via stellar-cli) | pin image digest at P1 | deterministic CI integration tests |
+| Local chain | Stellar Quickstart Docker image | `stellar/quickstart` pinned by digest (core v30.0.0, RPC v30.0.1, Protocol 30; V25) | `pnpm dev:infra`; `--local --enable core,rpc` (no Horizon); deterministic CI integration tests |
 
 ## 4. Frontend
 
@@ -72,7 +80,7 @@
 
 | Concern | Choice | Version |
 |---|---|---|
-| Unit / integration | **Vitest** (with `unplugin-swc` for Nest decorator metadata) | 5.1.2 |
+| Unit / integration | **Vitest** (with `unplugin-swc` 2.0.0 + `@swc/core` 1.16.30 for Nest decorator metadata) | 5.1.2 |
 | Property-based tests | fast-check | 4.11.0 |
 | Real Postgres in tests | Testcontainers (`@testcontainers/postgresql`) | 12.2.3 |
 | E2E browser | Playwright (+ `@axe-core/playwright` for accessibility) | 1.66.0 |
@@ -83,9 +91,9 @@
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Containers | Docker, multi-stage builds, distroless or slim Node base, non-root user | one image per app |
-| Local orchestration | Docker Compose | Postgres + Stellar quickstart + apps |
-| CI/CD | GitHub Actions | actions pinned by SHA; OIDC to cloud |
+| Containers | Docker, multi-stage builds, `node:26.15.0-trixie-slim` pinned by digest, non-root user, root-owned read-only app files | one image per app ([infra/](../../infra/README.md)); Nest apps via `pnpm deploy --prod`, Next apps via `output: "standalone"` |
+| Local orchestration | Docker Compose | `postgres:18` + Stellar quickstart, both pinned by digest, health-checked, bound to 127.0.0.1 ([compose file](../../infra/compose/docker-compose.yml)) |
+| CI/CD | GitHub Actions | actions pinned by commit SHA; least-privilege permissions; CI, CodeQL, Scorecard, DCO workflows ([`.github/workflows/`](../../.github/workflows)); OIDC to cloud later |
 | Hosting (our cloud) | ⚑ decide at Phase 10 (spec-review D5): Fly.io / Railway / AWS ECS for services; Supabase / Neon / RDS for Postgres | keep portable: nothing provider-specific in code |
 | Secrets | platform secret manager; KMS for the webhook-secret KEK | |
 

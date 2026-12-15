@@ -1,71 +1,146 @@
-# Local Development (planned)
+# Local Development
 
-> **Status:** Planned. This describes the target developer experience that Phase 1 must deliver.
-> Commands are updated to match reality when implemented.
+> **Status:** Implemented in Phase 1 (P1-T10). Commands below exist and were checked on a fresh
+> setup. Items marked *(planned, P#)* arrive in later phases.
 
 ## 1. Prerequisites
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js | 26 LTS (`.nvmrc`) | `fnm` / `nvm` / `mise` |
+| Node.js | 26.15.0 (`.nvmrc`) | `fnm install` / `nvm install` / `mise install` (each reads `.nvmrc`) |
 | pnpm | 12.29.0 (`packageManager` field) | `npm install -g pnpm@12.29.0` (Node 26 no longer bundles Corepack, and Corepack 0.34 cannot run pnpm 12's native binary; P0) |
-| Docker + Compose | current | Docker Desktop / Engine |
+| Docker + Compose | Docker Engine 25+ with Compose v2 | Docker Desktop / Docker Engine |
+| gitleaks | 8.30+ (optional, recommended) | [release binary](https://github.com/gitleaks/gitleaks/releases): verify the SHA-256 from `checksums.txt`. Without it the pre-commit secret scan is skipped (CI still runs it). |
 | Rust + stellar-cli | only for contract work | `rustup` + `rustup target add wasm32v1-none`; stellar-cli ≥ 30.0.1 from the [GitHub release](https://github.com/stellar/stellar-cli/releases) (verify the SHA-256 digest) or `cargo install --locked stellar-cli` |
 
-## 2. First run (target: < 10 minutes)
+## 2. First run (about 5 minutes)
 
 ```bash
-git clone https://github.com/<org>/centrava && cd centrava
-pnpm install
-cp .env.example .env              # safe local defaults; no real secrets needed
-pnpm dev:infra                    # docker compose: postgres:18 + stellar quickstart (local network)
-pnpm db:migrate && pnpm db:seed   # schema + clearly labelled sample data
-pnpm dev                          # turbo: api :4000, web :3000, docs :3001, indexer, worker
+git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
+pnpm install          # dependencies + git hooks (lefthook)
+pnpm env:init         # creates .env from .env.example with random local secrets (mode 600)
+pnpm dev:infra        # PostgreSQL 18 + private Stellar network; waits until both are healthy
+pnpm dev              # every app in watch mode (Turborepo)
 ```
 
-Then open `http://localhost:3000`, sign in with the seeded demo user (printed by `db:seed`), and
-follow the in-app Quick start against the **local** network.
+Check that everything answers:
 
-## 3. Networks in development
+```bash
+curl localhost:4000/healthz     # {"status":"ok"}  api
+curl localhost:4100/healthz     # indexer
+curl localhost:4200/healthz     # worker
+open http://localhost:3000      # dashboard placeholder with the TESTNET ONLY banner
+open http://localhost:3001      # docs site placeholder
+```
 
-| Mode | `STELLAR_NETWORK` | Use |
-|---|---|---|
-| local (default) | `local` | quickstart container; instant funding; deterministic; resets on restart |
-| testnet | `testnet` | real testnet via SDF public RPC; for manual end-to-end checks |
+*(planned, P2)* `pnpm db:migrate && pnpm db:seed` (schema and clearly labelled sample data).
+*(planned, P7)* sign in with the seeded demo user and follow the in-app Quick start.
 
-Helper scripts: `pnpm stellar:fund <G…>` (friendbot or local funding), `pnpm stellar:deploy-vault`,
-`pnpm stellar:send --to W… --asset USDC --amount 10`.
+## 3. Services and ports
 
-## 4. Common tasks
+| Service | Port | Endpoints | Notes |
+|---|---|---|---|
+| api | 4000 | `/v1/…`, `/healthz`, `/readyz` | public API; probes stay outside `/v1` |
+| api metrics | 9464 | `/metrics` | Prometheus; internal only, never on the public port |
+| indexer | 4100 | `/healthz`, `/readyz`, `/metrics` | internal |
+| worker | 4200 | `/healthz`, `/readyz`, `/metrics` | internal |
+| web (dashboard) | 3000 | `/`, `/healthz` | Next.js |
+| docs (site) | 3001 | `/`, `/healthz` | Next.js |
+| PostgreSQL 18 | 5432 | | `POSTGRES_HOST_PORT` changes the host port |
+| Stellar RPC | 8000 | `/rpc`, `/friendbot` | private network, Protocol 30 |
+
+All Docker ports bind to `127.0.0.1`, so nothing is reachable from other machines.
+
+## 4. Environment variables
+
+`pnpm env:init` copies [`.env.example`](../../.env.example) to `.env` and replaces every
+`replace-with-…` placeholder with a random value. `.env` is git-ignored; never commit it. To start
+over: `pnpm env:init --force` (then `pnpm dev:reset`, because the database roles were created with
+the old passwords).
+
+Every service validates its variables at startup with a Zod schema (`@centrava/core/env`) and
+refuses to start, listing every problem, if a value is missing, malformed or still a placeholder:
+
+```
+api: invalid environment configuration (3 problems):
+  - BETTER_AUTH_SECRET: must be at least 32 characters
+  - BETTER_AUTH_SECRET: is still a placeholder; run `pnpm env:init` or set a real value
+  - STELLAR_NETWORK_PASSPHRASE: does not match the official passphrase for STELLAR_NETWORK=local
+See .env.example for every variable and run `pnpm env:init` to create a local .env.
+```
+
+Names (values and comments in `.env.example`):
+
+```
+NODE_ENV, LOG_LEVEL
+API_PORT, API_METRICS_PORT, INDEXER_PORT, WORKER_PORT
+APP_URL, API_URL, DOCS_URL
+POSTGRES_PASSWORD, POSTGRES_HOST_PORT
+DATABASE_URL_MIGRATE, DATABASE_URL_APP, DATABASE_URL_SYSTEM
+BETTER_AUTH_SECRET, BETTER_AUTH_URL, API_KEY_PEPPER_V1, WEBHOOK_SECRET_KEK
+STELLAR_NETWORK, STELLAR_RPC_URLS, STELLAR_NETWORK_PASSPHRASE, FEATURE_MAINNET
+ALLOW_HTTP_WEBHOOKS, OTEL_EXPORTER_OTLP_ENDPOINT (optional), SENTRY_DSN (optional)
+```
+
+**Database roles.** On its first start the Postgres container creates three login roles from the
+`DATABASE_URL_*` values: `centrava_owner` (migrations), `centrava_app` (API, row-level security)
+and `centrava_system` (indexer and worker, `BYPASSRLS`). See [infra/README.md](../../infra/README.md).
+
+## 5. Networks in development
+
+| Mode | `STELLAR_NETWORK` | RPC | Use |
+|---|---|---|---|
+| local (default) | `local` | `http://localhost:8000/rpc` | Docker quickstart; instant friendbot funding; **resets on every restart** |
+| testnet | `testnet` | `https://soroban-testnet.stellar.org` | real testnet via SDF public RPC, for manual end-to-end checks |
+
+To use testnet, set in `.env`:
+`STELLAR_NETWORK=testnet`, `STELLAR_RPC_URLS=https://soroban-testnet.stellar.org` and
+`STELLAR_NETWORK_PASSPHRASE=Test SDF Network ; September 2015`. Mainnet is refused unless
+`FEATURE_MAINNET=true`, which stays off until the mainnet readiness gate (P12).
+
+*(planned, P3)* helper scripts `pnpm stellar:fund`, `pnpm stellar:deploy-vault`, `pnpm stellar:send`.
+
+## 6. Common tasks
 
 | Task | Command |
 |---|---|
-| Run all checks | `pnpm check` (typecheck + lint + unit) |
-| Unit tests (watch) | `pnpm test --filter @centrava/ledger -- --watch` |
-| DB integration tests | `pnpm test:integration` (needs Docker) |
-| E2E (browser) | `pnpm test:e2e` |
-| New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate` |
-| Regenerate OpenAPI + clients | `pnpm openapi:generate` |
-| Contract build and test | `pnpm contracts:test` (wraps `cargo test` in `contracts/`) |
-| Reset local state | `pnpm dev:reset` (drops DB volume + restarts quickstart) |
+| Run every check (as CI does) | `pnpm build && pnpm check` |
+| Lint only (Biome + boundaries + unused code) | `pnpm lint` (run `pnpm build` first: boundary rules read each package's `dist/` types) |
+| Format and fix | `pnpm format` |
+| Type-check | `pnpm typecheck` |
+| Unit tests (all) | `pnpm test` |
+| Unit tests (one package, watch) | `pnpm --filter @centrava/core exec vitest` |
+| Infrastructure logs | `pnpm dev:infra:logs` (append `postgres` or `stellar`) |
+| Stop infrastructure (keep data) | `pnpm dev:infra:down` |
+| Reset local state | `pnpm dev:reset` (deletes the database volume; the Stellar network always restarts fresh) |
+| Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
+| DB integration tests | *(planned, P2)* `pnpm test:integration` |
+| E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
+| New migration | *(planned, P2)* edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate` |
+| Regenerate OpenAPI + clients | *(planned, P5)* `pnpm openapi:generate` |
+| Contract build and test | *(planned, P3)* `pnpm contracts:test` |
 
-## 5. Environment variables (names only; see `.env.example`)
+## 7. Git hooks
 
-```
-DATABASE_URL_APP, DATABASE_URL_SYSTEM, DATABASE_URL_MIGRATE
-BETTER_AUTH_SECRET, BETTER_AUTH_URL
-API_KEY_PEPPER_V1, WEBHOOK_SECRET_KEK
-STELLAR_NETWORK, STELLAR_RPC_URLS, STELLAR_NETWORK_PASSPHRASE
-APP_URL, API_URL, DOCS_URL
-ALLOW_HTTP_WEBHOOKS (dev only), LOG_LEVEL, OTEL_EXPORTER_OTLP_ENDPOINT (optional), SENTRY_DSN (optional)
-FEATURE_MAINNET (false)
-```
+Installed by `pnpm install` ([`lefthook.yml`](../../lefthook.yml)):
 
-All variables are validated at startup by a Zod schema in `packages/core/env`. The process exits
-with a clear message if any is missing or invalid.
+| Hook | What runs |
+|---|---|
+| pre-commit | Biome check and auto-fix on staged files; gitleaks on staged changes (if installed) |
+| commit-msg | commitlint: Conventional Commits and a `Signed-off-by:` line (`git commit -s`) |
 
-## 6. Troubleshooting (to be filled as issues appear)
+CI runs the same checks, so skipping hooks (`LEFTHOOK=0`) only delays the failure.
 
-- Port in use → `pnpm dev:ports` lists the ports in use.
-- Quickstart not ready → `pnpm dev:infra:logs stellar`; the RPC health check must pass before the
-  indexer starts.
+## 8. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `pnpm dev:infra` fails: port 5432 already allocated | Another Postgres is running. Set `POSTGRES_HOST_PORT=5433` in `.env` **and** change `:5432` to `:5433` in the three `DATABASE_URL_*` values, then run `pnpm dev:infra` again. |
+| Port 4000/3000/… in use | `ss -ltnp \| grep :4000` (Linux) or `lsof -i :4000` (macOS) shows the process. |
+| `POSTGRES_PASSWORD … run pnpm env:init` | `.env` is missing: run `pnpm env:init`. |
+| Database login fails after `env:init --force` | The roles still have the old passwords: `pnpm dev:reset`. |
+| A service exits with "invalid environment configuration" | Read the listed problems; compare with `.env.example`. |
+| Stellar container not healthy | `pnpm dev:infra:logs stellar`. The first start takes about 20 seconds. |
+| `ERR_PNPM_…` about a version being too new | The supply-chain rule refuses versions younger than 24 hours. Pin the previous version or wait a day. |
+| `corepack` errors about pnpm | Install pnpm with `npm install -g pnpm@12.29.0` instead (see prerequisites). |
+| `pnpm lint` reports unresolvable `@centrava/…` imports | Run `pnpm build` first. |

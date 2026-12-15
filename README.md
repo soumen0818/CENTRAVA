@@ -10,7 +10,8 @@ actually held on-chain.
 
 > [!IMPORTANT]
 > **Project status: early development, testnet only.** Phase 0 (protocol proof on Stellar
-> Testnet) is complete; the platform itself is not built yet. Nothing here is production-ready,
+> Testnet) and Phase 1 (repository foundation) are complete; the product features are not built
+> yet. Nothing here is production-ready,
 > audited or certified. Centrava never holds customer funds or keys that move funds.
 
 ---
@@ -144,12 +145,14 @@ Details: [architecture overview](docs/architecture/overview.md).
 | Area | Choice |
 |---|---|
 | Language | TypeScript 6 (strict), Rust for smart contracts |
-| Backend | NestJS, PostgreSQL 18, Drizzle ORM, pg-boss (Postgres-backed jobs) |
+| Backend | NestJS 12, PostgreSQL 18, Drizzle ORM, pg-boss (Postgres-backed jobs) |
 | Frontend | Next.js 16, React 19, Tailwind CSS 4, TanStack Query/Table |
 | Auth | Better Auth (self-hosted) |
 | API | REST, Zod-first OpenAPI, RFC 9457 errors, TypeID identifiers |
 | Blockchain | `@stellar/stellar-sdk` 17.5.0, `soroban-sdk` 30.0.0, `stellar-cli` ≥ 30.0.1 |
-| Tooling | pnpm, Turborepo, Biome, Vitest, Playwright, Testcontainers |
+| Observability | Pino JSON logs (secrets redacted), Prometheus metrics, OpenTelemetry traces |
+| Tooling | pnpm 12, Turborepo, Biome, dependency-cruiser, knip, Vitest, Playwright, Testcontainers |
+| Infrastructure | Docker (multi-stage, non-root images), Docker Compose, GitHub Actions, Renovate |
 
 Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stack.md) and the
 [architecture decision records](docs/decisions/index.md).
@@ -159,8 +162,8 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | Phase | Goal | Status |
 |---|---|---|
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
-| **P1** | Repository foundation (monorepo, CI, tooling) | ⏭ Next |
-| **P2** | Core domain: IDs, money, database, ledger | Planned |
+| **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done |
+| **P2** | Core domain: IDs, money, database, ledger | ⏭ Next |
 | **P3** | Stellar layer: codec, event decoder, vault template | Planned |
 | **P4** | Indexer | Planned |
 | **P5** | API | Planned |
@@ -180,41 +183,92 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 - A **fake-token attack** was detected and rejected.
 - The vault's balance matched its event history exactly.
 
+**What Phase 1 built:**
+- A pnpm + Turborepo monorepo: five apps (api, indexer, worker, web, docs) and nine packages, all
+  building, type-checked and tested.
+- Startup checks: every service refuses to start with a missing, malformed or placeholder secret,
+  and with a Stellar passphrase that does not match its network.
+- Structured logs with secret redaction and request IDs, Prometheus metrics, optional tracing.
+- One-command local infrastructure: PostgreSQL 18 and a private Stellar network (Protocol 30).
+- Hardened Docker images, and CI with lint, module-boundary rules, secret scanning, CodeQL,
+  OpenSSF Scorecard, commit-message and DCO checks.
+
 Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 
 ## 8. Repository structure
 
-**Today:**
-
 ```
 .
-├── README.md                  ← you are here
-├── CLAUDE.md                  ← rules for the AI coding agent working on this repo
-├── docs/                      ← product, architecture, design, security, plan, decisions
-└── spikes/
-    └── p0-protocol-proof/     ← Phase 0 experiment: scripts, test contracts, recorded testnet data
+├── apps/
+│   ├── api/               ← public REST API (NestJS), port 4000
+│   ├── indexer/           ← reads Stellar events, attributes deposits (NestJS), port 4100
+│   ├── worker/            ← background jobs: webhooks, reconciliation (NestJS), port 4200
+│   ├── web/               ← dashboard (Next.js), port 3000
+│   └── docs/              ← documentation site (Next.js), port 3001
+├── packages/
+│   ├── core/              ← shared foundations: environment validation, later IDs and money
+│   ├── observability/     ← logging, request IDs, metrics, tracing
+│   ├── config/            ← shared TypeScript and Vitest settings
+│   └── db, ledger, stellar, schemas, ui, sdk   ← skeletons, filled in from Phase 2
+├── infra/                 ← Dockerfiles and the local Docker Compose stack
+├── scripts/               ← repository scripts (e.g. env:init)
+├── spikes/
+│   └── p0-protocol-proof/ ← Phase 0 experiment: scripts, test contracts, recorded testnet data
+├── docs/                  ← product, architecture, design, security, plan, decisions
+├── .github/               ← CI workflows, issue and PR templates, CODEOWNERS
+├── CONTRIBUTING.md · CODE_OF_CONDUCT.md · SECURITY.md
+└── CLAUDE.md              ← rules for the AI coding agent working on this repo
 ```
 
-**Planned from Phase 1** (a pnpm + Turborepo monorepo):
-
-```
-.
-├── apps/          ← programs that run: api, indexer, worker, web (dashboard), docs (site)
-├── packages/      ← shared libraries: core, schemas, db, ledger, stellar, ui, sdk, config, …
-├── contracts/     ← Rust/Soroban smart contracts (vault template)
-├── examples/      ← sample merchant integration
-├── spikes/        ← experiments kept as evidence
-└── docs/
-```
+Still to come: `contracts/` (Soroban vault template, Phase 3) and `examples/` (sample merchant
+integration, Phase 9). Each app and package has its own README.
 
 Folder-by-folder details: [repository structure](docs/engineering/repository-structure.md).
 
 ## 9. Getting started
 
-### Today: run the Phase 0 protocol proof (testnet)
+### Prerequisites
 
-Prerequisites: Node.js 26, pnpm 12, Rust (stable) with the `wasm32v1-none` target, and
-`stellar-cli` ≥ 30.0.1.
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | 26.15.0 | version in `.nvmrc` (`fnm install` / `nvm install`) |
+| pnpm | 12.29.0 | `npm install -g pnpm@12.29.0` (Corepack cannot run pnpm 12) |
+| Docker | Engine 25+ with Compose v2 | for PostgreSQL and the local Stellar network |
+| gitleaks | 8.30+ | optional: secret scan before each commit (CI always runs it) |
+
+### Run the platform locally
+
+```bash
+git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
+pnpm install          # dependencies + git hooks
+pnpm env:init         # creates .env with random local secrets (never committed)
+pnpm dev:infra        # PostgreSQL 18 + private Stellar network, waits until healthy
+pnpm dev              # all five apps in watch mode
+```
+
+| What | Where |
+|---|---|
+| Dashboard (placeholder) | http://localhost:3000 |
+| Docs site (placeholder) | http://localhost:3001 |
+| API health | http://localhost:4000/healthz |
+| API metrics (internal) | http://localhost:9464/metrics |
+| Stellar RPC (local network) | http://localhost:8000/rpc |
+
+Port 5432 already used by another Postgres? See
+[troubleshooting](docs/engineering/local-development.md#8-troubleshooting).
+
+### Check your changes
+
+```bash
+pnpm build && pnpm check    # lint (Biome, module boundaries, unused code) + typecheck + tests
+```
+
+Ports, environment variables, networks, Docker images and troubleshooting:
+[local development](docs/engineering/local-development.md) and [infra/README.md](infra/README.md).
+
+### Run the Phase 0 protocol proof (testnet)
+
+Needs Rust (stable) with the `wasm32v1-none` target and `stellar-cli` ≥ 30.0.1 as well.
 
 ```bash
 cd spikes/p0-protocol-proof
@@ -224,12 +278,6 @@ pnpm spike:all        # runs every step in order; safe to re-run (never sends tw
 
 What each step does and what to expect:
 [`spikes/p0-protocol-proof/README.md`](spikes/p0-protocol-proof/README.md).
-
-### Later: the platform
-
-From Phase 1 onward, the planned setup is
-`pnpm install` → `pnpm dev:infra` → `pnpm db:migrate` → `pnpm dev`. It is described in
-[local development](docs/engineering/local-development.md).
 
 ## 10. Documentation
 
@@ -318,13 +366,15 @@ docs/
 - **No secrets in the repository:** `.env.example` holds placeholders only.
 - **Testnet first:** mainnet is disabled until the readiness gate (Phase 12) is passed.
 
-**Found a vulnerability?** Please do not open a public issue; contact the maintainer privately.
-A `SECURITY.md` with a dedicated reporting channel is planned for Phase 1.
+**Found a vulnerability?** Please do not open a public issue. Report it privately as described in
+[SECURITY.md](SECURITY.md).
 
 ## 12. Contributing and license
 
-- **Contributions:** not open yet. A contribution guide, code of conduct and security policy
-  arrive in Phase 1 ([governance plan](docs/engineering/open-source-governance.md)).
+- **Contributions:** issues, ideas and documentation feedback are welcome. Code contributions
+  open once the license is chosen. How we work: [CONTRIBUTING.md](CONTRIBUTING.md). Everyone
+  follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 - **License:** not chosen yet ([ADR-0013](docs/decisions/0013-licensing.md)). Until a `LICENSE`
   file is added, default copyright applies: you may read the code, but you may not reuse it.
-- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).
+- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) and carry a
+  DCO sign-off (`git commit -s`).
