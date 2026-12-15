@@ -93,15 +93,7 @@ jobs:
           docker build --file "infra/docker/${KIND}-app.Dockerfile" \
             --build-arg "APP=${APP}" --build-arg "PORT=${PORT}" --tag "centrava-${APP}:ci" .
 
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
+  # Dependency review (actions/dependency-review-action) is not enabled: GitHub's dependency-graph
+  # API returns 404/403 for this repository (likely because it uses SHA-256 git objects). Re-add
+  # the job when `gh api repos/{owner}/{repo}/dependency-graph/sbom` works. Until then, pnpm's
+  # release-age rule, Renovate vulnerability alerts and CodeQL cover this.
