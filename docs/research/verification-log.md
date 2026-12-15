@@ -29,6 +29,8 @@
 | V22 | State archival: persistent/instance archived at TTL 0, auto-restored by `InvokeHostFunction` when in the restore footprint (CAP-66, Final, Protocol 23); temporary entries deleted; anyone can `ExtendFootprintTTLOp` | https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/state-archival, https://github.com/stellar/stellar-protocol/blob/master/core/cap-0066.md | fetched + TTLs measured (P0-T12) | 2026-12-16 | ✅ |
 | V23 | SDK 17.5.0 behaviour: property-based XDR (`bigint` fields, `.type` unions); `getAssetBalance(G, native)` throws; `getSACBalance` only `C…`; `queryEvents` (archival RPC, beta) exists | installed package `.d.ts` + runtime | P0 scripts | 2026-12-16 | ✅ (see p0-report S1–S3, S7) |
 | V24 | soroban-sdk 30.0.0: `transfer(to: MuxedAddress)`; `token::Client` deprecated → `TokenClient`; `events().publish` deprecated → `#[contractevent]`. OpenZeppelin Stellar crates 0.8.0 require soroban-sdk ^28. stellar-cli 30.0.1 release digest verified; builds `wasm32v1-none` | crate source, crates.io API, GitHub release | P0-T05/T10 | 2026-12-16 | ✅ |
+| V25 | `stellar/quickstart:latest` (digest `fcf2846f…`, 2026-12-03): stellar-core v30.0.0, stellar-rpc v30.0.1, Protocol 30. `--local --enable core,rpc` (no Horizon) serves RPC at `http://localhost:8000/rpc` and friendbot at `/friendbot` (friendbot uses RPC when Horizon is off); `getNetwork` returns `Standalone Network ; February 2017`; healthy (`getHealth`) about 16 s after start; ledger retention window 120 960 | running container | P1-T06 | 2026-12-16 | ✅ |
+| V26 | pnpm 12 `minimumReleaseAge` (minutes) blocks versions younger than the threshold at install and deploy; also checked by `pnpm deploy`, which then needs registry metadata (no `--offline`) | installed pnpm 12.29.0 behaviour | P1-T01, P1-T06 | 2026-12-16 | ✅ |
 
 ## Open items (to close in P0 or later)
 
@@ -44,5 +46,5 @@
 | O8 | `Asset#contractId(networkPassphrase)` name and behaviour in SDK 17.5 | P0-T04 · ✅ closed (V15) |
 | O9 | Recommended Rust Wasm target for soroban-sdk 30 | P0-T05 · ✅ closed (V24) |
 | O10 | Better Auth org plugin custom roles / access control in 1.7.x | P5-T02 |
-| O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 |
-| O12 | pnpm option for minimum package release age (supply-chain delay) | P1-T07 |
+| O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 · ✅ closed (V25); CI use confirmed when the chain integration job lands (P3-T09) |
+| O12 | pnpm option for minimum package release age (supply-chain delay) | P1-T01 · ✅ closed (V26): `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` |

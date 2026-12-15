@@ -19,10 +19,10 @@
     "format": "biome format --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "env:init": "node scripts/init-env.ts",
-    "dev:infra": "docker compose -f infra/compose/docker-compose.yml up -d --wait",
-    "dev:infra:down": "docker compose -f infra/compose/docker-compose.yml down",
-    "dev:infra:logs": "docker compose -f infra/compose/docker-compose.yml logs -f",
-    "dev:reset": "docker compose -f infra/compose/docker-compose.yml down -v && pnpm dev:infra",
+    "dev:infra": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --wait",
+    "dev:infra:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
+    "dev:infra:logs": "docker compose --env-file .env -f infra/compose/docker-compose.yml logs -f",
+    "dev:reset": "docker compose --env-file .env -f infra/compose/docker-compose.yml down -v && pnpm dev:infra",
     "prepare": "lefthook install"
   },
   "devDependencies": {

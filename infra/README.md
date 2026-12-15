@@ -1,0 +1,66 @@
+# infra
+
+Everything needed to run Centrava in containers.
+
+| Path | What it is |
+|---|---|
+| [`compose/docker-compose.yml`](compose/docker-compose.yml) | Local development infrastructure: PostgreSQL 18 and a private Stellar network |
+| [`compose/postgres/create-roles.sh`](compose/postgres/create-roles.sh) | Creates the three database roles and the `centrava` database on first start (local only) |
+| [`docker/nest-app.Dockerfile`](docker/nest-app.Dockerfile) | Image for the NestJS services: `api`, `indexer`, `worker` |
+| [`docker/next-app.Dockerfile`](docker/next-app.Dockerfile) | Image for the Next.js apps: `web`, `docs` |
+
+## Local infrastructure
+
+```bash
+pnpm env:init          # once: creates .env with random local passwords
+pnpm dev:infra         # starts both containers and waits until they are healthy (~20 s)
+pnpm dev:infra:logs    # follow logs; add a service name: postgres | stellar
+pnpm dev:infra:down    # stop (database data is kept)
+pnpm dev:reset         # stop, delete the database volume, start fresh
+```
+
+| Service | Address (host) | Notes |
+|---|---|---|
+| PostgreSQL 18 | `localhost:5432` | Bound to 127.0.0.1. Port taken? Set `POSTGRES_HOST_PORT` **and** the port in the three `DATABASE_URL_*` values in `.env`. |
+| Stellar RPC | `http://localhost:8000/rpc` | Private network, Protocol 30, passphrase `Standalone Network ; February 2017` |
+| Friendbot | `http://localhost:8000/friendbot?addr=G…` | Funds any account with test lumens |
+
+**Database roles** (created from the `DATABASE_URL_*` values, so `.env` stays the only source of
+truth):
+
+| Role | Used by | Special rights |
+|---|---|---|
+| `centrava_owner` | migrations | owns the `centrava` database |
+| `centrava_app` | api | none: every query goes through row-level security |
+| `centrava_system` | indexer, worker | `BYPASSRLS` (processes chain data for all tenants) |
+
+Table privileges are granted by migrations (Phase 2). See
+[data model §2](../docs/architecture/data-model.md#2-database-roles-and-rls).
+
+**The Stellar network resets on every restart.** It is a throw-away chain for development and
+tests. Horizon is disabled because Centrava talks to Stellar only through RPC.
+
+## Images
+
+```bash
+docker build -f infra/docker/nest-app.Dockerfile --build-arg APP=api     --build-arg PORT=4000 -t centrava-api .
+docker build -f infra/docker/nest-app.Dockerfile --build-arg APP=indexer --build-arg PORT=4100 -t centrava-indexer .
+docker build -f infra/docker/nest-app.Dockerfile --build-arg APP=worker  --build-arg PORT=4200 -t centrava-worker .
+docker build -f infra/docker/next-app.Dockerfile --build-arg APP=web     --build-arg PORT=3000 -t centrava-web .
+docker build -f infra/docker/next-app.Dockerfile --build-arg APP=docs    --build-arg PORT=3001 -t centrava-docs .
+```
+
+Build from the repository root (the build needs the whole workspace). `PORT` only sets the port the
+container health check probes; the app itself reads `API_PORT`, `INDEXER_PORT`, `WORKER_PORT` or
+`PORT` (Next).
+
+How the images are hardened:
+
+- **Multi-stage:** build tools, dev dependencies and source code never reach the final image.
+- **Non-root:** the app runs as the `node` user; its files are owned by `root`, so the process
+  cannot change its own code. Works with `--read-only --cap-drop ALL`.
+- **Pinned base:** `node:26.15.0-trixie-slim` by digest; Renovate proposes updates.
+- **No install scripts:** dependencies install with `--ignore-scripts`.
+- **Health check:** each image probes its own `/healthz`.
+- **Small context:** [`.dockerignore`](../.dockerignore) keeps `.env`, `private/`, `.git` and build
+  output out of the build.
