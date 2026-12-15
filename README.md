@@ -162,7 +162,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | Phase | Goal | Status |
 |---|---|---|
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
-| **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done |
+| **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
 | **P2** | Core domain: IDs, money, database, ledger | ⏭ Next |
 | **P3** | Stellar layer: codec, event decoder, vault template | Planned |
 | **P4** | Indexer | Planned |

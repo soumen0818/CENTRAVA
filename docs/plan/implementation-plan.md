@@ -105,16 +105,19 @@ committed).
 | P1-T05 ✅ | `packages/observability`: Pino logger factory with redaction, request-ID middleware, prom-client registry, optional OTel bootstrap | T03 | log redaction test passes; `/metrics` exposed on internal port |
 | P1-T06 ✅ | Docker: multi-stage Dockerfiles per app (non-root, slim); `infra/compose/docker-compose.yml` with `postgres:18` + Stellar quickstart (pinned digest), health checks | T03 | `pnpm dev:infra` brings up healthy containers |
 | P1-T07 ✅ | Quality gates: Biome, dependency-cruiser boundary rules, knip, lefthook (format, lint-staged, gitleaks), commitlint | T02 | violating import fails `pnpm lint`; commit with bad message rejected |
-| P1-T08 ⏳ | GitHub Actions `ci.yml` (lint, typecheck, unit, build), `codeql.yml`, `scorecard.yml`; actions pinned by SHA; Renovate config (group updates, no auto-merge for runtime deps, Stellar packages flagged) | T07 | CI green on PR |
+| P1-T08 ✅ | GitHub Actions `ci.yml` (lint, typecheck, unit, build), `codeql.yml`, `scorecard.yml`; actions pinned by SHA; Renovate config (group updates, no auto-merge for runtime deps, Stellar packages flagged) | T07 | CI green on PR |
 | P1-T09 ✅ | OSS files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and PR templates, `CODEOWNERS`, DCO check | P0-T01 | files present; CI checks DCO. LICENSE file(s) and the SPDX header check are added once D3 is decided, before the repo goes public |
 | P1-T10 ✅ | Update root README "Getting started"; finalise `local-development.md` to match reality | all | a fresh clone follows the README to a running stack |
 
 **Exit:** fresh clone → running stack in < 10 min; CI green; all OSS files present.
 
-> **Status 2026-12-16:** built on branch `feat/P1-repository-foundation`. A fresh clone reached a
+> **Status 2026-12-16: Phase 1 complete** (merged to `main` in PR #1). A fresh clone reached a
 > running stack (infrastructure healthy + all five apps answering `/healthz`) in about one minute,
-> and `pnpm build && pnpm check` passed there. P1-T08 stays ⏳ until CI is green on the pull
-> request. Deviations: NestJS 12.6.3, Next.js 16.5.1, Turborepo 2.11.14 and `@swc/core` 1.16.30
+> and `pnpm build && pnpm check` passed there. CI is green on `main` (build, lint, typecheck,
+> tests, five Docker images, gitleaks, CodeQL, Scorecard). CodeQL's first run flagged a
+> check-then-write race in `scripts/init-env.ts`; fixed by creating `.env` atomically. GitHub
+> dependency review is not available for this repository (dependency-graph API returns 404,
+> likely because of SHA-256 git objects), so that job was removed. Deviations: NestJS 12.6.3, Next.js 16.5.1, Turborepo 2.11.14 and `@swc/core` 1.16.30
 > are one patch behind because pnpm's 24-hour release-age rule refused the newest versions
 > ([tech stack](../engineering/tech-stack.md)); the local Stellar node runs without Horizon (V25).
 > Open items for the founder: the Code of Conduct contact address, enabling GitHub private

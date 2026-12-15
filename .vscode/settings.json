@@ -1,0 +1,8 @@
+{
+  // Every commit needs a DCO sign-off (CONTRIBUTING.md); VS Code adds "Signed-off-by:" for you.
+  "git.alwaysSignOff": true,
+  "editor.defaultFormatter": "biomejs.biome",
+  "[typescript]": { "editor.defaultFormatter": "biomejs.biome" },
+  "[json]": { "editor.defaultFormatter": "biomejs.biome" },
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

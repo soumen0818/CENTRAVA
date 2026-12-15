@@ -1,12 +1,16 @@
 # Git hooks, installed automatically by `pnpm install` (the root `prepare` script).
 # Skip once in an emergency with `LEFTHOOK=0 git commit …`; CI runs the same checks anyway.
+#
+# Tools are called from node_modules/.bin, never through `pnpm`: git (and editors such as VS Code)
+# may run hooks with a different Node version whose `pnpm` is a Corepack shim that cannot start
+# pnpm 12. Calling the binaries directly works with any Node version the tools support.
 
 pre-commit:
   parallel: true
   jobs:
     - name: biome
       glob: "*.{js,jsx,ts,tsx,cjs,mjs,cts,mts,json,jsonc,css}"
-      run: pnpm exec biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      run: node_modules/.bin/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
       stage_fixed: true
 
     - name: gitleaks
@@ -21,4 +25,4 @@ pre-commit:
 commit-msg:
   jobs:
     - name: commitlint
-      run: pnpm exec commitlint --edit {1}
+      run: node_modules/.bin/commitlint --edit {1}

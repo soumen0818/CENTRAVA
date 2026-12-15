@@ -89,7 +89,7 @@ pnpm check        # lint + typecheck + unit tests
 | Commit messages | commitlint | commit-msg hook, CI |
 | Types | TypeScript (strict) | `pnpm typecheck`, CI |
 | Tests | Vitest | `pnpm test`, CI |
-| Security analysis | CodeQL, OpenSSF Scorecard, dependency review | CI |
+| Security analysis | CodeQL, OpenSSF Scorecard | CI |
 
 ## Rules that are never broken
 
