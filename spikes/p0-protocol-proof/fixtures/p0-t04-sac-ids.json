@@ -1,0 +1,18 @@
+{
+  "network": "testnet",
+  "ctest": {
+    "asset": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+    "derived": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+    "deployed": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+    "executable": "contractExecutableStellarAsset"
+  },
+  "native": {
+    "asset": "native",
+    "derived": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "executable": "contractExecutableStellarAsset"
+  },
+  "match": true,
+  "txs": {
+    "mint": "74f513a999fbb00ac7bbe577a69e25f51ff25eafc876bd73c41737c99f2f3c96"
+  }
+}
