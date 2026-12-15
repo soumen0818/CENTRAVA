@@ -17,6 +17,9 @@ target/
 !fixtures/**/*.wasm
 test_snapshots/
 
+# Founder's private material (research notes etc.): never pushed
+/private/
+
 # Secrets and local config: never commit (.env.example is the only allowed env file)
 .env
 .env.*

@@ -1,6 +1,7 @@
 # Spec Review — Corrections, Improvements and Founder Decisions
 
-> **Reviewed:** `Centrava_Master_Specification.md` (1,809 lines) · **Date:** 2026-12-15
+> **Reviewed:** the founder's master specification (1,809 lines; private research document, not
+> published in this repository; section references such as "spec §7" point to it) · **Date:** 2026-12-15
 > **Reviewer:** Claude (implementing agent)
 > **Purpose:** Before any code is written, record (1) what the research got right, (2) facts that
 > have changed or were wrong, (3) design gaps, and (4) decisions only the founder can make.

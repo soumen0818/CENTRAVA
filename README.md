@@ -2,117 +2,329 @@
 
 **The infrastructure behind every transaction.**
 
-Centrava is an open-source **deposit intelligence and reconciliation platform**, starting with
-Stellar. It helps businesses that receive blockchain deposits to:
+Centrava is a **deposit intelligence and reconciliation platform** for businesses that receive
+blockchain payments, starting with [Stellar](https://stellar.org). It turns raw on-chain transfers
+into deposits that are **attributed** to the right customer, **recorded** exactly once in a
+double-entry ledger, **notified** to the business's systems, and **reconciled** against the funds
+actually held on-chain.
 
-- **attribute** each deposit to the right customer automatically;
-- **record** it exactly once in an append-only, double-entry ledger;
-- **notify** their application through signed webhooks; and
-- **reconcile** internal customer balances against assets actually held on-chain.
-
-Route → Detect → Verify → Attribute → Record → Notify → Reconcile → Investigate
-
-> **Project status:** Planning (pre-code) · Testnet-only when the first release ships.
-> Centrava does not hold customer funds and makes no production-readiness, audit or compliance
-> claims. See [`docs/discussion/spec-review.md`](docs/discussion/spec-review.md).
+> [!IMPORTANT]
+> **Project status: early development, testnet only.** Phase 0 (protocol proof on Stellar
+> Testnet) is complete; the platform itself is not built yet. Nothing here is production-ready,
+> audited or certified. Centrava never holds customer funds or keys that move funds.
 
 ---
 
-## Documentation
+## Contents
 
-The [`docs/`](docs/) folder is the engineering source of truth. The original research lives in
-[`Centrava_Master_Specification.md`](Centrava_Master_Specification.md). Where the two disagree,
-`docs/` wins, and every disagreement is explained in
-[`docs/discussion/spec-review.md`](docs/discussion/spec-review.md).
+1. [The problem](#1-the-problem)
+2. [What Centrava does](#2-what-centrava-does)
+3. [How it is different](#3-how-it-is-different)
+4. [Key ideas in two minutes](#4-key-ideas-in-two-minutes)
+5. [Architecture](#5-architecture)
+6. [Technology](#6-technology)
+7. [Project status and roadmap](#7-project-status-and-roadmap)
+8. [Repository structure](#8-repository-structure)
+9. [Getting started](#9-getting-started)
+10. [Documentation](#10-documentation)
+11. [Security and safety principles](#11-security-and-safety-principles)
+12. [Contributing and license](#12-contributing-and-license)
 
-### Where to start
+---
 
-| You are | Read in this order |
+## 1. The problem
+
+Imagine a company, *PayX*, that lets 10,000 customers deposit USDC on Stellar. All the money
+lands in one place. Every time a payment arrives, PayX must answer:
+
+- **Whose money is this?** Which of the 10,000 customers sent it?
+- **Did we already count it?** A watcher that crashes and restarts must never credit it twice.
+- **Does our system know?** The app must update the customer's balance and notify them.
+- **Do the numbers match?** "What we owe customers" must equal "what we hold on-chain", every day.
+- **What about mistakes?** A forgotten memo, a wrong token, a payment from an unknown sender:
+  someone has to investigate and fix it, with an audit trail.
+
+Almost every business that accepts crypto deposits rebuilds this machinery itself. It is easy to
+build badly and hard to build correctly. Mistakes mean double credits, lost deposits, support
+tickets and failed audits.
+
+## 2. What Centrava does
+
+Centrava handles the full lifecycle of a deposit:
+
+```mermaid
+flowchart LR
+    R[Route] --> D[Detect] --> V[Verify] --> A[Attribute] --> L[Record] --> N[Notify] --> C[Reconcile] --> I[Investigate]
+```
+
+| Step | What happens | Example |
+|---|---|---|
+| **Route** | Each customer gets their own deposit address, all pointing to the business's single vault | customer #7771… gets `WBUX…GE` |
+| **Detect** | The indexer reads Stellar events continuously, without gaps or duplicates | a transfer of 100 USDC appears on-chain |
+| **Verify** | Only genuine tokens from an allow-list are accepted; fake tokens are rejected | a look-alike "USDC" contract is ignored |
+| **Attribute** | The routing ID inside the address identifies the customer | ID `7771…` → customer *Alice* |
+| **Record** | A double-entry ledger records it exactly once, immutably | vault holdings +100, Alice's balance +100 |
+| **Notify** | A signed webhook tells the business's app | `deposit.confirmed` sent to PayX |
+| **Reconcile** | Ledger totals are compared with on-chain balances | 1,250,000 owed = 1,250,000 held ✅ |
+| **Investigate** | Anything that does not fit becomes an exception for a human | memo missing → "unmatched deposit" queue |
+
+## 3. How it is different
+
+- **Non-custodial by design.** The business deploys and owns its vault and keys. Centrava only
+  watches, records and reconciles. If Centrava were compromised, attackers could not move funds.
+- **Built on Stellar's newest primitives.** It uses [CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)
+  muxed contract addresses (`W…`, live since Protocol 30): one vault, one address per customer,
+  no contract per customer. Thanks to [CAP-67](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0067.md)
+  unified events, the same engine also supports classic `M…` addresses and memos, so customers
+  depositing from exchanges are not left out.
+- **Accounting-grade correctness.** It uses a strict double-entry, append-only ledger with
+  integer amounts only (no floating point). Database constraints make processing idempotent.
+  Corrections are new entries, never edits.
+- **Reconciliation and exceptions are first-class.** They are core features, not reports bolted
+  on later.
+- **Honest and open.** Every claim about Stellar is verified on testnet and recorded with a
+  source and date. The code will be open source; see [§12](#12-contributing-and-license).
+
+## 4. Key ideas in two minutes
+
+| Term | Plain meaning |
 |---|---|
-| **The founder / product owner** | `docs/discussion/spec-review.md` → `docs/product/vision.md` → `docs/plan/implementation-plan.md` → `docs/learning/concepts-explained.md` |
-| **The implementing agent (Claude)** | [`CLAUDE.md`](CLAUDE.md) → `docs/plan/agent-playbook.md` → `docs/plan/implementation-plan.md` → the docs linked from the current task |
-| **A new contributor** | `docs/product/vision.md` → `docs/architecture/overview.md` → `docs/engineering/repository-structure.md` → `docs/engineering/local-development.md` |
-| **A security reviewer** | `docs/security/threat-model.md` → `docs/security/security-architecture.md` → `docs/architecture/vault-contract.md` |
+| **Vault** | A small smart contract owned by the business. It holds all deposits. |
+| **W address** | A vault address plus a customer number, encoded as one string (`W…`). Money sent there lands in the vault, and the customer number travels with it. |
+| **M address / memo** | Older ways to attach a customer number to a payment. Needed because exchanges cannot yet send to W addresses. |
+| **Routing ID** | The customer number inside a W/M address or memo. Centrava uses **random 63-bit IDs**, so a typo almost never matches another real customer. |
+| **SAC** | Stellar Asset Contract: the official smart-contract form of a token such as USDC. Centrava trusts only SAC IDs it derives itself. |
+| **Double-entry ledger** | Every movement is written twice (where it came from and where it went), so the books always balance. |
+| **Reconciliation** | Proving that the ledger matches what the blockchain says the vault holds. |
+| **Suspense** | A holding account for deposits that cannot be matched yet. Nothing is lost; a human assigns it later. |
 
-### Map
+More: [glossary](docs/product/glossary.md) and [concepts explained](docs/learning/concepts-explained.md).
+
+## 5. Architecture
+
+```mermaid
+flowchart TB
+    subgraph Business["Business (customer of Centrava)"]
+        APP[Business app / backend]
+        VAULT[(Vault contract<br/>owned by the business)]
+    end
+    subgraph Stellar["Stellar network"]
+        RPC[Stellar RPC]
+    end
+    subgraph Centrava
+        IDX[Indexer<br/>detect · verify · attribute · record]
+        API[REST API]
+        WRK[Worker<br/>webhooks · reconciliation]
+        WEB[Dashboard]
+        DB[(PostgreSQL<br/>ledger · events · audit)]
+    end
+    VAULT -. events .-> RPC
+    RPC --> IDX
+    IDX --> DB
+    API --> DB
+    WRK --> DB
+    WEB --> API
+    WRK -- signed webhooks --> APP
+    APP -- API calls --> API
+```
+
+| Component | Responsibility |
+|---|---|
+| **Indexer** | Reads Stellar events in two stages: (1) store raw events and the cursor together; (2) process them idempotently into deposits and ledger entries. |
+| **API** | REST `/v1` for customers, deposit addresses, deposits, balances, ledger, reconciliation and webhooks. Multi-tenant, with row-level security. |
+| **Worker** | Delivers signed webhooks ([Standard Webhooks](https://www.standardwebhooks.com/)) with retries; runs reconciliation jobs. |
+| **Dashboard** | Operations console: deposits, customers, exceptions, reconciliation, API keys, audit log. |
+| **PostgreSQL** | The single source of truth: ledger, raw events, jobs (no Redis in the MVP). |
+| **Vault template** | Open-source Soroban contract that businesses deploy with their own keys. |
+
+Details: [architecture overview](docs/architecture/overview.md).
+
+## 6. Technology
+
+| Area | Choice |
+|---|---|
+| Language | TypeScript 6 (strict), Rust for smart contracts |
+| Backend | NestJS, PostgreSQL 18, Drizzle ORM, pg-boss (Postgres-backed jobs) |
+| Frontend | Next.js 16, React 19, Tailwind CSS 4, TanStack Query/Table |
+| Auth | Better Auth (self-hosted) |
+| API | REST, Zod-first OpenAPI, RFC 9457 errors, TypeID identifiers |
+| Blockchain | `@stellar/stellar-sdk` 17.5.0, `soroban-sdk` 30.0.0, `stellar-cli` ≥ 30.0.1 |
+| Tooling | pnpm, Turborepo, Biome, Vitest, Playwright, Testcontainers |
+
+Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stack.md) and the
+[architecture decision records](docs/decisions/index.md).
+
+## 7. Project status and roadmap
+
+| Phase | Goal | Status |
+|---|---|---|
+| **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
+| **P1** | Repository foundation (monorepo, CI, tooling) | ⏭ Next |
+| **P2** | Core domain: IDs, money, database, ledger | Planned |
+| **P3** | Stellar layer: codec, event decoder, vault template | Planned |
+| **P4** | Indexer | Planned |
+| **P5** | API | Planned |
+| **P6** | Webhooks and event log | Planned |
+| **P7** | Dashboard | Planned |
+| **P8** | Reconciliation and exception workflows | Planned |
+| **P9** | SDK, documentation site, sample app | Planned |
+| **P10** | Hardening and **Testnet MVP** release | Planned |
+| **P11** | Beta: M addresses and memos, pilots | Planned |
+| **P12** | Mainnet readiness gate | Planned |
+
+**What Phase 0 proved on testnet:**
+- Deposits to W addresses were attributed to the correct customer 5/5 times, including random and
+  maximum-size IDs.
+- Memo and M-address payments decode through the same engine (7/7).
+- Failed transactions produce no deposit events.
+- A **fake-token attack** was detected and rejected.
+- The vault's balance matched its event history exactly.
+
+Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
+
+## 8. Repository structure
+
+**Today:**
+
+```
+.
+├── README.md                  ← you are here
+├── CLAUDE.md                  ← rules for the AI coding agent working on this repo
+├── docs/                      ← product, architecture, design, security, plan, decisions
+└── spikes/
+    └── p0-protocol-proof/     ← Phase 0 experiment: scripts, test contracts, recorded testnet data
+```
+
+**Planned from Phase 1** (a pnpm + Turborepo monorepo):
+
+```
+.
+├── apps/          ← programs that run: api, indexer, worker, web (dashboard), docs (site)
+├── packages/      ← shared libraries: core, schemas, db, ledger, stellar, ui, sdk, config, …
+├── contracts/     ← Rust/Soroban smart contracts (vault template)
+├── examples/      ← sample merchant integration
+├── spikes/        ← experiments kept as evidence
+└── docs/
+```
+
+Folder-by-folder details: [repository structure](docs/engineering/repository-structure.md).
+
+## 9. Getting started
+
+### Today: run the Phase 0 protocol proof (testnet)
+
+Prerequisites: Node.js 26, pnpm 12, Rust (stable) with the `wasm32v1-none` target, and
+`stellar-cli` ≥ 30.0.1.
+
+```bash
+cd spikes/p0-protocol-proof
+pnpm install
+pnpm spike:all        # runs every step in order; safe to re-run (never sends twice)
+```
+
+What each step does and what to expect:
+[`spikes/p0-protocol-proof/README.md`](spikes/p0-protocol-proof/README.md).
+
+### Later: the platform
+
+From Phase 1 onward, the planned setup is
+`pnpm install` → `pnpm dev:infra` → `pnpm db:migrate` → `pnpm dev`. It is described in
+[local development](docs/engineering/local-development.md).
+
+## 10. Documentation
+
+All design and planning lives in [`docs/`](docs/).
+
+| You are | Start here |
+|---|---|
+| **New to the project** | [Vision](docs/product/vision.md) → [Architecture overview](docs/architecture/overview.md) → [Glossary](docs/product/glossary.md) |
+| **A developer** | [Repository structure](docs/engineering/repository-structure.md) → [Coding standards](docs/engineering/coding-standards.md) → [Testing strategy](docs/engineering/testing-strategy.md) → [Local development](docs/engineering/local-development.md) |
+| **Integrating with Centrava** | [API guidelines](docs/api/api-guidelines.md) → [API reference (draft)](docs/api/api-reference-draft.md) → [Webhooks](docs/architecture/webhooks.md) → [SDK](docs/api/sdk.md) |
+| **Reviewing security** | [Threat model](docs/security/threat-model.md) → [Security architecture](docs/security/security-architecture.md) → [Vault contract](docs/architecture/vault-contract.md) |
+| **Following the plan** | [Implementation plan](docs/plan/implementation-plan.md) → [P0 report](docs/research/p0-report.md) → [Decisions (ADRs)](docs/decisions/index.md) |
+
+<details>
+<summary><strong>Full documentation map</strong></summary>
 
 ```
 docs/
 ├── discussion/
-│   └── spec-review.md                 ← corrections to the research + decisions needing the founder
+│   └── spec-review.md                 ← how the original research was corrected, and why
 ├── product/
 │   ├── vision.md                      ← why Centrava exists, who it is for, how it is different
 │   ├── prd-mvp.md                     ← MVP requirements, user stories, acceptance criteria
 │   └── glossary.md                    ← every domain term, defined once
 ├── architecture/
 │   ├── overview.md                    ← system context, processes, trust boundaries, data flow
-│   ├── stellar-integration.md         ← CAP-84 / CAP-67, addresses, events, RPC, verified SDK APIs
+│   ├── stellar-integration.md         ← CAP-84 / CAP-67, addresses, events, RPC, SDK 17 notes
 │   ├── indexer-and-processing.md      ← ingest pipeline, cursors, idempotency, replay, backfill
 │   ├── ledger-and-reconciliation.md   ← double-entry ledger, account model, reconciliation math
 │   ├── data-model.md                  ← PostgreSQL schema (tables, keys, constraints, RLS)
 │   ├── vault-contract.md              ← Soroban vault design and security
-│   └── webhooks.md                    ← event catalogue, Standard Webhooks signing, retries, SSRF
+│   └── webhooks.md                    ← event catalogue, signing, retries, SSRF protection
 ├── api/
-│   ├── api-guidelines.md              ← REST conventions: ids, errors, pagination, idempotency
+│   ├── api-guidelines.md              ← REST conventions: IDs, errors, pagination, idempotency
 │   ├── api-reference-draft.md         ← resources and payloads (pre-OpenAPI draft)
 │   └── sdk.md                         ← TypeScript SDK design
 ├── design/
 │   ├── ux-and-information-architecture.md ← navigation, flows, page specs, UI states
-│   ├── design-system.md               ← tokens (WCAG-corrected), typography, components
+│   ├── design-system.md               ← tokens (WCAG-checked), typography, components
 │   └── brand.md                       ← name, voice, logo brief, trademark checklist
 ├── security/
 │   ├── threat-model.md                ← STRIDE threat model and mitigations
-│   └── security-architecture.md       ← authn, authz/RBAC, API keys, secrets, audit
+│   └── security-architecture.md       ← authentication, RBAC, API keys, secrets, audit
 ├── engineering/
 │   ├── tech-stack.md                  ← every technology, pinned version, and why
 │   ├── repository-structure.md        ← monorepo layout and module boundaries
-│   ├── coding-standards.md            ← conventions for TS, Rust, SQL, git, reviews
+│   ├── coding-standards.md            ← conventions for TypeScript, Rust, SQL, git, reviews
 │   ├── testing-strategy.md            ← test pyramid, tools, required test suites
-│   ├── local-development.md           ← how the dev environment will work
+│   ├── local-development.md           ← developer environment setup
 │   └── open-source-governance.md      ← license, contribution, security policy, releases
 ├── operations/
 │   ├── environments-and-deployment.md ← testnet / mainnet, hosting, CI/CD, secrets
 │   └── observability-and-runbooks.md  ← logs, metrics, alerts, incident runbooks
-├── decisions/                         ← Architecture Decision Records (ADRs); index.md = list + template
+├── decisions/                         ← Architecture Decision Records; index.md = list + template
 ├── plan/
-│   ├── implementation-plan.md         ← phased plan with task IDs and acceptance criteria
-│   └── agent-playbook.md              ← how the agent executes tasks safely and consistently
+│   ├── implementation-plan.md         ← phases, task IDs, acceptance criteria
+│   └── agent-playbook.md              ← how the AI agent executes tasks safely
 ├── learning/
-│   └── concepts-explained.md          ← plain-language teaching notes for every new concept
+│   └── concepts-explained.md          ← plain-language explanations of every concept used
 └── research/
     ├── verification-log.md            ← what was verified, from which source, on which date
     └── p0-report.md                   ← Phase 0 testnet proof: results, surprises, GO/NO-GO
 ```
 
-Phase 0 evidence (scripts, spike contracts, raw RPC fixtures) lives in
-[`spikes/p0-protocol-proof/`](spikes/p0-protocol-proof/).
+</details>
 
-### Documentation conventions
+**Documentation conventions**
+- **Decisions:** every significant decision is an ADR (`Proposed`, `Accepted`, `Superseded`,
+  `Rejected`). Accepted ADRs are never edited; a new ADR supersedes them.
+- **Evidence:** facts about Stellar and third-party tools carry a source and date in the
+  [verification log](docs/research/verification-log.md).
+- **Normative words:** *MUST*, *SHOULD* and *MAY* follow RFC 2119.
+- **Diagrams:** Mermaid, rendered natively by GitHub.
+- **Docs and code together:** a pull request that changes behaviour updates the docs too.
 
-- **Status labels.** Every ADR has a status: `Proposed`, `Accepted`, `Superseded` or `Rejected`.
-  ADRs that need a founder decision are marked **⚑ Founder decision** and are listed in
-  `docs/discussion/spec-review.md`.
-- **Verified vs assumed.** Facts about Stellar, SDKs and third-party tools carry a verification
-  date in `docs/research/verification-log.md`. Anything not yet verified is marked
-  **(verify in P0)**, which points at the protocol-proof phase of the plan.
-- **Normative words.** *MUST*, *MUST NOT*, *SHOULD* and *MAY* follow RFC 2119.
-- **Diagrams** use Mermaid, which GitHub renders natively.
-- **Change control.** If code deviates from a doc, update the doc in the same pull request. If you
-  change a decision, write a new ADR that supersedes the old one. Never silently edit an
-  accepted ADR.
+## 11. Security and safety principles
 
----
+- **Non-custodial:** Centrava never holds keys that can move funds.
+- **Integer money only:** amounts are `NUMERIC(39,0)`, `bigint` or decimal strings. Never
+  floating point.
+- **Exactly-once accounting:** database constraints make event processing idempotent. The ledger
+  is append-only and balanced per asset.
+- **Fake-token defence:** only allow-listed token contracts whose IDs Centrava derives itself can
+  create deposits.
+- **Tenant isolation:** every API query runs under PostgreSQL row-level security.
+- **No secrets in the repository:** `.env.example` holds placeholders only.
+- **Testnet first:** mainnet is disabled until the readiness gate (Phase 12) is passed.
 
-## Getting started
+**Found a vulnerability?** Please do not open a public issue; contact the maintainer privately.
+A `SECURITY.md` with a dedicated reporting channel is planned for Phase 1.
 
-There is no code yet. Once Phase 1 of the plan lands, this section will contain the quick start
-(`pnpm install`, `docker compose up`, `pnpm dev`). The planned setup is described in
-[`docs/engineering/local-development.md`](docs/engineering/local-development.md).
+## 12. Contributing and license
 
-## Contributing, security and license
-
-- Contribution guide, code of conduct and security policy: planned in Phase 1. See
-  [`docs/engineering/open-source-governance.md`](docs/engineering/open-source-governance.md).
-- Report vulnerabilities privately. **Do not open public issues for security problems.** A
-  `SECURITY.md` with the reporting channel will be added in Phase 1.
-- License: **to be decided** (see ADR-0013 in [`docs/decisions/`](docs/decisions/)).
+- **Contributions:** not open yet. A contribution guide, code of conduct and security policy
+  arrive in Phase 1 ([governance plan](docs/engineering/open-source-governance.md)).
+- **License:** not chosen yet ([ADR-0013](docs/decisions/0013-licensing.md)). Until a `LICENSE`
+  file is added, default copyright applies: you may read the code, but you may not reuse it.
+- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).

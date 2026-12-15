@@ -24,7 +24,10 @@ infrastructure. Correctness, evidence and security come before speed.
 
 ## Conventions
 - pnpm + Turborepo monorepo; TypeScript 6.0.x (strict); Biome; Vitest; Conventional Commits; small PRs.
-- README.md lives only at the repo root (none under `docs/`).
+- The root README.md is the project's front page: keep it organised, complete and current.
+  Folder-level READMEs (apps, packages, contracts, spikes) are encouraged.
+- `private/` is git-ignored and holds the founder's research (the "spec"). Never commit or
+  publish it, and never quote it at length in public files.
 - Update docs in the same PR as behaviour changes; supersede ADRs instead of editing them.
 - Explain new concepts to the founder in plain language (PR "Learning note").
 
