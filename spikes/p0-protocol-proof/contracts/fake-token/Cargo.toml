@@ -1,0 +1,15 @@
+[package]
+name = "p0-fake-token"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "P0 spike: ATTACK SIMULATION. Emits a forged SAC-looking transfer event. Testnet only."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "=30.0.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }

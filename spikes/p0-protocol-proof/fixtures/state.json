@@ -115,5 +115,10 @@
       "ledger": 6267473,
       "status": "FAILED"
     }
+  },
+  "fakeToken": "CDE3MVSNSRQ42J2MKPVKDK7U2N7BNLDGUB5CKHVPQNGDZDGLRW72QFLE",
+  "fakeTx": {
+    "hash": "88f67347f75152c4fc55dbc07c6cf670b528bef349bff6860e501ef62761bad1",
+    "ledger": 6267504
   }
 }

@@ -1,0 +1,88 @@
+{
+  "fakeToken": "CDE3MVSNSRQ42J2MKPVKDK7U2N7BNLDGUB5CKHVPQNGDZDGLRW72QFLE",
+  "forgedEvent": {
+    "id": "0026918724707614720-0000000000",
+    "txHash": "88f67347f75152c4fc55dbc07c6cf670b528bef349bff6860e501ef62761bad1",
+    "ledger": 6267504,
+    "contractId": "CDE3MVSNSRQ42J2MKPVKDK7U2N7BNLDGUB5CKHVPQNGDZDGLRW72QFLE",
+    "kind": "transfer",
+    "from": "GBFLZXZEDISYZMMUPWL276GR3ANKLRDZTXXIULYYXRHXB6EVMHMW3BQH",
+    "to": "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S",
+    "toMuxedId": {
+      "type": "u64",
+      "value": "1001"
+    },
+    "sep11Asset": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+    "amount": "10000000000000000",
+    "topicCount": 4,
+    "dataShape": "map"
+  },
+  "forgedLooksLikeRealTransfer": true,
+  "forgedReturnedByOurFilter": true,
+  "forgedDecision": "REJECT (emitter not an allow-listed SAC)",
+  "decisions": [
+    {
+      "tx": "d7352582e5",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "b7e93aad87",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "9b5b20b780",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "a2b877dec5",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "193a67c396",
+      "kind": "transfer",
+      "emitter": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "sep11": "native",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "6163308e3b",
+      "kind": "mint",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "37287630a3",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "c6c4e5b3b0",
+      "kind": "transfer",
+      "emitter": "CCWBO6JZ77QHNHYNHMP7QP5XYH6MGYXXMSEYAIR4LMGF32PVFVUDB3P2",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "ACCEPT (allow-listed SAC)"
+    },
+    {
+      "tx": "88f67347f7",
+      "kind": "transfer",
+      "emitter": "CDE3MVSNSRQ42J2MKPVKDK7U2N7BNLDGUB5CKHVPQNGDZDGLRW72QFLE",
+      "sep11": "CTEST:GBNCHI5I3KPO2KRTO4LSN4DSZK2DZHA6L5ZCCSHOT4CBEBOWIAUZFVVF",
+      "decision": "REJECT (emitter not an allow-listed SAC)"
+    }
+  ]
+}
