@@ -11,8 +11,13 @@ blockExoticSubdeps: true
 
 # Lifecycle (install) scripts are denied unless a package is listed here explicitly.
 # Denied on purpose: @swc/core gets its native binary from a platform package; lefthook hooks
-# are installed by our own `prepare` script; protobufjs (via OpenTelemetry) works without its script.
+# are installed by our own `prepare` script; protobufjs (via OpenTelemetry) works without its script;
+# esbuild (via drizzle-kit) gets its binary from a platform package; ssh2 and cpu-features (via
+# testcontainers → docker-modem) only build optional native SSH speed-ups we do not use.
 allowBuilds:
   "@swc/core": false
+  cpu-features: false
+  esbuild: false
   lefthook: false
   protobufjs: false
+  ssh2: false

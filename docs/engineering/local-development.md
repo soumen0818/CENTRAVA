@@ -33,7 +33,8 @@ open http://localhost:3000      # dashboard placeholder with the TESTNET ONLY ba
 open http://localhost:3001      # docs site placeholder
 ```
 
-*(planned, P2)* `pnpm db:migrate && pnpm db:seed` (schema and clearly labelled sample data).
+Then create the database schema with `pnpm db:migrate` (safe to run again: it applies only new
+migrations). *(planned, P2)* `pnpm db:seed` (clearly labelled sample data).
 *(planned, P7)* sign in with the seeded demo user and follow the in-app Quick start.
 
 ## 3. Services and ports
@@ -84,7 +85,10 @@ ALLOW_HTTP_WEBHOOKS, OTEL_EXPORTER_OTLP_ENDPOINT (optional), SENTRY_DSN (optiona
 
 **Database roles.** On its first start the Postgres container creates three login roles from the
 `DATABASE_URL_*` values: `centrava_owner` (migrations), `centrava_app` (API, row-level security)
-and `centrava_system` (indexer and worker, `BYPASSRLS`). See [infra/README.md](../../infra/README.md).
+and `centrava_system` (indexer and worker, `BYPASSRLS`), plus the `centrava_readonly` group role.
+See [infra/README.md](../../infra/README.md). If your database volume was created before P2-T02
+(no `centrava_readonly` role), `pnpm db:migrate` fails: run `pnpm dev:reset` once (it deletes
+the local database and starts it again), then `pnpm db:migrate`.
 
 ## 5. Networks in development
 
@@ -114,9 +118,10 @@ To use testnet, set in `.env`:
 | Stop infrastructure (keep data) | `pnpm dev:infra:down` |
 | Reset local state | `pnpm dev:reset` (deletes the database volume; the Stellar network always restarts fresh) |
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
-| DB integration tests | *(planned, P2)* `pnpm test:integration` |
+| DB integration tests | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
 | E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
-| New migration | *(planned, P2)* edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate` |
+| Apply migrations | `pnpm db:migrate` |
+| New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate`. For SQL Drizzle cannot express (functions, RLS policies, triggers, grants): `pnpm db:new-migration --name=<what-it-does>` |
 | Regenerate OpenAPI + clients | *(planned, P5)* `pnpm openapi:generate` |
 | Contract build and test | *(planned, P3)* `pnpm contracts:test` |
 

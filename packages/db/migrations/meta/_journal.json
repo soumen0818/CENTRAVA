@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797367119223,
+      "tag": "0000_environment-enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797367124424,
+      "tag": "0001_tenant-context-and-grants",
+      "breakpoints": true
+    }
+  ]
+}

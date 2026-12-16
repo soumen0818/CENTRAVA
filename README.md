@@ -163,7 +163,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 |---|---|---|
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
 | **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
-| **P2** | Core domain: IDs, money, database, ledger | ⏭ Next |
+| **P2** | Core domain: IDs, money, database, ledger | 🚧 In progress (P2-T01, P2-T02 done) |
 | **P3** | Stellar layer: codec, event decoder, vault template | Planned |
 | **P4** | Indexer | Planned |
 | **P5** | API | Planned |
@@ -192,6 +192,13 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 - One-command local infrastructure: PostgreSQL 18 and a private Stellar network (Protocol 30).
 - Hardened Docker images, and CI with lint, module-boundary rules, secret scanning, CodeQL,
   OpenSSF Scorecard, commit-message and DCO checks.
+
+**Phase 2 so far:**
+- Typed public IDs (`cus_01h…`, TypeID over UUIDv7) and exact integer money amounts (no floats,
+  no rounding), tested against the official TypeID vectors and with property-based tests.
+- Database foundation: fixed database roles, tenant isolation by row-level security that
+  **fails closed** (no tenant context means the query errors), and a guarded migration runner
+  (lock, tamper check). Proven by integration tests against a real PostgreSQL in Docker.
 
 Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 
@@ -243,6 +250,7 @@ git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
 pnpm install          # dependencies + git hooks
 pnpm env:init         # creates .env with random local secrets (never committed)
 pnpm dev:infra        # PostgreSQL 18 + private Stellar network, waits until healthy
+pnpm db:migrate       # creates the database schema (safe to re-run)
 pnpm dev              # all five apps in watch mode
 ```
 
@@ -261,6 +269,7 @@ Port 5432 already used by another Postgres? See
 
 ```bash
 pnpm build && pnpm check    # lint (Biome, module boundaries, unused code) + typecheck + tests
+pnpm test:integration       # database tests against a throw-away PostgreSQL (needs Docker)
 ```
 
 Ports, environment variables, networks, Docker images and troubleshooting:

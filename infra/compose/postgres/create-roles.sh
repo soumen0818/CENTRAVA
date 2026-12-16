@@ -1,38 +1,50 @@
 #!/usr/bin/env bash
 # Runs once, when the local Postgres volume is first created (docker-entrypoint-initdb.d).
-# Creates the three login roles and the `centrava` database for LOCAL DEVELOPMENT only.
-# Production roles are created by the platform/IaC, never by this script.
+# Creates Centrava's database roles and the `centrava` database for LOCAL DEVELOPMENT and tests.
+# Production roles are created by the platform/IaC with the same names and attributes
+# (packages/db/README.md, "Database roles").
 #
-# Role names and passwords are read from the same DATABASE_URL_* values the services use,
-# so .env stays the single source of truth. Passwords must be URL-safe (pnpm env:init
-# generates hex). Table privileges are granted by migrations (P2), not here.
+# Role names are fixed because migrations grant privileges to them by name. Passwords are read
+# from the DATABASE_URL_* values the services use, so .env stays the single source of truth.
+# Passwords must be URL-safe (pnpm env:init generates hex). Table privileges come from migrations.
 set -euo pipefail
 
 user_of() { local rest="${1#*://}"; echo "${rest%%:*}"; }
 pass_of() { local rest="${1#*://}"; rest="${rest#*:}"; echo "${rest%%@*}"; }
 
-for var in DATABASE_URL_MIGRATE DATABASE_URL_APP DATABASE_URL_SYSTEM; do
-  if [ -z "${!var:-}" ]; then
-    echo "create-roles: $var is not set (run 'pnpm env:init')" >&2
+expect_user() { # <variable> <required role name>
+  local url="${!1:-}"
+  if [ -z "$url" ]; then
+    echo "create-roles: $1 is not set (run 'pnpm env:init')" >&2
     exit 1
   fi
-done
+  if [ "$(user_of "$url")" != "$2" ]; then
+    echo "create-roles: $1 must connect as '$2' (migrations grant privileges to that role name)" >&2
+    exit 1
+  fi
+}
+
+expect_user DATABASE_URL_MIGRATE centrava_owner
+expect_user DATABASE_URL_APP centrava_app
+expect_user DATABASE_URL_SYSTEM centrava_system
 
 # psql variables (:'name') are quoted by psql itself, so values cannot inject SQL.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
-  -v owner_user="$(user_of "$DATABASE_URL_MIGRATE")" -v owner_pass="$(pass_of "$DATABASE_URL_MIGRATE")" \
-  -v app_user="$(user_of "$DATABASE_URL_APP")" -v app_pass="$(pass_of "$DATABASE_URL_APP")" \
-  -v system_user="$(user_of "$DATABASE_URL_SYSTEM")" -v system_pass="$(pass_of "$DATABASE_URL_SYSTEM")" <<'SQL'
--- Owns the schema; used only to run migrations.
-CREATE ROLE :"owner_user" LOGIN PASSWORD :'owner_pass';
--- API: every query is subject to row-level security (tenant isolation).
-CREATE ROLE :"app_user" LOGIN NOINHERIT PASSWORD :'app_pass';
--- Indexer and worker: process chain data for all tenants, so they bypass RLS.
-CREATE ROLE :"system_user" LOGIN NOINHERIT BYPASSRLS PASSWORD :'system_pass';
+  -v owner_pass="$(pass_of "$DATABASE_URL_MIGRATE")" \
+  -v app_pass="$(pass_of "$DATABASE_URL_APP")" \
+  -v system_pass="$(pass_of "$DATABASE_URL_SYSTEM")" <<'SQL'
+-- Owns the database and every schema object; used only to run migrations. Not a superuser.
+CREATE ROLE centrava_owner LOGIN PASSWORD :'owner_pass';
+-- API: every query on tenant tables is subject to row-level security.
+CREATE ROLE centrava_app LOGIN NOINHERIT PASSWORD :'app_pass';
+-- Indexer and worker: process chain data for all tenants, so they bypass row-level security.
+CREATE ROLE centrava_system LOGIN NOINHERIT BYPASSRLS PASSWORD :'system_pass';
+-- Read-only access for analytics and support; a group role that people's own logins join.
+CREATE ROLE centrava_readonly NOLOGIN;
 
-CREATE DATABASE centrava OWNER :"owner_user";
+CREATE DATABASE centrava OWNER centrava_owner;
 REVOKE ALL ON DATABASE centrava FROM PUBLIC;
-GRANT CONNECT, TEMPORARY ON DATABASE centrava TO :"app_user", :"system_user";
+GRANT CONNECT ON DATABASE centrava TO centrava_app, centrava_system, centrava_readonly;
 SQL
 
-echo "create-roles: created roles and database 'centrava'"
+echo "create-roles: created roles centrava_owner, centrava_app, centrava_system, centrava_readonly and database 'centrava'"

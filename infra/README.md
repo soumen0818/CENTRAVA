@@ -5,7 +5,7 @@ Everything needed to run Centrava in containers.
 | Path | What it is |
 |---|---|
 | [`compose/docker-compose.yml`](compose/docker-compose.yml) | Local development infrastructure: PostgreSQL 18 and a private Stellar network |
-| [`compose/postgres/create-roles.sh`](compose/postgres/create-roles.sh) | Creates the three database roles and the `centrava` database on first start (local only) |
+| [`compose/postgres/create-roles.sh`](compose/postgres/create-roles.sh) | Creates the four database roles and the `centrava` database on first start (local only) |
 | [`docker/nest-app.Dockerfile`](docker/nest-app.Dockerfile) | Image for the NestJS services: `api`, `indexer`, `worker` |
 | [`docker/next-app.Dockerfile`](docker/next-app.Dockerfile) | Image for the Next.js apps: `web`, `docs` |
 
@@ -33,8 +33,11 @@ truth):
 | `centrava_owner` | migrations | owns the `centrava` database |
 | `centrava_app` | api | none: every query goes through row-level security |
 | `centrava_system` | indexer, worker | `BYPASSRLS` (processes chain data for all tenants) |
+| `centrava_readonly` | analytics, support (optional) | `NOLOGIN` group role; grant it to a separate login when needed |
 
-Table privileges are granted by migrations (Phase 2). See
+The script refuses `DATABASE_URL_*` values whose user names differ from the fixed role names,
+because migrations grant privileges to those names. Table privileges are granted by migrations
+(`pnpm db:migrate`). See
 [data model §2](../docs/architecture/data-model.md#2-database-roles-and-rls).
 
 **The Stellar network resets on every restart.** It is a throw-away chain for development and

@@ -28,20 +28,34 @@
 | `centrava_system` | indexer, worker | DML needed for processing; `BYPASSRLS` (global chain processing); same ledger and audit restrictions |
 | `centrava_readonly` | analytics, support (optional) | SELECT on non-secret columns |
 
+The roles are **created outside migrations**, with these fixed names, before the first migration
+runs (locally by `infra/compose/postgres/create-roles.sh`; in production by the operator, see
+[`packages/db/README.md`](../../packages/db/README.md#database-roles)). Role attributes
+(`LOGIN`, `BYPASSRLS`) need superuser rights that the migration role must not have, and the names
+must be fixed so migrations can `GRANT` to them. `centrava_readonly` is a `NOLOGIN` group role:
+grant it to a separate login when needed. `centrava_app` and `centrava_system` are `NOINHERIT`
+and cannot `SET ROLE` to anything. Migrations grant table privileges **explicitly per table** (no
+`ALTER DEFAULT PRIVILEGES`), so every grant is visible in review.
+
 RLS policy on every tenant table:
 
 ```sql
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customers FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON customers
-  USING      (org_id = current_setting('app.org_id')::uuid AND environment = current_setting('app.environment')::environment)
-  WITH CHECK (org_id = current_setting('app.org_id')::uuid AND environment = current_setting('app.environment')::environment);
+  USING      (org_id = app_current_org_id() AND environment = app_current_environment())
+  WITH CHECK (org_id = app_current_org_id() AND environment = app_current_environment());
 ```
 
 The API's DB helper runs every request inside a transaction that begins with
 `SELECT set_config('app.org_id', $1, true), set_config('app.environment', $2, true)`
-(`true` = transaction-local, so it is safe with connection pools). If the setting is missing,
-`current_setting` raises an error, so queries fail closed.
+(`true` = transaction-local, so it is safe with connection pools). The helper functions
+`app_current_org_id()` and `app_current_environment()` (migration `0001`) read those settings and
+raise `insufficient_privilege` (SQLSTATE `42501`) when a setting is **missing or empty**, so
+queries without a tenant context fail closed. A plain `current_setting('app.org_id')` is not
+enough on its own: once a setting has been used on a pooled connection it reads back as `''`
+after the transaction ends instead of raising. `FORCE ROW LEVEL SECURITY` makes the policy apply
+to the table owner too. This is covered by `packages/db/test/integration/tenant-context.test.ts`.
 
 ## 3. Entity relationship overview
 

@@ -151,6 +151,26 @@ a bug.
 **Analogy:** apartment keys. Even if someone walks into the wrong corridor, their key only opens
 their own door.
 **Why both code checks and RLS:** defence in depth. Two independent locks.
+**How Centrava tells the database who is asking:** each API request runs in one database
+transaction that first records "this is org X, testnet". That note is erased automatically when
+the transaction ends, so the next request on the same connection cannot inherit it.
+**Fail closed:** if code forgets to record the tenant, the database raises an error instead of
+showing rows. A mistake becomes a visible error, never a silent data leak. A door that stays
+locked when its lock breaks "fails closed"; one that swings open "fails open".
+
+### Database roles (least privilege)
+**What:** each service logs in to Postgres as its own user with only the rights it needs. The
+API's user is checked by RLS on every row. The indexer's user may see all tenants because chain
+events arrive before we know whose they are. Only the migration user can change tables.
+**Why:** if one service is hacked, the attacker gets only that service's small set of rights.
+
+### Database migrations
+**What:** numbered SQL files that change the database step by step (add a table, add a column).
+Every database (your laptop, CI, production) runs the same files in the same order, and records
+which ones it has run.
+**Rule:** never edit a migration that already ran somewhere; add a new one. Our runner checks
+this and refuses to continue if an old file changed, and a lock stops two servers migrating at
+once.
 
 ### API key hashing
 **What:** we store a *fingerprint* (HMAC hash) of each API key, never the key itself. The full key

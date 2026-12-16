@@ -38,7 +38,7 @@
 | API reference UI | Scalar (`@scalar/nestjs-api-reference`) | 1.2.49 | modern, readable reference; also embedded in the docs site |
 | Auth | **Better Auth** (+ organization, two-factor plugins) | 1.7.30 | open-source, self-hosted, stores data in our Postgres (ADR-0009) |
 | Database | **PostgreSQL** | min 17; develop on 18 (Docker `postgres:18`); 19 exists, adopt later | proven, relational, strong constraints, RLS (ADR-0006) |
-| ORM / migrations | **Drizzle ORM** + drizzle-kit | 0.45.4 / 0.31.11 | SQL-like, explicit schema control; raw SQL migrations for triggers, RLS and constraints (spec §12.2) |
+| ORM / migrations | **Drizzle ORM** + drizzle-kit | 0.45.4 / 0.31.11 | SQL-like, explicit schema control; raw SQL migrations for triggers, RLS and constraints (spec §12.2). Stable 0.45 line chosen over the 1.0 release candidates; migrations run through our guarded runner (V29) |
 | DB driver | `pg` (node-postgres) | 8.23.1 | shared by Drizzle and pg-boss; one driver |
 | Job queue | **pg-boss** | 12.42.1 | Postgres-native jobs (`SKIP LOCKED`), so no Redis is needed (ADR-0008) |
 | IDs | UUIDv7 (`uuid`) + TypeID (own implementation in `@centrava/core`) | 14.0.3 | sortable, prefixed public IDs (ADR-0017). TypeID is implemented from spec v0.3.0 and tested against its official vectors instead of using `typeid-js` 1.2.0, which has had no release since 2025-02 and depends on `uuid` ^10 (P2-T01). |
@@ -82,7 +82,7 @@
 |---|---|---|
 | Unit / integration | **Vitest** (with `unplugin-swc` 2.0.0 + `@swc/core` 1.16.30 for Nest decorator metadata) | 5.1.2 |
 | Property-based tests | fast-check | 4.11.0 |
-| Real Postgres in tests | Testcontainers (`@testcontainers/postgresql`) | 12.2.3 |
+| Real Postgres in tests | Testcontainers (`@testcontainers/postgresql`) | 12.2.2 (12.2.3 was younger than the 24 h release-age rule at install time) |
 | E2E browser | Playwright (+ `@axe-core/playwright` for accessibility) | 1.66.0 |
 | Webhook signature vectors | `standardwebhooks` (reference implementation, tests only) | 1.4.2 |
 | Contract tests (API ↔ SDK) | OpenAPI snapshot diff + SDK tests against a running API | — |

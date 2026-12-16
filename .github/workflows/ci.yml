@@ -28,6 +28,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  integration-db:
+    name: Integration tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Testcontainers starts the same digest-pinned postgres image as infra/compose.
+      - run: pnpm test:integration
+
   commit-messages:
     name: Commit messages (Conventional Commits)
     if: github.event_name == 'pull_request'

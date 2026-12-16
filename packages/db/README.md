@@ -1,12 +1,135 @@
 # @centrava/db
 
-Drizzle schema, SQL migrations, seeds and the tenant transaction helper (RLS context).
+Database access for Centrava: Drizzle schema, SQL migrations, the guarded migration runner and
+the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Skeleton (Phase 1). Implemented in **P2** ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Foundation done (P2-T02): roles, `tenantTx` / `systemTx`, migrations. Tables arrive in P2-T03 onwards ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
+
+## What it provides
+
+| Export | For | Notes |
+|---|---|---|
+| `createAppDatabase(options)` → `{ tenantTx, ping, close }` | api | Connects as `centrava_app`. Every query runs inside `tenantTx`, under row-level security. |
+| `createSystemDatabase(options)` → `{ systemTx, ping, close }` | indexer, worker | Connects as `centrava_system` (`BYPASSRLS`), for processing that spans all tenants. |
+| `runMigrations(url)`, `checkMigrationFolder()`, `MigrationError`, `MIGRATIONS_FOLDER` | `pnpm db:migrate` | See [Migrations](#migrations). |
+| `schema` | everyone | Drizzle table and enum definitions. |
+| types `TenantPrincipal`, `Environment`, `Tx`, `Database`, `PoolOptions`; `ENVIRONMENTS` | everyone | |
+
+Pool defaults: 10 connections, `statement_timeout` 30 s, `idle_in_transaction_session_timeout`
+60 s, connect timeout 10 s. Pass `applicationName` so connections are recognisable in
+`pg_stat_activity`.
+
+## Tenant transactions
+
+```ts
+import { createAppDatabase } from "@centrava/db";
+
+const db = createAppDatabase({ url: env.DATABASE_URL_APP, applicationName: "centrava-api" });
+
+// principal comes from the authenticated API key or session, never from the request body
+const rows = await db.tenantTx({ orgId, environment: "testnet" }, async (tx) => {
+  return tx.select().from(customers); // only this org's testnet rows are visible
+});
+```
+
+How it works: `tenantTx` opens a transaction and first runs
+`set_config('app.org_id', …, true), set_config('app.environment', …, true)`. `true` means
+*transaction-local*: the values disappear at `COMMIT` or `ROLLBACK`, so they can never leak to the
+next request that reuses the pooled connection. Every tenant table has a policy comparing its
+`org_id` and `environment` with `app_current_org_id()` and `app_current_environment()`. Those
+functions **raise an error when no context is set**, so a query outside `tenantTx` fails instead
+of returning rows (*fail closed*). `FORCE ROW LEVEL SECURITY` applies the policy to the table
+owner too. Details: [data model §2](../../docs/architecture/data-model.md#2-database-roles-and-rls).
+
+Rules:
+- The API uses `tenantTx` for **every** query. A row from another tenant is invisible, so the API
+  answers 404 for foreign IDs.
+- `systemTx` is only for the indexer and worker. Code in it must filter by tenant itself.
+- Keep transactions short: no network calls (Stellar RPC, webhooks) inside them.
+
+### Never log a raw query error
+
+Drizzle wraps driver errors in `DrizzleQueryError`, and **its message contains the SQL and every
+parameter value** (verification log V30). Parameters can be customer data or secrets. Do not log
+the error, put it in an API response or rethrow it as text. Use the original PostgreSQL error in
+`error.cause` (for example `cause.code === "23505"` for a unique violation, `"42501"` for a
+row-level-security or permission failure) and map that to a `DomainError`.
+
+## Migrations
+
+Migrations are plain SQL files in [`migrations/`](migrations), applied in order and recorded in
+`drizzle.__drizzle_migrations`.
+
+| Command (from the repository root) | What it does |
+|---|---|
+| `pnpm db:migrate` | builds this package, then applies new migrations using `DATABASE_URL_MIGRATE` (safe to re-run) |
+| `pnpm db:generate` | after editing `src/schema/*`: writes a migration with the SQL Drizzle derives from the schema |
+| `pnpm db:new-migration --name=<what-it-does>` | an empty migration for SQL Drizzle cannot express: functions, RLS policies, triggers, grants |
+
+Rules:
+- **Never edit or delete a migration that has been applied anywhere.** Fix mistakes with a new
+  migration. The runner refuses to run if an applied file has changed.
+- Always read the generated SQL before committing it.
+- Separate statements in custom migrations with `--> statement-breakpoint`.
+- Each new table gets explicit `GRANT`s to the roles that need it (no default privileges), and
+  every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a policy, in the same
+  migration.
+
+Why our own runner: Drizzle's built-in migrator decides what to apply only by timestamp, never
+checks whether applied files changed, and takes no lock (verification log V29). `runMigrations`
+wraps it with:
+1. a PostgreSQL advisory lock, so two deployments cannot migrate at the same time;
+2. a check that the hashes already in the database match the first files on disk (catches an
+   edited migration, or a database that is ahead of the code);
+3. a check that journal timestamps strictly increase (catches merge mistakes that would make a
+   migration be skipped silently);
+4. a final check that the database records exactly the files on disk.
+
+All pending migrations run in one transaction: if one fails, none is applied.
+
+## Database roles
+
+The roles are created **before** the first migration, outside migrations, because their
+attributes need superuser rights the migration role must not have. Their names are fixed: the
+migrations grant privileges to them by name.
+
+| Role | Attributes | Used by |
+|---|---|---|
+| `centrava_owner` | `LOGIN`, owns the database | migrations only |
+| `centrava_app` | `LOGIN NOINHERIT` | api (subject to RLS) |
+| `centrava_system` | `LOGIN NOINHERIT BYPASSRLS` | indexer, worker |
+| `centrava_readonly` | `NOLOGIN` (group role) | grant to a person's own login for read-only access |
+
+Locally, [`infra/compose/postgres/create-roles.sh`](../../infra/compose/postgres/create-roles.sh)
+does this on the container's first start. For any other server, an administrator runs the
+equivalent once, as a superuser (or a cloud "admin" role that can create roles), with real
+passwords from a secret manager:
+
+```sql
+CREATE ROLE centrava_owner  LOGIN PASSWORD '<owner password>';
+CREATE ROLE centrava_app    LOGIN NOINHERIT PASSWORD '<app password>';
+CREATE ROLE centrava_system LOGIN NOINHERIT BYPASSRLS PASSWORD '<system password>';
+CREATE ROLE centrava_readonly NOLOGIN;
+CREATE DATABASE centrava OWNER centrava_owner;
+REVOKE ALL ON DATABASE centrava FROM PUBLIC;
+GRANT CONNECT ON DATABASE centrava TO centrava_app, centrava_system, centrava_readonly;
+```
+
+Then run `pnpm db:migrate` with `DATABASE_URL_MIGRATE` pointing at `centrava_owner`. None of the
+service roles is a superuser, and only `centrava_owner` can change the schema.
+
+## Tests
+
+| Command | What it does |
+|---|---|
+| `pnpm test` | unit tests (no database) |
+| `pnpm test:integration` | starts a throw-away PostgreSQL 18 in Docker (same pinned image and role script as local development), then tests migrations, roles and row-level security |
+
+The integration tests need Docker and do not touch your development database.
 
 ## Scripts
 
@@ -14,4 +137,4 @@ Drizzle schema, SQL migrations, seeds and the tenant transaction helper (RLS con
 |---|---|
 | `pnpm build` | compiles `src/` to `dist/` (ESM + type declarations) |
 | `pnpm typecheck` | type-checks sources and tests |
-| `pnpm test` | runs unit tests with Vitest |
+| `pnpm migrate` | applies migrations from `dist/` (the root `pnpm db:migrate` builds first) |

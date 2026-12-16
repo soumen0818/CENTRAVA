@@ -11,18 +11,32 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "migrations"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
+    "generate": "drizzle-kit generate",
+    "new-migration": "drizzle-kit generate --custom",
     "clean": "rm -rf dist .turbo"
   },
   "devDependencies": {
     "@centrava/config": "workspace:*",
+    "@testcontainers/postgresql": "12.2.2",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@centrava/core": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   }
 }

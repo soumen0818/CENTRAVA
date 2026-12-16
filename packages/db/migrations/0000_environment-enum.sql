@@ -1,0 +1,1 @@
+CREATE TYPE "public"."environment" AS ENUM('testnet', 'mainnet');

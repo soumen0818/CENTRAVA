@@ -1,0 +1,24 @@
+{
+  "id": "2549f8c3-d9d6-461e-aaf4-c6ab287d4265",
+  "prevId": "80b29062-0eb8-4083-8cdc-1c15f8f7b9fe",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {},
+  "enums": {
+    "public.environment": {
+      "name": "environment",
+      "schema": "public",
+      "values": ["testnet", "mainnet"]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
