@@ -163,7 +163,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 |---|---|---|
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
 | **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
-| **P2** | Core domain: IDs, money, database, ledger | 🚧 In progress (P2-T01, P2-T02 done) |
+| **P2** | Core domain: IDs, money, database, ledger | 🚧 In progress (P2-T01 to P2-T03 done) |
 | **P3** | Stellar layer: codec, event decoder, vault template | Planned |
 | **P4** | Indexer | Planned |
 | **P5** | API | Planned |
@@ -199,6 +199,9 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 - Database foundation: fixed database roles, tenant isolation by row-level security that
   **fails closed** (no tenant context means the query errors), and a guarded migration runner
   (lock, tamper check). Proven by integration tests against a real PostgreSQL in Docker.
+- First business tables: organizations, assets, destinations, asset allow-list, customers and
+  deposit addresses. The database itself rejects cross-tenant references, reused routing IDs and
+  unverified tokens on an allow-list.
 
 Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 

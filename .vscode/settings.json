@@ -4,5 +4,6 @@
   "editor.defaultFormatter": "biomejs.biome",
   "[typescript]": { "editor.defaultFormatter": "biomejs.biome" },
   "[json]": { "editor.defaultFormatter": "biomejs.biome" },
-  "typescript.tsdk": "node_modules/typescript/lib"
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "python.terminal.useEnvFile": true
 }

@@ -14,6 +14,7 @@ import {
   type TenantPrincipal,
   type Tx,
 } from "../../src/tenant.js";
+import { expectPgError } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 
 const ORG_A = "0193f2a0-0000-7000-8000-00000000000a";
@@ -39,22 +40,6 @@ async function withClient<T>(url: string, fn: (client: pg.Client) => Promise<T>)
 async function notes(tx: Tx): Promise<string[]> {
   const result = await tx.execute<{ note: string }>(sql`select note from rls_probe order by note`);
   return result.rows.map((row) => row.note);
-}
-
-/**
- * Asserts the PostgreSQL error behind a failed Drizzle query. Drizzle wraps it in an error whose
- * message contains the SQL and its parameters, so we look at `cause` (the pg error) instead.
- */
-async function expectPgError(promise: Promise<unknown>, code: string, message: RegExp): Promise<void> {
-  let error: unknown;
-  try {
-    await promise;
-  } catch (caught) {
-    error = caught;
-  }
-  const cause = (error as { cause?: { code?: string; message?: string } } | undefined)?.cause;
-  expect(cause?.code).toBe(code);
-  expect(cause?.message).toMatch(message);
 }
 
 function insert(tx: Tx, orgId: string, environment: Environment, note: string) {

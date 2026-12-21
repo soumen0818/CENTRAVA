@@ -164,6 +164,16 @@ API's user is checked by RLS on every row. The indexer's user may see all tenant
 events arrive before we know whose they are. Only the migration user can change tables.
 **Why:** if one service is hacked, the attacker gets only that service's small set of rights.
 
+### Foreign keys and constraints
+**What:** rules the database checks on every write. A *foreign key* says "this customer must
+exist". A *unique constraint* says "no two rows may have the same value". A *check constraint*
+says "this value must look like this".
+**Why:** code can have bugs; the database refuses wrong data no matter which code sent it.
+**Example from Centrava:** a deposit address must point to a customer *of the same organization*.
+RLS does not cover foreign keys, so our keys include the organization and environment. And a
+routing ID can never be given to a second customer, even after the first address is disabled:
+an old payment link would otherwise credit the wrong person.
+
 ### Database migrations
 **What:** numbered SQL files that change the database step by step (add a table, add a column).
 Every database (your laptop, CI, production) runs the same files in the same order, and records

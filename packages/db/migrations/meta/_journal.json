@@ -15,6 +15,20 @@
       "when": 1797367124424,
       "tag": "0001_tenant-context-and-grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797831066345,
+      "tag": "0002_tenant-core-tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797831144546,
+      "tag": "0003_tenant-core-rls-and-grants",
+      "breakpoints": true
     }
   ]
 }

@@ -36,6 +36,7 @@
 | V29 | drizzle-orm 0.45.4 `migrate()` (pg): creates `drizzle.__drizzle_migrations (id, hash, created_at)`, reads only the **latest** row and applies every journal entry whose `folderMillis` is newer, all in **one transaction**; never compares hashes of applied files; takes **no lock**. Our runner (`packages/db/src/migrate.ts`) adds a session advisory lock, before/after hash checks and a strictly increasing timestamp check | installed `pg-core/dialect.js` (`migrate`) + integration tests | P2-T02 | 2026-12-16 | ✅ |
 | V30 | drizzle-orm 0.45.4 wraps driver errors in `DrizzleQueryError`, whose **message contains the SQL text and all parameter values**; the original `pg` error (with `code`, e.g. `42501`) is in `cause`. Never log or return the message; map on `cause.code` (P5 API error filter) | installed `errors.js` + RLS integration test | P2-T02 | 2026-12-16 | ✅ |
 | V31 | `@testcontainers/postgresql` 12.2.2: `PostgreSqlContainer(image)` waits for **both** a `pg_isready` health check and listening ports; init scripts can be copied into `/docker-entrypoint-initdb.d`. 12.2.3 was refused by `minimumReleaseAge` at install time, so 12.2.2 is pinned | installed `postgresql-container.js` | P2-T02 | 2026-12-16 | ✅ |
+| V32 | Better Auth 1.7.30 organization plugin: `organization` has `name`, `slug` (unique), `logo?`, `createdAt`, `metadata?` (a **string** holding JSON) plus `additionalFields`; `advanced.database.generateId` accepts a function, so ids can be our UUIDv7 | published package (`plugins/organization/organization.mjs`, `@better-auth/core` types) | P2-T03 | 2026-12-21 | ✅ |
 
 ## Open items (to close in P0 or later)
 
@@ -51,5 +52,6 @@
 | O8 | `Asset#contractId(networkPassphrase)` name and behaviour in SDK 17.5 | P0-T04 · ✅ closed (V15) |
 | O9 | Recommended Rust Wasm target for soroban-sdk 30 | P0-T05 · ✅ closed (V24) |
 | O10 | Better Auth org plugin custom roles / access control in 1.7.x | P5-T02 |
+| O13 | Which database role Better Auth uses: `organizations` is under RLS and `centrava_app` can only read its own, but sign-in and organization creation run before a tenant is known (likely a separate `centrava_auth` role) | P5-T02 |
 | O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 · ✅ closed (V25); CI use confirmed when the chain integration job lands (P3-T09) |
 | O12 | pnpm option for minimum package release age (supply-chain delay) | P1-T01 · ✅ closed (V26): `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` |

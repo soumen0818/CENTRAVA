@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Foundation done (P2-T02): roles, `tenantTx` / `systemTx`, migrations. Tables arrive in P2-T03 onwards ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Foundation (P2-T02) and tenant core tables (P2-T03) done: organizations, assets, destinations, destination_assets, customers, deposit_addresses. More tables follow in P2-T04 to T06 ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -76,8 +76,12 @@ Rules:
 - Always read the generated SQL before committing it.
 - Separate statements in custom migrations with `--> statement-breakpoint`.
 - Each new table gets explicit `GRANT`s to the roles that need it (no default privileges), and
-  every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a policy, in the same
-  migration.
+  every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a policy, in a custom
+  migration committed together with the generated one. A test fails if a table has no policy.
+- Grant `UPDATE` per column, only for columns a service must change. Grant `DELETE` only with a
+  written reason.
+- Foreign keys between tenant tables include `org_id` and `environment`, because PostgreSQL does
+  not apply RLS to foreign-key checks ([data model §4.3](../../docs/architecture/data-model.md#43-customers-and-deposit-addresses)).
 
 Why our own runner: Drizzle's built-in migrator decides what to apply only by timestamp, never
 checks whether applied files changed, and takes no lock (verification log V29). `runMigrations`

@@ -1,0 +1,26 @@
+// Column builders shared by several tables, so every table spells them the same way.
+import { integer, timestamp, uuid } from "drizzle-orm/pg-core";
+import { environment, network } from "./enums.js";
+
+/** Primary key: a UUIDv7 made by the application (`newUuid` in @centrava/core, ADR-0017). */
+export const primaryId = () => uuid("id").primaryKey();
+
+/**
+ * A UTC timestamp with millisecond precision. JavaScript dates hold milliseconds only, so storing
+ * more would make a value change when it is read and written back.
+ */
+export const timestamptz = (name: string) => timestamp(name, { withTimezone: true, precision: 3, mode: "date" });
+
+export const createdAt = () => timestamptz("created_at").notNull().defaultNow();
+
+/** Row-level security compares these two columns with the tenant context (data-model.md §2). */
+export const tenantColumns = () => ({
+  orgId: uuid("org_id").notNull(),
+  environment: environment("environment").notNull(),
+});
+
+/** Testnet is reset periodically; the epoch keeps old and new chain data apart (data-model.md §1). */
+export const chainColumns = () => ({
+  network: network("network").notNull(),
+  networkEpoch: integer("network_epoch").notNull().default(1),
+});

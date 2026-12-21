@@ -1,0 +1,840 @@
+{
+  "id": "49f97d0c-0ea6-42b0-8e54-ce3e9cdabf7a",
+  "prevId": "d4295961-73c9-4465-8b17-40a870d8cb86",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.assets": {
+      "name": "assets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "contract_id": {
+          "name": "contract_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "asset_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_symbol": {
+          "name": "display_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified": {
+          "name": "verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assets_network_contract_unique": {
+          "name": "assets_network_contract_unique",
+          "columns": ["network", "network_epoch", "contract_id"],
+          "nullsNotDistinct": false
+        },
+        "assets_id_network_verified_unique": {
+          "name": "assets_id_network_verified_unique",
+          "columns": ["id", "network", "network_epoch", "verified"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "assets_network_epoch_check": {
+          "name": "assets_network_epoch_check",
+          "value": "\"assets\".\"network_epoch\" >= 1"
+        },
+        "assets_contract_id_check": {
+          "name": "assets_contract_id_check",
+          "value": "\"assets\".\"contract_id\" ~ '^C[A-Z2-7]{55}$'"
+        },
+        "assets_decimals_check": {
+          "name": "assets_decimals_check",
+          "value": "\"assets\".\"decimals\" BETWEEN 0 AND 38"
+        },
+        "assets_kind_check": {
+          "name": "assets_kind_check",
+          "value": "CASE \"assets\".\"kind\"\n        WHEN 'sac_native' THEN \"assets\".\"code\" = 'XLM' AND \"assets\".\"issuer\" IS NULL AND \"assets\".\"decimals\" = 7\n        WHEN 'sac_classic' THEN \"assets\".\"code\" ~ '^[A-Za-z0-9]{1,12}$' AND \"assets\".\"issuer\" IS NOT NULL\n          AND \"assets\".\"issuer\" ~ '^G[A-Z2-7]{55}$' AND \"assets\".\"decimals\" = 7\n        WHEN 'sep41' THEN \"assets\".\"issuer\" IS NULL AND NOT \"assets\".\"verified\"\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.customers": {
+      "name": "customers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_ref": {
+          "name": "external_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "status": {
+          "name": "status",
+          "type": "customer_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "customers_org_fk": {
+          "name": "customers_org_fk",
+          "tableFrom": "customers",
+          "columnsFrom": ["org_id"],
+          "tableTo": "organizations",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "customers_external_ref_unique": {
+          "name": "customers_external_ref_unique",
+          "columns": ["org_id", "environment", "external_ref"],
+          "nullsNotDistinct": false
+        },
+        "customers_tenant_id_unique": {
+          "name": "customers_tenant_id_unique",
+          "columns": ["org_id", "environment", "id"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "customers_external_ref_check": {
+          "name": "customers_external_ref_check",
+          "value": "char_length(\"customers\".\"external_ref\") BETWEEN 1 AND 255"
+        },
+        "customers_metadata_check": {
+          "name": "customers_metadata_check",
+          "value": "jsonb_typeof(\"customers\".\"metadata\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.deposit_addresses": {
+      "name": "deposit_addresses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strategy": {
+          "name": "strategy",
+          "type": "routing_strategy",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routing_id": {
+          "name": "routing_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encoded_address": {
+          "name": "encoded_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memo_type": {
+          "name": "memo_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "memo_value": {
+          "name": "memo_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encoding_version": {
+          "name": "encoding_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "deposit_address_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disabled_by": {
+          "name": "disabled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "deposit_addresses_active_unique": {
+          "name": "deposit_addresses_active_unique",
+          "columns": [
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "strategy",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"deposit_addresses\".\"status\" = 'active'",
+          "concurrently": false
+        },
+        "deposit_addresses_customer_idx": {
+          "name": "deposit_addresses_customer_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "deposit_addresses_customer_fk": {
+          "name": "deposit_addresses_customer_fk",
+          "tableFrom": "deposit_addresses",
+          "columnsFrom": ["org_id", "environment", "customer_id"],
+          "tableTo": "customers",
+          "columnsTo": ["org_id", "environment", "id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposit_addresses_destination_fk": {
+          "name": "deposit_addresses_destination_fk",
+          "tableFrom": "deposit_addresses",
+          "columnsFrom": ["org_id", "environment", "destination_id"],
+          "tableTo": "destinations",
+          "columnsTo": ["org_id", "environment", "id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "deposit_addresses_routing_unique": {
+          "name": "deposit_addresses_routing_unique",
+          "columns": ["destination_id", "routing_id"],
+          "nullsNotDistinct": false
+        },
+        "deposit_addresses_tenant_id_unique": {
+          "name": "deposit_addresses_tenant_id_unique",
+          "columns": ["org_id", "environment", "id"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "deposit_addresses_routing_id_check": {
+          "name": "deposit_addresses_routing_id_check",
+          "value": "\"deposit_addresses\".\"routing_id\" BETWEEN 1 AND 9223372036854775807"
+        },
+        "deposit_addresses_encoding_version_check": {
+          "name": "deposit_addresses_encoding_version_check",
+          "value": "\"deposit_addresses\".\"encoding_version\" >= 1"
+        },
+        "deposit_addresses_strategy_check": {
+          "name": "deposit_addresses_strategy_check",
+          "value": "CASE \"deposit_addresses\".\"strategy\"\n        WHEN 'stellar.muxed_contract' THEN \"deposit_addresses\".\"encoded_address\" ~ '^W[A-Z2-7]{68}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NULL AND \"deposit_addresses\".\"memo_value\" IS NULL\n        WHEN 'stellar.muxed_account' THEN \"deposit_addresses\".\"encoded_address\" ~ '^M[A-Z2-7]{68}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NULL AND \"deposit_addresses\".\"memo_value\" IS NULL\n        WHEN 'stellar.memo_id' THEN \"deposit_addresses\".\"encoded_address\" ~ '^G[A-Z2-7]{55}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NOT NULL AND \"deposit_addresses\".\"memo_type\" = 'id'\n          AND \"deposit_addresses\".\"memo_value\" IS NOT NULL AND \"deposit_addresses\".\"memo_value\" = \"deposit_addresses\".\"routing_id\"::text\n        ELSE false\n      END"
+        },
+        "deposit_addresses_disabled_check": {
+          "name": "deposit_addresses_disabled_check",
+          "value": "(\"deposit_addresses\".\"status\" = 'disabled') = (\"deposit_addresses\".\"disabled_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.destination_assets": {
+      "name": "destination_assets",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "asset_verified": {
+          "name": "asset_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "added_at": {
+          "name": "added_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "destination_assets_tenant_idx": {
+          "name": "destination_assets_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "destination_assets_asset_idx": {
+          "name": "destination_assets_asset_idx",
+          "columns": [
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "destination_assets_destination_fk": {
+          "name": "destination_assets_destination_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": ["org_id", "environment", "destination_id"],
+          "tableTo": "destinations",
+          "columnsTo": ["org_id", "environment", "id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "destination_assets_destination_network_fk": {
+          "name": "destination_assets_destination_network_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": ["destination_id", "network", "network_epoch"],
+          "tableTo": "destinations",
+          "columnsTo": ["id", "network", "network_epoch"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "destination_assets_asset_fk": {
+          "name": "destination_assets_asset_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": ["asset_id", "network", "network_epoch", "asset_verified"],
+          "tableTo": "assets",
+          "columnsTo": ["id", "network", "network_epoch", "verified"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "destination_assets_pk": {
+          "name": "destination_assets_pk",
+          "columns": ["destination_id", "asset_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "destination_assets_verified_check": {
+          "name": "destination_assets_verified_check",
+          "value": "\"destination_assets\".\"asset_verified\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.destinations": {
+      "name": "destinations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "kind": {
+          "name": "kind",
+          "type": "destination_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "destination_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "destinations_org_fk": {
+          "name": "destinations_org_fk",
+          "tableFrom": "destinations",
+          "columnsFrom": ["org_id"],
+          "tableTo": "organizations",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "destinations_network_address_unique": {
+          "name": "destinations_network_address_unique",
+          "columns": ["network", "network_epoch", "address"],
+          "nullsNotDistinct": false
+        },
+        "destinations_tenant_id_unique": {
+          "name": "destinations_tenant_id_unique",
+          "columns": ["org_id", "environment", "id"],
+          "nullsNotDistinct": false
+        },
+        "destinations_id_network_unique": {
+          "name": "destinations_id_network_unique",
+          "columns": ["id", "network", "network_epoch"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "destinations_network_epoch_check": {
+          "name": "destinations_network_epoch_check",
+          "value": "\"destinations\".\"network_epoch\" >= 1"
+        },
+        "destinations_environment_network_check": {
+          "name": "destinations_environment_network_check",
+          "value": "(\"destinations\".\"environment\" = 'mainnet') = (\"destinations\".\"network\" = 'stellar:mainnet')"
+        },
+        "destinations_address_check": {
+          "name": "destinations_address_check",
+          "value": "CASE \"destinations\".\"kind\"\n        WHEN 'vault_contract' THEN \"destinations\".\"address\" ~ '^C[A-Z2-7]{55}$'\n        WHEN 'stellar_account' THEN \"destinations\".\"address\" ~ '^G[A-Z2-7]{55}$'\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organizations": {
+      "name": "organizations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "logo": {
+          "name": "logo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mainnet_enabled": {
+          "name": "mainnet_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "require_2fa": {
+          "name": "require_2fa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "organizations_slug_unique": {
+          "name": "organizations_slug_unique",
+          "columns": ["slug"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.asset_kind": {
+      "name": "asset_kind",
+      "schema": "public",
+      "values": ["sac_native", "sac_classic", "sep41"]
+    },
+    "public.customer_status": {
+      "name": "customer_status",
+      "schema": "public",
+      "values": ["active", "archived"]
+    },
+    "public.deposit_address_status": {
+      "name": "deposit_address_status",
+      "schema": "public",
+      "values": ["active", "disabled"]
+    },
+    "public.destination_kind": {
+      "name": "destination_kind",
+      "schema": "public",
+      "values": ["vault_contract", "stellar_account"]
+    },
+    "public.destination_status": {
+      "name": "destination_status",
+      "schema": "public",
+      "values": ["active", "allocation_paused", "archived"]
+    },
+    "public.environment": {
+      "name": "environment",
+      "schema": "public",
+      "values": ["testnet", "mainnet"]
+    },
+    "public.network": {
+      "name": "network",
+      "schema": "public",
+      "values": ["stellar:local", "stellar:testnet", "stellar:mainnet"]
+    },
+    "public.routing_strategy": {
+      "name": "routing_strategy",
+      "schema": "public",
+      "values": ["stellar.muxed_contract", "stellar.muxed_account", "stellar.memo_id"]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
