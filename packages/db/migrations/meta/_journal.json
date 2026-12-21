@@ -29,6 +29,20 @@
       "when": 1797831144546,
       "tag": "0003_tenant-core-rls-and-grants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797849880401,
+      "tag": "0004_chain-tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797849880717,
+      "tag": "0005_chain-tables-rls-and-grants",
+      "breakpoints": true
     }
   ]
 }

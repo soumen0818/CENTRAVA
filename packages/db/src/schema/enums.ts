@@ -29,3 +29,44 @@ export const routingStrategy = pgEnum("routing_strategy", [
 ]);
 
 export const depositAddressStatus = pgEnum("deposit_address_status", ["active", "disabled"]);
+
+/** Where a stream reads from: RPC `getEvents` (MVP) or full ledger metadata (backfill, Beta). */
+export const streamSource = pgEnum("stream_source", ["rpc_events", "ledger_meta"]);
+
+/** `halted_*` streams wait for an operator: the indexer never skips ledgers by itself (FR-IDX-5). */
+export const streamStatus = pgEnum("stream_status", [
+  "running",
+  "halted_gap",
+  "halted_reset",
+  "halted_error",
+  "paused",
+]);
+
+export const chainEventType = pgEnum("chain_event_type", ["contract", "system"]);
+
+export const chainEventStatus = pgEnum("chain_event_status", ["pending", "processed", "ignored", "failed"]);
+
+export const replayStatus = pgEnum("replay_status", ["pending", "running", "completed", "failed"]);
+
+/** The type of routing information a payment carried (CAP-67 `to_muxed_id`). */
+export const routingKind = pgEnum("routing_kind", ["u64", "text", "bytes", "none"]);
+
+// A deposit has several independent states instead of one overloaded status
+// (indexer-and-processing.md §4.2).
+export const chainStatus = pgEnum("chain_status", ["observed", "confirmed"]);
+export const attributionStatus = pgEnum("attribution_status", ["attributed", "unmatched", "manually_attributed"]);
+export const unmatchedReason = pgEnum("unmatched_reason", [
+  "no_routing_id",
+  "unknown_routing_id",
+  "address_disabled",
+  "unsupported_memo_type",
+]);
+export const postingStatus = pgEnum("posting_status", ["posted", "failed"]);
+export const reconciliationStatus = pgEnum("reconciliation_status", ["unreconciled", "reconciled", "discrepancy"]);
+
+export const outflowClassification = pgEnum("outflow_classification", [
+  "unclassified",
+  "customer_withdrawal",
+  "treasury",
+  "refund",
+]);

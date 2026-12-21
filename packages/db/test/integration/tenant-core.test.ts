@@ -13,29 +13,21 @@ import {
   type TenantPrincipal,
   type Tx,
 } from "../../src/tenant.js";
-import { expectPgError } from "../support/errors.js";
+import { CHECK, DENIED, expectPgError, FOREIGN_KEY, UNIQUE } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
+import {
+  addressRow,
+  asOwner,
+  createTenantData,
+  customerRow,
+  destinationRow,
+  fakeAddress,
+  insertAsset,
+  insertOrganization,
+  type TenantData,
+} from "../support/tenants.js";
 
 const { organizations, assets, destinations, destinationAssets, customers, depositAddresses } = schema;
-
-const UNIQUE = "23505";
-const FOREIGN_KEY = "23503";
-const CHECK = "23514";
-const DENIED = "42501";
-
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-let counter = 0;
-/** A distinct string with a Stellar address's shape. The database checks shape, not checksums. */
-function fakeAddress(prefix: "C" | "G" | "W" | "M"): string {
-  counter += 1;
-  let n = counter;
-  let suffix = "";
-  while (n > 0) {
-    suffix = BASE32.charAt(n % 32) + suffix;
-    n = Math.floor(n / 32);
-  }
-  return prefix + suffix.padStart(prefix === "C" || prefix === "G" ? 55 : 68, "A");
-}
 
 const ORG_A = newUuid();
 const ORG_B = newUuid();
@@ -51,73 +43,6 @@ let database: TestDatabase;
 let app: AppDatabase;
 let system: SystemDatabase;
 
-/** Runs SQL as the owner role, optionally as one organization (the owner is subject to RLS too). */
-async function asOwner(text: string, values: unknown[] = [], orgId?: string): Promise<pg.QueryResult> {
-  const client = new pg.Client({ connectionString: database.urls.owner });
-  await client.connect();
-  try {
-    if (orgId !== undefined) await client.query("select set_config('app.org_id', $1, false)", [orgId]);
-    return await client.query(text, values);
-  } finally {
-    await client.end();
-  }
-}
-
-function destinationRow(principal: TenantPrincipal, overrides: Partial<typeof destinations.$inferInsert> = {}) {
-  return {
-    id: newUuid(),
-    ...principal,
-    network: principal.environment === "mainnet" ? "stellar:mainnet" : "stellar:testnet",
-    kind: "vault_contract",
-    address: fakeAddress("C"),
-    label: "Vault",
-    ...overrides,
-  } satisfies typeof destinations.$inferInsert;
-}
-
-function customerRow(principal: TenantPrincipal, overrides: Partial<typeof customers.$inferInsert> = {}) {
-  const id = newUuid();
-  return { id, ...principal, externalRef: `ref-${id}`, ...overrides } satisfies typeof customers.$inferInsert;
-}
-
-let nextRoutingId = 1000n;
-function addressRow(
-  principal: TenantPrincipal,
-  customerId: string,
-  destinationId: string,
-  overrides: Partial<typeof depositAddresses.$inferInsert> = {},
-) {
-  nextRoutingId += 1n;
-  return {
-    id: newUuid(),
-    ...principal,
-    customerId,
-    destinationId,
-    strategy: "stellar.muxed_contract",
-    routingId: nextRoutingId,
-    encodedAddress: fakeAddress("W"),
-    encodingVersion: 1,
-    ...overrides,
-  } satisfies typeof depositAddresses.$inferInsert;
-}
-
-/** One destination, allow-listed asset, customer and deposit address for a tenant. */
-async function createTenantData(principal: TenantPrincipal, assetId: string) {
-  const destination = destinationRow(principal);
-  const customer = customerRow(principal, { externalRef: "user-1" });
-  const address = addressRow(principal, customer.id, destination.id);
-  await app.tenantTx(principal, async (tx) => {
-    await tx.insert(destinations).values(destination);
-    await tx
-      .insert(destinationAssets)
-      .values({ ...principal, destinationId: destination.id, assetId, network: destination.network });
-    await tx.insert(customers).values(customer);
-    await tx.insert(depositAddresses).values(address);
-  });
-  return { destination, customer, address };
-}
-
-type TenantData = Awaited<ReturnType<typeof createTenantData>>;
 let a: TenantData;
 let aMainnet: TenantData;
 let b: TenantData;
@@ -128,30 +53,23 @@ beforeAll(async () => {
   app = createAppDatabase({ url: database.urls.app, applicationName: "test-api", max: 3 });
   system = createSystemDatabase({ url: database.urls.system, applicationName: "test-worker" });
 
-  for (const [id, slug] of [
-    [ORG_A, "org-a"],
-    [ORG_B, "org-b"],
-  ] as const) {
-    await asOwner("insert into organizations (id, name, slug) values ($1, $2, $2)", [id, slug], id);
-  }
-  const addAsset = `insert into assets
-    (id, network, contract_id, kind, code, issuer, decimals, display_symbol, display_name, verified)
-    values ($1, $2, $3, $4, $5, $6, 7, $5, $5, $7)`;
-  await asOwner(addAsset, [XLM, "stellar:testnet", fakeAddress("C"), "sac_native", "XLM", null, true]);
-  await asOwner(addAsset, [XLM_MAINNET, "stellar:mainnet", fakeAddress("C"), "sac_native", "XLM", null, true]);
-  await asOwner(addAsset, [
-    UNVERIFIED,
-    "stellar:testnet",
-    fakeAddress("C"),
-    "sac_classic",
-    "USDC",
-    fakeAddress("G"),
-    false,
-  ]);
+  await insertOrganization(database, ORG_A, "org-a");
+  await insertOrganization(database, ORG_B, "org-b");
+  const native = { kind: "sac_native", code: "XLM", verified: true } as const;
+  await insertAsset(database, { id: XLM, network: "stellar:testnet", ...native });
+  await insertAsset(database, { id: XLM_MAINNET, network: "stellar:mainnet", ...native });
+  await insertAsset(database, {
+    id: UNVERIFIED,
+    network: "stellar:testnet",
+    kind: "sac_classic",
+    code: "USDC",
+    issuer: fakeAddress("G"),
+    verified: false,
+  });
 
-  a = await createTenantData(A, XLM);
-  aMainnet = await createTenantData(A_MAINNET, XLM_MAINNET);
-  b = await createTenantData(B, XLM);
+  a = await createTenantData(app, A, XLM);
+  aMainnet = await createTenantData(app, A_MAINNET, XLM_MAINNET);
+  b = await createTenantData(app, B, XLM);
 });
 
 afterAll(async () => {
@@ -162,15 +80,18 @@ afterAll(async () => {
 
 describe("every table is protected", () => {
   /** Tables without tenant data. Adding one here is a deliberate decision, visible in review. */
-  const GLOBAL_TABLES = ["assets"];
+  const GLOBAL_TABLES = ["assets", "chain_events", "indexer_streams", "replay_requests"];
 
   it("has row-level security enabled, forced and with a policy, unless listed as global", async () => {
-    const { rows } = await asOwner(`
+    const { rows } = await asOwner(
+      database,
+      `
       select c.relname as name, c.relrowsecurity as enabled, c.relforcerowsecurity as forced,
         (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
       from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
-      order by c.relname`);
-    expect(rows.length).toBeGreaterThanOrEqual(6);
+      order by c.relname`,
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(11);
     for (const table of rows) {
       const isGlobal = GLOBAL_TABLES.includes(table.name);
       expect(table).toEqual({
@@ -183,22 +104,28 @@ describe("every table is protected", () => {
   });
 
   it("no service role can delete or truncate anything", async () => {
-    const { rows } = await asOwner(`
+    const { rows } = await asOwner(
+      database,
+      `
       select r.role, c.relname from pg_class c
       cross join (values ('centrava_app'), ('centrava_system'), ('centrava_readonly')) r (role)
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
-        and has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')`);
+        and has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')`,
+    );
     expect(rows).toEqual([]);
   });
 
-  it("the system and readonly roles can read these tables but not write them", async () => {
-    const { rows } = await asOwner(`
+  it("the system and readonly roles can read the tenant core tables but not write them", async () => {
+    const { rows } = await asOwner(
+      database,
+      `
       select r.role, t.name,
         has_table_privilege(r.role, t.name, 'SELECT') as reads,
         has_table_privilege(r.role, t.name, 'INSERT') or has_any_column_privilege(r.role, t.name, 'UPDATE') as writes
       from (values ('centrava_system'), ('centrava_readonly')) r (role)
       cross join (values ('organizations'), ('assets'), ('destinations'), ('destination_assets'),
-        ('customers'), ('deposit_addresses')) t (name)`);
+        ('customers'), ('deposit_addresses')) t (name)`,
+    );
     expect(rows).toHaveLength(12);
     expect(rows.every((row) => row.reads === true && row.writes === false)).toBe(true);
   });
@@ -363,10 +290,11 @@ describe("unique constraints", () => {
   it("organization slugs and asset contracts are unique", async () => {
     const id = newUuid();
     await expect(
-      asOwner("insert into organizations (id, name, slug) values ($1, 'x', 'org-a')", [id], id),
+      asOwner(database, "insert into organizations (id, name, slug) values ($1, 'x', 'org-a')", [id], id),
     ).rejects.toThrow(/organizations_slug_unique/);
     await expect(
       asOwner(
+        database,
         `insert into assets select $1, network, network_epoch, contract_id, kind, code, issuer, decimals,
           display_symbol, display_name, verified from assets where id = $2`,
         [id, XLM],
@@ -398,7 +326,7 @@ describe("asset allow-list (fake-token defence)", () => {
   });
 
   it("an asset in use cannot lose its verified flag", async () => {
-    await expect(asOwner("update assets set verified = false where id = $1", [XLM])).rejects.toThrow(
+    await expect(asOwner(database, "update assets set verified = false where id = $1", [XLM])).rejects.toThrow(
       /destination_assets_asset_fk/,
     );
   });
@@ -419,6 +347,7 @@ describe("asset allow-list (fake-token defence)", () => {
   it("a SEP-41 token can never be marked verified", async () => {
     await expect(
       asOwner(
+        database,
         `insert into assets (id, network, contract_id, kind, code, decimals, display_symbol, display_name, verified)
          values ($1, 'stellar:testnet', $2, 'sep41', 'FAKE', 7, 'FAKE', 'Fake', true)`,
         [newUuid(), fakeAddress("C")],

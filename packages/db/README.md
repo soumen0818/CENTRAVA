@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Foundation (P2-T02) and tenant core tables (P2-T03) done: organizations, assets, destinations, destination_assets, customers, deposit_addresses. More tables follow in P2-T04 to T06 ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04). Ledger and platform tables follow in P2-T05 and T06 ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -78,6 +78,12 @@ Rules:
 - Each new table gets explicit `GRANT`s to the roles that need it (no default privileges), and
   every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a policy, in a custom
   migration committed together with the generated one. A test fails if a table has no policy.
+- `ADD FOREIGN KEY` to a table with `FORCE ROW LEVEL SECURITY` fails with "tenant context is not
+  set", because PostgreSQL checks the rows as the owner. In that migration, set the referenced
+  tables to `NO FORCE` first and back to `FORCE` at the end (see `0004`; V33). The migration is
+  one transaction, so nobody sees the gap, and a test fails if `FORCE` is not restored.
+- Check the order of generated statements: drizzle-kit adds unique constraints on existing tables
+  **after** the foreign keys that need them (V33). Move them up by hand.
 - Grant `UPDATE` per column, only for columns a service must change. Grant `DELETE` only with a
   written reason.
 - Foreign keys between tenant tables include `org_id` and `environment`, because PostgreSQL does

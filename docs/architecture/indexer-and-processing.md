@@ -39,7 +39,7 @@ loop:
   BEGIN
     INSERT INTO chain_events (...) VALUES (...) ON CONFLICT (network, network_epoch, event_id) DO NOTHING
     UPDATE indexer_streams SET cursor = page.nextCursor, cursor_ledger = <last ledger>, updated_at = now()
-      WHERE id = :stream AND cursor = :expected_cursor   -- optimistic check
+      WHERE id = :stream AND cursor IS NOT DISTINCT FROM :expected_cursor   -- optimistic check
   COMMIT
   notify processor (LISTEN/NOTIFY 'chain_events')       -- wake-up hint only
   sleep(page.full ? 0 : pollInterval)
@@ -77,6 +77,8 @@ BEGIN
        else              -> journal: Dr vault_holdings / Cr suspense(D, asset)
                             exception(unmatched_deposit, reason); outbox: deposit.unmatched
     if D is sender:
+       if decoded.assetContractId has no allow-list entry on D (a disabled entry counts)
+          -> insert exception(unsupported_asset, linked chain_event); continue
        INSERT INTO outflows (... unique key ...) ON CONFLICT DO NOTHING RETURNING id
        journal: Dr unclassified_outflow(D, asset) / Cr vault_holdings(D, asset)
        outbox: outflow.detected
@@ -89,11 +91,14 @@ Properties:
 - **One event = one atomic unit**: deposit, journal entry, exception and outbox events commit
   together or not at all.
 - **Three idempotency guards**, from strongest to weakest:
-  1. `UNIQUE (network, network_epoch, tx_hash, operation_index, event_index, destination_id, direction)`
-     on `deposits` / `outflows` (spec §8.2, enforced in the DB).
+  1. `UNIQUE (network, network_epoch, tx_hash, operation_index, event_index, destination_id)`
+     on `deposits` and on `outflows` (spec §8.2, enforced in the DB; the table is the direction).
   2. `UNIQUE (source_type, source_id)` on `journal_entries`, so a deposit can only ever have
      one original journal entry.
   3. `UNIQUE (event_key)` on `outbox_events` (e.g. `deposit.credited:dep_…`).
+- **Outflows need the allow-list too.** A fake token contract can emit `transfer(from = our vault)`,
+  which would otherwise create a false outflow. A *disabled* entry still counts for outflows,
+  because tokens received earlier can still leave. The database enforces this with a foreign key.
 - Processing in chain order makes balances evolve in the same order as on-chain. It is also
   required for correct "balance as of ledger L" queries.
 - A **poison event** (one that keeps failing because of a bug, not a transient error) is marked

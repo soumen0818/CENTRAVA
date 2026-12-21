@@ -136,6 +136,9 @@ export function decodeEvent(raw: RpcEvent): DecodeResult; // { ok: DecodedTransf
 
 - Pure function, versioned (`decoderVersion`), and tested against **recorded raw fixtures** for
   each case (W, M, memo-id, memo-text, memo-hash, mint, burn, clawback, non-muxed, malformed).
+- PostgreSQL text cannot hold a zero byte or invalid UTF-8, and a sender controls the memo. A
+  `MEMO_TEXT` that is not clean UTF-8 is therefore returned as `bytes`, so the deposit is still
+  recorded as unmatched instead of failing to save.
 - Unknown shapes return `error` and are kept as raw evidence with `decode_status = 'failed'`.
   Exception: never crash the stream on one bad event.
 - Old decoder versions stay in the codebase so historical events re-decode identically (spec §5.5).

@@ -195,10 +195,11 @@ insert, and no service role has `DELETE`:
 indexer_streams
   id, network, network_epoch
   source ('rpc_events'|'ledger_meta'), destination_group int
-  cursor text, cursor_ledger int
+  cursor text null, cursor_ledger int null      -- both null until the first page is stored
   status ('running'|'halted_gap'|'halted_reset'|'halted_error'|'paused')
   range_start int null, range_end int null      -- set for backfill streams
   updated_at
+  UNIQUE (network, network_epoch, source, destination_group) WHERE range_start IS NULL
 
 chain_events                            -- global evidence, not tenant-scoped (system role only)
   id, network, network_epoch, stream_id
@@ -209,14 +210,22 @@ chain_events                            -- global evidence, not tenant-scoped (s
   topics_xdr text[], value_xdr text            -- base64 XDR exactly as received
   processing_status ('pending'|'processed'|'ignored'|'failed')
   attempts int default 0, last_error text null
-  decoder_version smallint null, processed_at timestamptz null
+  decoder_version smallint null, processed_at timestamptz null   -- required when processed or ignored
   ingested_at timestamptz
-  INDEX (processing_status, ledger, event_id) WHERE processing_status = 'pending'
+  INDEX (network, network_epoch, ledger, event_id) WHERE processing_status = 'pending'
+  INDEX (network, network_epoch, ledger)       -- replay ranges
 
 replay_requests
   id, network, network_epoch, ledger_from, ledger_to, destination_id null
-  requested_by, reason text, status, created_at, completed_at, affected_count int
+  requested_by, reason text, status ('pending'|'running'|'completed'|'failed')
+  created_at, completed_at, affected_count int
 ```
+
+`topics_xdr` and `value_xdr` deliberately have no format checks. Anyone can publish a contract that
+emits odd events, and refusing to store one would stop the whole stream.
+
+The API role has no access to these three tables. When the API needs a deposit's evidence
+(`expand[]=evidence`, P5-T10), it gets a policy limited to events of the tenant's own deposits.
 
 ### 4.5 Deposits and outflows
 
@@ -226,26 +235,50 @@ deposits
   destination_id, deposit_address_id null, customer_id null
   chain_event_id
   tx_hash, operation_index, event_index, ledger_seq, ledger_closed_at
-  asset_id, amount numeric(39,0) CHECK (amount > 0)
-  from_address text, to_address text
+  asset_id, amount numeric(39,0) CHECK (amount between 1 and the i128 maximum)
+  from_address text null       -- null when minted by the issuer
+  to_address text
   routing_kind ('u64'|'text'|'bytes'|'none'), routing_value text null
   chain_status ('observed'|'confirmed')
   attribution_status ('attributed'|'unmatched'|'manually_attributed')
   unmatched_reason ('no_routing_id'|'unknown_routing_id'|'address_disabled'|'unsupported_memo_type') null
   posting_status ('posted'|'failed')
   reconciliation_status ('unreconciled'|'reconciled'|'discrepancy')
-  journal_entry_id
+  journal_entry_id             -- set exactly when posted; foreign key added in P2-T05
   decoder_version smallint, created_at
   UNIQUE (network, network_epoch, tx_hash, operation_index, event_index, destination_id)
-  INDEX (org_id, environment, created_at DESC), (customer_id, created_at DESC), (attribution_status) …
+  UNIQUE (chain_event_id, destination_id)
+  UNIQUE (org_id, environment, id), INDEX (org_id, environment, customer_id, id)
+  INDEX (org_id, environment, id) WHERE attribution_status = 'unmatched'
+  INDEX (destination_id, asset_id, ledger_seq)  -- reconciliation
 
 outflows
   same shape minus routing/attribution
-  to_address text
+  from_address text            -- the destination
+  to_address text null         -- null when burned or clawed back
   classification_status ('unclassified'|'customer_withdrawal'|'treasury'|'refund')
   classified_by null, classified_at null
-  UNIQUE (network, network_epoch, tx_hash, operation_index, event_index, destination_id)
+  same unique keys
 ```
+
+IDs are time-ordered (UUIDv7) and lists page by ID, so the list indexes end in `id`, not
+`created_at`.
+
+**Rules the database enforces** (foreign keys and checks, on top of the processor's own logic):
+
+| Rule | How |
+|---|---|
+| One event creates at most one deposit and one outflow per destination | the two unique keys |
+| Only allow-listed, verified assets can appear, in **both directions** | foreign key to `destination_assets` |
+| The credited customer owns the address that was paid | foreign key `(deposit_address_id, customer_id)` |
+| The address belongs to the paid destination | foreign key `(deposit_address_id, destination_id)` |
+| `attributed` names a customer and an address; `unmatched` has a reason and no customer | check |
+| `address_disabled` keeps the address, so an operator sees whose it was | check |
+
+`centrava_system` may update only processing columns (`chain_events`), cursor and status
+(`indexer_streams`), status and result (`replay_requests`) and `reconciliation_status`
+(`deposits`, `outflows`). `centrava_app` only reads `deposits` and `outflows`; manual attribution
+and classification (Beta) will need new grants.
 
 ### 4.6 Ledger
 

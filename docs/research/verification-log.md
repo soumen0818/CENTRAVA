@@ -37,6 +37,8 @@
 | V30 | drizzle-orm 0.45.4 wraps driver errors in `DrizzleQueryError`, whose **message contains the SQL text and all parameter values**; the original `pg` error (with `code`, e.g. `42501`) is in `cause`. Never log or return the message; map on `cause.code` (P5 API error filter) | installed `errors.js` + RLS integration test | P2-T02 | 2026-12-16 | ✅ |
 | V31 | `@testcontainers/postgresql` 12.2.2: `PostgreSqlContainer(image)` waits for **both** a `pg_isready` health check and listening ports; init scripts can be copied into `/docker-entrypoint-initdb.d`. 12.2.3 was refused by `minimumReleaseAge` at install time, so 12.2.2 is pinned | installed `postgresql-container.js` | P2-T02 | 2026-12-16 | ✅ |
 | V32 | Better Auth 1.7.30 organization plugin: `organization` has `name`, `slug` (unique), `logo?`, `createdAt`, `metadata?` (a **string** holding JSON) plus `additionalFields`; `advanced.database.generateId` accepts a function, so ids can be our UUIDv7 | published package (`plugins/organization/organization.mjs`, `@better-auth/core` types) | P2-T03 | 2026-12-21 | ✅ |
+| V33 | PostgreSQL 18: `ADD FOREIGN KEY` checks existing rows with a query run as the owner, so `FORCE ROW LEVEL SECURITY` on the referenced table applies to it (ordinary foreign-key checks on writes are not affected). drizzle-kit 0.31.11 emits `ADD CONSTRAINT … UNIQUE` on existing tables after the foreign keys that reference it | failed migration run, then integration tests | P2-T04 | 2026-12-21 | ✅ |
+| V34 | drizzle-orm 0.45.4 `numeric({ mode: "bigint" })` reads and writes `NUMERIC(39,0)` exactly up to 2^127−1 | integration test `chain-tables.test.ts` | P2-T04 | 2026-12-21 | ✅ |
 
 ## Open items (to close in P0 or later)
 

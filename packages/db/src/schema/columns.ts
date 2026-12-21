@@ -1,5 +1,6 @@
 // Column builders shared by several tables, so every table spells them the same way.
-import { integer, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { RawAmount } from "@centrava/core";
+import { integer, numeric, timestamp, uuid } from "drizzle-orm/pg-core";
 import { environment, network } from "./enums.js";
 
 /** Primary key: a UUIDv7 made by the application (`newUuid` in @centrava/core, ADR-0017). */
@@ -24,3 +25,10 @@ export const chainColumns = () => ({
   network: network("network").notNull(),
   networkEpoch: integer("network_epoch").notNull().default(1),
 });
+
+/**
+ * A token amount in raw units (ADR-0012): exact, and always a `bigint` in code. The table adds a
+ * range check, because NUMERIC(39,0) can hold slightly more than the i128 amounts of a token.
+ */
+export const rawAmountColumn = (name: string) =>
+  numeric(name, { precision: 39, scale: 0, mode: "bigint" }).$type<RawAmount>();

@@ -87,6 +87,9 @@ export const depositAddresses = pgTable(
       .where(sql`${t.status} = 'active'`),
     // Tenant list index, and target of tenant-safe foreign keys (org and environment must match).
     unique("deposit_addresses_tenant_id_unique").on(t.orgId, t.environment, t.id),
+    // Targets of deposits_address_fk and deposits_address_owner_fk.
+    unique("deposit_addresses_id_destination_unique").on(t.id, t.destinationId),
+    unique("deposit_addresses_id_customer_unique").on(t.id, t.customerId),
     index("deposit_addresses_customer_idx").on(t.orgId, t.environment, t.customerId),
     check("deposit_addresses_routing_id_check", sql`${t.routingId} BETWEEN 1 AND 9223372036854775807`),
     check("deposit_addresses_encoding_version_check", sql`${t.encodingVersion} >= 1`),
