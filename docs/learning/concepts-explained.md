@@ -17,6 +17,17 @@ so we know who paid without asking them to type a memo.
 **Important:** the money is held by the building (the vault), not by the apartment. There is
 **no separate on-chain balance per customer**. Per-customer balances live in Centrava's ledger.
 
+### Strkey and checksum
+**What:** "strkey" is Stellar's way of writing binary keys as text (SEP-23): one letter that
+says the type (`G` account, `C` contract, `M`/`W` muxed, `S` secret seed), the key bytes, and a
+2-byte **checksum**, all in base32 (letters A–Z and digits 2–7).
+**Analogy:** the check digit on a bank card number. If one character is mistyped, the check
+fails, so a typo is caught instead of sending money to a different address.
+**How we use it:** `packages/stellar/src/strkey/` wraps the SDK. Routing IDs are always `bigint`,
+because a normal JavaScript number silently changes values above 2^53 (9,007,199,254,740,993
+becomes ...992), and that would credit the wrong customer. Errors never repeat what was typed,
+because people sometimes paste a secret seed into an address box by mistake.
+
 ### Memos
 **What:** a note attached to a classic Stellar payment. Exchanges traditionally say "send to
 address G… with memo 12345".

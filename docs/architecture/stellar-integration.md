@@ -95,10 +95,31 @@ new Address(w).type;                    // 'muxedContract'
 Rules:
 - **Never** pass routing IDs as JS `number`. Always `bigint` internally and decimal `string` at
   SDK boundaries.
-- Encoding is wrapped in `packages/stellar/src/strkey/` with our own unit tests. They use
-  **golden fixtures**: known `(C…, id) → W…` pairs, including id `0`, `1`, `2^53+1`,
-  `2^63−1` and `2^64−1`, with the reverse decoding checked too. If the SDK changes behaviour on an
-  upgrade, the tests catch it.
+- Encoding is wrapped in `packages/stellar/src/strkey/muxed-address.ts` (P3-T02). Application
+  code uses only these wrappers, never the SDK functions above directly:
+
+  | Wrapper | Does |
+  |---|---|
+  | `encodeMuxedContract(C…, id)` / `decodeMuxedContract(W…)` | W addresses |
+  | `encodeMuxedAccount(G…, id)` / `decodeMuxedAccount(M…)` | M addresses |
+  | `parseAddress(a)` → `{ kind, base, id }`, `baseAddress(a)`, `addressKind(a)` | any of G, M, C, W |
+  | `parseU64(text)`, `assertU64(id)` | IDs as canonical decimal strings ↔ `bigint` |
+
+  On top of the SDK they add: IDs must be `bigint` (a `number` is refused at runtime too);
+  each argument must be exactly the expected kind (a G… where a C… is needed is `wrong_kind`);
+  every encode is decoded again and compared before it is returned; `baseAddress` is cross-checked
+  against the SDK's `extractBaseAddress`. Input is strict: no trimming and no case folding.
+  Refusals are `DomainError("validation_failed")` with `details.reason`
+  (`malformed | wrong_kind | id_not_bigint | id_out_of_range`) and **never repeat the input**:
+  a secret seed (S…) pasted into an address field must not reach logs. For the same reason the
+  SDK's own error is not kept as `cause`, because some SDK messages include the input (V40).
+- The unit tests use **golden fixtures** (`packages/stellar/test/fixtures/muxed-addresses.ts`):
+  frozen `(base, id) → address` pairs for W and M, including IDs `0`, `1`, `1001`, `2^53+1`,
+  `2^63−1` and `2^64−1`, checked in both directions. Each fixture names its source: the official
+  SEP-23 test cases, addresses that received real testnet payments in P0, or SDK output that
+  agrees with both. All SEP-23 invalid cases (checksum, version byte, length, padding, trailing
+  bits) are rejected. Property tests check round trips for random keys and IDs, and that any
+  single-character typo is rejected. If an SDK upgrade changes behaviour, these tests fail.
 - Allocation range is `[1, 2^63−1]`, chosen with crypto-secure randomness. ID `0` is reserved and
   never allocated. Collisions are retried; a unique index on `(destination_id, routing_id)` is the
   final guard.

@@ -1,4 +1,4 @@
-// @centrava/stellar: Stellar network configuration, codec, routing strategies, event decoders and
+// @centrava/stellar: Stellar network configuration, address codec (strkey), routing strategies, event decoders and
 // chain sources. Built up during Phase 3 (docs/plan/implementation-plan.md).
 export {
   createRpcClient,
@@ -15,3 +15,18 @@ export {
   rpcOrigin,
   verifyNetwork,
 } from "./network.js";
+export {
+  type AddressErrorReason,
+  type AddressKind,
+  addressKind,
+  assertU64,
+  baseAddress,
+  decodeMuxedAccount,
+  decodeMuxedContract,
+  encodeMuxedAccount,
+  encodeMuxedContract,
+  type ParsedAddress,
+  parseAddress,
+  parseU64,
+  U64_MAX,
+} from "./strkey/muxed-address.js";

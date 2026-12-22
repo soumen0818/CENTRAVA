@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01). Next: strkey codec (P3-T02) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02). Next: routing strategies and ID allocator (P3-T03) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -16,6 +16,10 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `verifyNetwork(config)` | startup check: every RPC must report the expected passphrase and protocol ≥ 30; throws `NetworkCheckError` with a `reason` |
 | `createRpcClient(config, url)` | an SDK `rpc.Server`; plain http only for the local network |
 | `rpcOrigin(url)` | the part of an RPC URL that is safe to log |
+| `encodeMuxedContract(C…, id)` / `decodeMuxedContract(W…)` | W addresses (CAP-84): contract + 64-bit routing ID |
+| `encodeMuxedAccount(G…, id)` / `decodeMuxedAccount(M…)` | M addresses: account + 64-bit routing ID |
+| `parseAddress(a)`, `baseAddress(a)`, `addressKind(a)` | split or classify any G, M, C or W address; base is what token events carry in `to` |
+| `parseU64(text)`, `assertU64(id)`, `U64_MAX` | routing IDs between canonical decimal strings and `bigint` |
 
 ```ts
 import { networkConfig, verifyNetwork } from "@centrava/stellar";
@@ -23,6 +27,24 @@ import { networkConfig, verifyNetwork } from "@centrava/stellar";
 const config = networkConfig({ network: env.STELLAR_NETWORK, rpcUrls: env.STELLAR_RPC_URLS });
 const { unreachable } = await verifyNetwork(config); // throws: refuse to start
 if (unreachable.length > 0) logger.warn({ unreachable }, "fallback RPC not answering");
+```
+
+### Address codec rules
+
+- Routing IDs are **`bigint` only**. A JS `number` is refused, even through a cast: above 2^53 it
+  silently changes value, which would credit the wrong customer.
+- Input is strict (no trimming, no case folding) and must be exactly the kind asked for.
+- Every encoded address is decoded again and compared before it is returned.
+- Refusals are `DomainError("validation_failed")` with `details.reason` and never contain the
+  input, so a pasted secret seed cannot reach logs.
+- Golden fixtures in `test/fixtures/muxed-addresses.ts` come from SEP-23, real testnet payments,
+  and the pinned SDK ([stellar-integration §3.2](../../docs/architecture/stellar-integration.md)).
+
+```ts
+import { encodeMuxedContract, parseAddress } from "@centrava/stellar";
+
+const w = encodeMuxedContract(vaultContractId, 1001n); // "W…"
+parseAddress(w); // { kind: "muxed_contract", base: vaultContractId, id: 1001n }
 ```
 
 ## Scripts
