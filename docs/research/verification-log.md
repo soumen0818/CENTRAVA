@@ -67,6 +67,6 @@
 | O9 | Recommended Rust Wasm target for soroban-sdk 30 | P0-T05 · ✅ closed (V24) |
 | O10 | Better Auth org plugin custom roles / access control in 1.7.x | P5-T02 |
 | O13 | Which database role Better Auth uses: `organizations` is under RLS and `centrava_app` can only read its own, but sign-in and organization creation run before a tenant is known (likely a separate `centrava_auth` role). The same applies to **API key verification**: it must read `api_keys.secret_hash` by prefix before the tenant is known, and no current role can (P2-T06) | P5-T02, P5-T03 |
-| O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 · ✅ closed (V25); CI use confirmed when the chain integration job lands (P3-T09) |
+| O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 · ✅ closed (V25); CI use confirmed: the "Chain integration (local network)" job runs it on GitHub's runners (P3-T09, V46) |
 | O12 | pnpm option for minimum package release age (supply-chain delay) | P1-T01 · ✅ closed (V26): `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` |
 | O14 | Does the operation part of the RPC event TOID count from 0 or 1 (all P0 events were at operation 0)? | P3-T09 · ✅ closed (V46): from 0, equal to `operationIndex` |
