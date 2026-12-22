@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc adb2c4203025fe3fed2f5101fdb9d289c7cdd43ebef1c6b0d93169c4912a5149 # shrinks to case = Case { balance: 0, amount: 0, is_operator: false, paused: false, allowed: false, recipient_kind: 1, mux_id: 0 }
+cc 5daf91b918cf4afb1d01b50c6ebad5c708275d5a4893361c797f599e3840355c # shrinks to case = Case { balance: 0, amount: 0, is_operator: false, paused: false, allowed: false, recipient_kind: 0, mux_id: 0 }
+cc ab993b187cf80e26102ef6c3b15f275d753840ccafa0745a18c98ae8f47354ff # shrinks to case = Case { balance: 0, amount: 0, is_operator: true, paused: true, allowed: false, recipient_kind: 0, mux_id: 0 }
+cc 9dff89e34efef4e8f8586d46ac307f9e019298984835f847add9aeedc4a4335a # shrinks to case = Case { balance: 0, amount: 0, is_operator: true, paused: false, allowed: false, recipient_kind: 0, mux_id: 0 }
+cc db0035c8f10ab94ffce381a1e8eec63da21c1e7ac4598a939213d3039fa54dad # shrinks to case = Case { balance: 0, amount: 0, is_operator: true, paused: false, allowed: true, recipient_kind: 0, mux_id: 0 }

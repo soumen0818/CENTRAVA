@@ -29,6 +29,13 @@ init · admin auth · operator auth · unauthorized withdrawal rejected · unsup
 correct transfer to C, G, M and W recipients · events emitted · upgrade auth · two-step admin
 transfer · MuxedAddress never stored.
 
+Implemented in `contracts/centrava-vault/src/test.rs` (30 tests, every item above, plus check
+order, TTL extension, idempotent pause, recipient-is-vault) and `test_properties.rs` (proptest,
+200 cases: a random withdrawal succeeds exactly when every rule holds, and refused ones move
+nothing). The upgrade test installs a separately built `VERSION = 2` Wasm and checks that state is
+kept. Run with `pnpm contracts:test`; CI job "Contracts (Rust)" also runs rustfmt and clippy
+(pedantic, warnings are errors).
+
 ### 2.2 Stellar (spec §17.2)
 - Golden fixtures: encode/decode W and M for ids `0, 1, 1001, 2^53+1, 2^63−1, 2^64−1`.
 - Invalid strkeys (bad checksum, wrong version byte, wrong length) are rejected.

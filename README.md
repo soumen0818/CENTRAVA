@@ -164,7 +164,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
 | **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
-| **P3** | Stellar layer: codec, event decoder, vault template | 🚧 In progress (P3-T01 to P3-T06 done) |
+| **P3** | Stellar layer: codec, event decoder, vault template | 🚧 In progress (P3-T01 to P3-T07 done) |
 | **P4** | Indexer | Planned |
 | **P5** | API | Planned |
 | **P6** | Webhooks and event log | Planned |
@@ -232,6 +232,8 @@ Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan
 │   ├── observability/     ← logging, request IDs, metrics, tracing
 │   ├── config/            ← shared TypeScript and Vitest settings
 │   └── db, ledger, stellar, schemas, ui, sdk   ← skeletons, filled in from Phase 2
+├── contracts/
+│   └── centrava-vault/    ← Soroban vault template (Rust), testnet only and unaudited
 ├── infra/                 ← Dockerfiles and the local Docker Compose stack
 ├── scripts/               ← repository scripts (e.g. env:init)
 ├── spikes/
@@ -242,8 +244,7 @@ Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan
 └── CLAUDE.md              ← rules for the AI coding agent working on this repo
 ```
 
-Still to come: `contracts/` (Soroban vault template, Phase 3) and `examples/` (sample merchant
-integration, Phase 9). Each app and package has its own README.
+Still to come: `examples/` (sample merchant integration, Phase 9). Each app and package has its own README.
 
 Folder-by-folder details: [repository structure](docs/engineering/repository-structure.md).
 

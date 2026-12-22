@@ -53,10 +53,10 @@
 |---|---|---|---|
 | JS SDK | `@stellar/stellar-sdk` | **17.5.0** (minimum 17.4.0 for W addresses) | bundles stellar-base, XDR, RPC client. Verified APIs: spec-review A2. |
 | Contract SDK | `soroban-sdk` (Rust) | **30.0.0** | `MuxedAddress`, Protocol 30 |
-| CLI | `stellar-cli` | ≥ 30.0.1 | build, deploy, local network (`stellar container start local`) |
-| Contract libraries | OpenZeppelin Stellar Contracts | 0.8.0 needs soroban-sdk ^28 → **not yet compatible** (P0) | decision D-P3 at P3 (p0-report S6) |
-| Rust toolchain | stable, pinned via `rust-toolchain.toml` | pin at P3 (P0 used 1.100.1) | target `wasm32v1-none` (used by `stellar contract build` 30.0.1, P0) |
-| Contract testing | soroban-sdk `testutils`, `proptest`, `cargo-fuzz` | pin at P3 | |
+| CLI | `stellar-cli` | ≥ 30.0.1 (CI: 30.0.1, archive checksum verified) | build, deploy, local network (`stellar container start local`) |
+| Contract libraries | none (own minimal role and pause logic) | OpenZeppelin Stellar Contracts 0.8.0 still needs soroban-sdk ^28 (re-checked 2026-12-22) | **D-P3 decided:** hand-written roles and pause with the full test suite; switch when OZ supports sdk 30 (V44) |
+| Rust toolchain | pinned in `contracts/rust-toolchain.toml` | **1.100.1** (+ `wasm32v1-none`, clippy, rustfmt) | Wasm only through `stellar contract build` (soroban-sdk 30 refuses plain cargo, V44) |
+| Contract testing | soroban-sdk `testutils`, `proptest` | proptest **1.12.0**; `cargo-fuzz` before mainnet | `pnpm contracts:test` |
 | Local chain | Stellar Quickstart Docker image | `stellar/quickstart` pinned by digest (core v30.0.0, RPC v30.0.1, Protocol 30; V25) | `pnpm dev:infra`; `--local --enable core,rpc` (no Horizon); deterministic CI integration tests |
 
 ## 4. Frontend

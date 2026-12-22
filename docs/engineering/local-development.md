@@ -141,7 +141,7 @@ mainnet. After each restart, run the second command again (the key needs funding
 | Apply migrations | `pnpm db:migrate` |
 | New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate`. For SQL Drizzle cannot express (functions, RLS policies, triggers, grants): `pnpm db:new-migration --name=<what-it-does>` |
 | Regenerate OpenAPI + clients | *(planned, P5)* `pnpm openapi:generate` |
-| Contract build and test | *(planned, P3)* `pnpm contracts:test` |
+| Contract lint, build, test | `pnpm contracts:lint`, `pnpm contracts:build`, `pnpm contracts:test` (needs `~/.cargo/bin` and stellar-cli on `PATH`; see [contracts/centrava-vault](../../contracts/centrava-vault/README.md)) |
 
 ## 7. Git hooks
 

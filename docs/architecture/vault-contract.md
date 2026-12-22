@@ -1,6 +1,6 @@
 # Vault Contract (Soroban) — Open-Source Template
 
-> **Status:** Proposed · **Related:** ADR-0003 (non-custodial), threat-model §5
+> **Status:** Implemented (P3-T07, 2026-12-22): **testnet only, unaudited** · **Related:** ADR-0003 (non-custodial), threat-model §5
 > **Location:** `contracts/centrava-vault/` · **License:** Apache-2.0 (proposed, ADR-0013)
 > **Toolchain:** Rust stable, `soroban-sdk = "=30.0.0"`, `stellar-cli >= 30.0.1`
 
@@ -23,7 +23,19 @@ the vault's address, and no trustline is needed. A transfer to `W…` credits th
 emits `to_muxed_id` in the event. It does **not** call any vault function (spec §5.2). So the
 vault only needs code for **outflows and administration**.
 
-## 3. Interface (design sketch; verify signatures against soroban-sdk 30 in P3)
+## 3. Interface
+
+> **Implemented (P3-T07):** `contracts/centrava-vault`, interface and behaviour documented in its
+> [README](../../contracts/centrava-vault/README.md). Differences from the sketch below, all
+> deliberate: `cancel_admin_transfer()` and the views `admin()` and `pending_admin()` were added;
+> functions that can be refused return `Result<(), VaultError>` (codes 1–7 in the README);
+> `pause`/`unpause` are idempotent (no event when nothing changes); `withdraw` also refuses the
+> vault itself as recipient. Role memberships and allow-listed tokens are in **persistent**
+> storage, one entry each, so their number can grow without enlarging the instance entry; admin,
+> pending admin and the paused flag stay in instance storage. `upgrade` accepts only a Wasm hash,
+> never a CAP-85 executable reference (that would hand control of the code to another contract's
+> owner). Verified end to end on the local network: deploy → W payment (routing ID 1001) → operator
+> withdrawal to an M address → `RpcEventSource` + `decodeEvent` read both movements back (V44).
 
 > **P0 status (2026-12-16):** a minimal version (`__constructor(admin)`, `admin`, `withdraw`,
 > `balance`) is proven on testnet: `spikes/p0-protocol-proof/contracts/vault`. Verified against
@@ -74,7 +86,8 @@ Implementation guidance:
   `stellar-macros`; latest 0.8.0, 2026-10-20) require `soroban-sdk ^28`, so they are **not
   compatible with 30.0.0** yet (P0). Decision **D-P3** at the start of P3: use a compatible OZ
   release if one exists by then; otherwise implement minimal role and pause logic with the same
-  test suite. Do not downgrade soroban-sdk.
+  test suite. Do not downgrade soroban-sdk. **Decided 2026-12-22:** OZ is still on ^28, so the
+  vault has its own minimal role and pause logic (V44).
 - soroban-sdk 30 API notes (P0): use `token::TokenClient` (`token::Client` is deprecated). Emit
   events with `#[contractevent]` structs (`env.events().publish` is deprecated).
 - `withdraw`:

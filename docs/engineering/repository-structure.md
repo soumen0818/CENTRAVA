@@ -51,10 +51,11 @@ centrava/
 │   ├── sdk/                         # @centrava/sdk (public, standalone, Apache-2.0)
 │   └── config/                      # shared tsconfig bases, biome config, vitest presets
 ├── contracts/
-│   ├── Cargo.toml                   # Cargo workspace
-│   ├── rust-toolchain.toml
+│   ├── Cargo.toml  Cargo.lock       # Cargo workspace (soroban-sdk =30.0.0)
+│   ├── rust-toolchain.toml          # Rust 1.100.1 + wasm32v1-none, clippy, rustfmt
+│   ├── rustfmt.toml
 │   └── centrava-vault/
-│       ├── src/  tests/  fuzz/
+│       ├── src/                     # lib.rs, errors.rs, events.rs, storage.rs, test.rs, test_properties.rs
 │       └── README.md                # deployment + key-custody guidance, "unaudited" notice
 ├── examples/
 │   └── merchant-node/               # sample merchant backend (Express) using @centrava/sdk
@@ -66,7 +67,7 @@ centrava/
 ├── scripts/                         # dev utilities (seed, testnet-fund, openapi-diff)
 ├── docs/                            # this documentation
 ├── .github/
-│   ├── workflows/                   # ci.yml, release.yml, codeql.yml, scorecard.yml, contracts.yml
+│   ├── workflows/                   # ci.yml (incl. the "Contracts (Rust)" job), codeql.yml, scorecard.yml, dco.yml
 │   ├── ISSUE_TEMPLATE/  PULL_REQUEST_TEMPLATE.md  CODEOWNERS  dependabot-or-renovate config
 ├── CLAUDE.md                        # agent instructions (root)
 ├── README.md  LICENSE  CONTRIBUTING.md  CODE_OF_CONDUCT.md  SECURITY.md  CHANGELOG.md

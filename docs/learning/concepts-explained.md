@@ -74,6 +74,15 @@ from the wrong network is rejected too.
 **Watch out:** anyone can issue a token whose code is "XLM". It is not real XLM, and Centrava
 refuses such lookalikes in its asset list.
 
+### Vault roles, pause and two-step admin
+**What:** the vault contract has a few separate keys, each allowed to do one thing. The **admin**
+changes settings, the **operator** sends money out, and the **pauser** can freeze withdrawals in an
+emergency.
+**Why separate:** if the operator's (always-online) key is stolen, the pauser freezes the vault
+and the admin removes the operator. A stolen pauser key can freeze but never unfreeze or withdraw.
+**Two-step admin:** handing over the admin role needs the new admin to accept. A typo in the new
+address therefore cannot lock the business out of its own vault.
+
 ### Finality (SCP)
 **What:** Stellar's consensus (SCP) guarantees that honest validators never agree on different
 ledgers, so a closed ledger (every 5 seconds; measured in P0) is not replaced later. Some other

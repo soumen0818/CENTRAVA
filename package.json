@@ -28,7 +28,10 @@
     "dev:infra:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
     "dev:infra:logs": "docker compose --env-file .env -f infra/compose/docker-compose.yml logs -f",
     "dev:reset": "docker compose --env-file .env -f infra/compose/docker-compose.yml down -v && pnpm dev:infra",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "contracts:build": "scripts/contracts.sh build",
+    "contracts:test": "scripts/contracts.sh test",
+    "contracts:lint": "scripts/contracts.sh lint"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
