@@ -7,6 +7,7 @@ import { CTEST_ISSUER, SAC_FIXTURES, TESTNET_XLM_LOOKALIKE_CONTRACT_ID } from ".
 import {
   type ClassicAsset,
   classicAsset,
+  contractExecutable,
   contractExecutableKind,
   deriveSacContractId,
   isNativeLookalike,
@@ -231,6 +232,24 @@ describe("contractExecutableKind", () => {
     expect(asked[0]?.map((k) => k.toXdr("base64"))).toEqual([
       new Contract(TESTNET_CTEST).getFootprint().toXdr("base64"),
     ]);
+  });
+
+  it("returns the Wasm hash of a custom contract, and none for a SAC", async () => {
+    const hash = new Uint8Array(32).map((_, i) => i);
+    const wasm = xdr.ContractExecutable.contractExecutableWasm(hash);
+    await expect(contractExecutable(fakeClient([instanceEntry(TESTNET_CTEST, wasm)]), TESTNET_CTEST)).resolves.toEqual({
+      kind: "wasm",
+      wasmHash: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    });
+    const sac = xdr.ContractExecutable.contractExecutableStellarAsset();
+    await expect(contractExecutable(fakeClient([instanceEntry(TESTNET_CTEST, sac)]), TESTNET_CTEST)).resolves.toEqual({
+      kind: "stellar_asset",
+      wasmHash: null,
+    });
+    await expect(contractExecutable(fakeClient([]), TESTNET_CTEST)).resolves.toEqual({
+      kind: "not_found",
+      wasmHash: null,
+    });
   });
 
   it("reports custom (Wasm) contracts, which are never SACs", async () => {

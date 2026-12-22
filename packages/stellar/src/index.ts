@@ -3,8 +3,10 @@
 
 export {
   type ClassicAsset,
+  type ContractExecutable,
   type ContractExecutableKind,
   classicAsset,
+  contractExecutable,
   contractExecutableKind,
   deriveSacContractId,
   isNativeLookalike,

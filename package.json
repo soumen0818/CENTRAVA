@@ -31,7 +31,8 @@
     "prepare": "lefthook install",
     "contracts:build": "scripts/contracts.sh build",
     "contracts:test": "scripts/contracts.sh test",
-    "contracts:lint": "scripts/contracts.sh lint"
+    "contracts:lint": "scripts/contracts.sh lint",
+    "stellar:deploy-vault": "turbo run build --filter=@centrava/stellar --output-logs=errors-only && pnpm --filter @centrava/stellar deploy-vault"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

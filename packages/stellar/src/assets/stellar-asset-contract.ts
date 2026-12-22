@@ -141,21 +141,24 @@ export type LedgerEntriesClient = Pick<rpc.Server, "getLedgerEntries">;
  */
 export type ContractExecutableKind = "stellar_asset" | "wasm" | "external_ref" | "not_found";
 
+/** What runs at a contract ID; `wasmHash` (lowercase hex) is set only for `wasm`. */
+export interface ContractExecutable {
+  readonly kind: ContractExecutableKind;
+  readonly wasmHash: string | null;
+}
+
 /**
- * Reads the contract instance at `contractId` and reports what kind of code runs there. A SAC that
- * is `not_found` cannot receive payments until someone deploys it (anyone can, for any asset).
- * Network errors are passed on unchanged.
+ * Reads the contract instance at `contractId`: what kind of code runs there and, for custom
+ * contracts, the hash of its Wasm (to check a deployment is exactly the published build). Network
+ * errors are passed on unchanged.
  */
-export async function contractExecutableKind(
-  client: LedgerEntriesClient,
-  contractId: string,
-): Promise<ContractExecutableKind> {
+export async function contractExecutable(client: LedgerEntriesClient, contractId: string): Promise<ContractExecutable> {
   if (addressKind(contractId) !== "contract") {
     throw invalidAsset("invalid_contract_id", "contract ID must be a contract address (C…)", "contractId");
   }
   const { entries } = await client.getLedgerEntries(new Contract(contractId).getFootprint());
   const entry = entries[0];
-  if (entry === undefined) return "not_found";
+  if (entry === undefined) return { kind: "not_found", wasmHash: null };
   if (entries.length !== 1 || entry.val.type !== "contractData") {
     throw new DomainError("invariant_violation", "RPC returned an unexpected ledger entry for a contract instance");
   }
@@ -167,12 +170,27 @@ export async function contractExecutableKind(
   if (instance.type !== "scvContractInstance") {
     throw new DomainError("invariant_violation", "RPC returned contract data that is not a contract instance");
   }
-  switch (instance.value.executable.type) {
+  const executable = instance.value.executable;
+  switch (executable.type) {
     case "contractExecutableStellarAsset":
-      return "stellar_asset";
+      return { kind: "stellar_asset", wasmHash: null };
     case "contractExecutableWasm":
-      return "wasm";
+      return {
+        kind: "wasm",
+        wasmHash: Array.from(executable.wasmHash.toBytes(), (b) => b.toString(16).padStart(2, "0")).join(""),
+      };
     case "contractExecutableExternalRef":
-      return "external_ref";
+      return { kind: "external_ref", wasmHash: null };
   }
+}
+
+/**
+ * What kind of code runs at `contractId`. A SAC that is `not_found` cannot receive payments until
+ * someone deploys it (anyone can, for any asset).
+ */
+export async function contractExecutableKind(
+  client: LedgerEntriesClient,
+  contractId: string,
+): Promise<ContractExecutableKind> {
+  return (await contractExecutable(client, contractId)).kind;
 }

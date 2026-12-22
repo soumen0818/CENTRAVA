@@ -83,6 +83,14 @@ and the admin removes the operator. A stolen pauser key can freeze but never unf
 **Two-step admin:** handing over the admin role needs the new admin to accept. A typo in the new
 address therefore cannot lock the business out of its own vault.
 
+### Reproducible build
+**What:** building the same source code with the same pinned tools always gives exactly the same
+file, byte for byte, on any computer.
+**Why it matters:** a business can build the vault itself and check that the file's fingerprint
+(SHA-256 hash) equals the one we publish. Then it knows the contract it deploys is exactly the
+open-source code it can read, with nothing hidden added. Our deploy command refuses any file whose
+fingerprint differs, and after deploying it reads the fingerprint back from the blockchain.
+
 ### Finality (SCP)
 **What:** Stellar's consensus (SCP) guarantees that honest validators never agree on different
 ledgers, so a closed ledger (every 5 seconds; measured in P0) is not replaced later. Some other

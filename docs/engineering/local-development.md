@@ -119,7 +119,16 @@ The key's account exists only on your local network and holds play money; never 
 mainnet. After each restart, run the second command again (the key needs funding again too:
 `stellar keys fund centrava-local-dev --network local`).
 
-*(planned, P3)* helper scripts `pnpm stellar:fund`, `pnpm stellar:deploy-vault`, `pnpm stellar:send`.
+Deploy a vault on the local network with checks before and after (published Wasm hash, network,
+derived SAC IDs, code hash and admin read back from the ledger):
+
+```sh
+pnpm contracts:build
+pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-asset native \
+  --operator <G…> --pauser <G…>
+```
+
+*(planned)* helper scripts `pnpm stellar:fund` and `pnpm stellar:send`.
 
 ## 6. Common tasks
 

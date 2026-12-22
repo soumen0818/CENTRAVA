@@ -9,4 +9,6 @@ own keys; Centrava never holds a role in them (ADR-0003).
 
 Toolchain: Rust pinned in `rust-toolchain.toml`, `soroban-sdk = "=30.0.0"`, stellar-cli ≥ 30.0.1.
 Commands (from the repository root): `pnpm contracts:lint`, `pnpm contracts:build`,
-`pnpm contracts:test` (see `scripts/contracts.sh`). CI runs all three in the "Contracts (Rust)" job.
+`pnpm contracts:test`, `scripts/contracts.sh verify` (reproducible build against the published hash),
+`pnpm stellar:deploy-vault` (checked deployment). CI runs lint, build, test and verify in the
+"Contracts (Rust)" job.

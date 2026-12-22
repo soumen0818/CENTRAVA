@@ -19,6 +19,11 @@ const config: KnipConfig = {
       project: ["src/**/*.ts", "test/**/*.ts"],
       vitest: { config: ["vitest.config.ts", "vitest.integration.config.ts"] },
     },
+    "packages/stellar": {
+      // src/testing/index.ts is the `@centrava/stellar/testing` entry; src/cli/* are run by package scripts.
+      entry: ["src/index.ts", "src/*/index.ts", "src/cli/*.ts"],
+      project: ["src/**/*.ts", "test/**/*.ts"],
+    },
     "packages/config": {
       entry: ["vitest/*.js"],
     },

@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf dist .turbo"
+    "clean": "rm -rf dist .turbo",
+    "deploy-vault": "node dist/cli/deploy-vault.js"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",

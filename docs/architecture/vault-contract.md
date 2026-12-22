@@ -128,13 +128,23 @@ threat model).
   balance query, correct transfer, events, upgrade auth, two-step admin transfer.
 - Property and fuzz tests for `withdraw` arguments (`proptest` / `cargo-fuzz`).
 - Reproducible build (`stellar contract build` with pinned toolchain). Publish the Wasm hash in
-  the release notes. Deploy scripts verify the hash.
+  the release notes. Deploy scripts verify the hash. **Done (P3-T08):** Rust 1.100.1, soroban-sdk
+  30.0.0 and stellar-cli 30.0.1 pinned; the published hash lives in
+  `contracts/centrava-vault/centrava_vault.wasm.sha256`; `scripts/contracts.sh verify` (run in
+  CI) builds twice from clean (once from a copy at another path) and requires byte-identical Wasm
+  equal to that hash; GitHub's runner and a local machine produce the same hash (V45).
+  `pnpm stellar:deploy-vault` checks the hash before deploying and reads it back from the ledger
+  after.
 - An **independent security review** of the template before we recommend mainnet use (spec
   §7.4). The README MUST say "unaudited" until then.
 - Integration test on the local network and testnet: deposit through W → withdraw through
   operator → Centrava sees both events → reconciliation passes.
 
 ## 6. Deployment flow (business side)
+
+Use `pnpm stellar:deploy-vault` (P3-T08, documented in the
+[vault README](../../contracts/centrava-vault/README.md#deploy)): it runs every check below
+automatically. The manual equivalent:
 
 ```bash
 # with the business's own identity configured in stellar-cli
