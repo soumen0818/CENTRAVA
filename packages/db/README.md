@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08). Next: seeds (P2-T09) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09). Next: migration CI job (P2-T10) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -20,6 +20,7 @@ the tenant transaction helpers (row-level security context).
 | `postJournalEntry(tx, tenant, draft)` → `{ entryId, accountIds }` | indexer, worker | Stores a draft from `@centrava/ledger`; see [Ledger](#ledger). Needs `systemTx`. |
 | `balanceOf(tx, tenant, account, assetId, asOfLedger?)` | everyone | Signed balance (debit +, credit −); 0 for an account never posted to. |
 | `loadJournalEntry(tx, tenant, entryId)` | worker | A stored entry with its postings, e.g. for `buildReversal`. |
+| `seedDemo(ownerUrl)`, `DEMO_ORGANIZATION`, `SeedError` | `pnpm db:seed` | See [Seed](#seed-local-development). |
 | types `TenantPrincipal`, `Environment`, `Tx`, `Database`, `PoolOptions`; `ENVIRONMENTS` | everyone | |
 
 Pool defaults: 10 connections, `statement_timeout` 30 s, `idle_in_transaction_session_timeout`
@@ -46,6 +47,20 @@ await db.systemTx(async (tx) => {
   at once to prove it.
 - A second entry for the same chain event, or a second reversal, throws
   `DomainError("conflict")`; the transaction must then be rolled back.
+
+## Seed (local development)
+
+`pnpm db:seed` (after `pnpm db:migrate`) adds **"Demo organization (sample data)"** on testnet: a
+sample vault (not deployed), testnet XLM on its allow-list, three sample customers (Alice, Bob,
+Carol) and their W deposit addresses. Native XLM for `stellar:testnet` and `stellar:local` is
+added to the asset catalogue. Everything is labelled "sample data".
+
+- **Idempotent:** fixed IDs and `ON CONFLICT DO NOTHING`; a second run reports "nothing changed".
+- **Refused** when `NODE_ENV=production`, and when another organization already uses the demo slug.
+- Runs as the owner role (`DATABASE_URL_MIGRATE`), because only migrations and seeds may add to
+  the asset catalogue.
+- **No deposits or ledger entries:** they need real chain evidence. Send real transactions on the
+  local network once the indexer runs (P4).
 
 ## Tenant transactions
 
@@ -176,3 +191,4 @@ The integration tests need Docker and do not touch your development database.
 | `pnpm build` | compiles `src/` to `dist/` (ESM + type declarations) |
 | `pnpm typecheck` | type-checks sources and tests |
 | `pnpm migrate` | applies migrations from `dist/` (the root `pnpm db:migrate` builds first) |
+| `pnpm seed` | adds the demo organization from `dist/` (the root `pnpm db:seed` builds first) |

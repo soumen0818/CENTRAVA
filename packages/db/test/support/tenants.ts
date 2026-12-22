@@ -1,25 +1,12 @@
-// Rows for integration tests: small builders for a tenant's destination, customer and address.
-import { newUuid } from "@centrava/core";
+// Database helpers for integration tests: organizations, catalogue assets and a ready-made tenant.
+// The row builders themselves are in ../factories.ts.
 import pg from "pg";
 import * as schema from "../../src/schema/index.js";
 import type { AppDatabase, TenantPrincipal } from "../../src/tenant.js";
+import { addressRow, customerRow, destinationRow, fakeAddress } from "../factories.js";
 import type { TestDatabase } from "./postgres.js";
 
 const { destinations, destinationAssets, customers, depositAddresses } = schema;
-
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-let counter = 0;
-/** A distinct string with a Stellar address's shape. The database checks shape, not checksums. */
-export function fakeAddress(prefix: "C" | "G" | "W" | "M"): string {
-  counter += 1;
-  let n = counter;
-  let suffix = "";
-  while (n > 0) {
-    suffix = BASE32.charAt(n % 32) + suffix;
-    n = Math.floor(n / 32);
-  }
-  return prefix + suffix.padStart(prefix === "C" || prefix === "G" ? 55 : 68, "A");
-}
 
 /** Runs SQL as the owner role, optionally as one organization (the owner is subject to RLS too). */
 export async function asOwner(
@@ -36,44 +23,6 @@ export async function asOwner(
   } finally {
     await client.end();
   }
-}
-
-export function destinationRow(principal: TenantPrincipal, overrides: Partial<typeof destinations.$inferInsert> = {}) {
-  return {
-    id: newUuid(),
-    ...principal,
-    network: principal.environment === "mainnet" ? "stellar:mainnet" : "stellar:testnet",
-    kind: "vault_contract",
-    address: fakeAddress("C"),
-    label: "Vault",
-    ...overrides,
-  } satisfies typeof destinations.$inferInsert;
-}
-
-export function customerRow(principal: TenantPrincipal, overrides: Partial<typeof customers.$inferInsert> = {}) {
-  const id = newUuid();
-  return { id, ...principal, externalRef: `ref-${id}`, ...overrides } satisfies typeof customers.$inferInsert;
-}
-
-let nextRoutingId = 1000n;
-export function addressRow(
-  principal: TenantPrincipal,
-  customerId: string,
-  destinationId: string,
-  overrides: Partial<typeof depositAddresses.$inferInsert> = {},
-) {
-  nextRoutingId += 1n;
-  return {
-    id: newUuid(),
-    ...principal,
-    customerId,
-    destinationId,
-    strategy: "stellar.muxed_contract",
-    routingId: nextRoutingId,
-    encodedAddress: fakeAddress("W"),
-    encodingVersion: 1,
-    ...overrides,
-  } satisfies typeof depositAddresses.$inferInsert;
 }
 
 /** One destination, allow-listed asset, customer and deposit address for a tenant. */

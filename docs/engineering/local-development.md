@@ -34,7 +34,10 @@ open http://localhost:3001      # docs site placeholder
 ```
 
 Then create the database schema with `pnpm db:migrate` (safe to run again: it applies only new
-migrations). *(planned, P2)* `pnpm db:seed` (clearly labelled sample data).
+migrations), then add the demo organization with `pnpm db:seed`: a sample vault, three sample
+customers and their deposit addresses, all labelled "sample data" (safe to run again; refused when
+`NODE_ENV=production`). It adds no deposits: those need real chain events, so make them on the
+local network once the indexer runs (P4).
 *(planned, P7)* sign in with the seeded demo user and follow the in-app Quick start.
 
 ## 3. Services and ports

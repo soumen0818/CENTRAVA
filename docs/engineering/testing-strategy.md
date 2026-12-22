@@ -81,10 +81,14 @@ Implemented with a `FaultyChainSource` (fake RPC) and DB fault injection:
 
 ## 3. Test data and fixtures
 
-- `packages/db/test/factories.ts`: typed factories (org, customer, destination, deposit…).
+- `packages/db/test/factories.ts`: typed row factories (destination, customer, deposit address,
+  chain event, deposit, outflow). They return valid rows with fake values of the right shape;
+  helpers that insert rows live in `packages/db/test/support/`.
 - `packages/stellar/test/fixtures/*.json`: **recorded real RPC responses** with source network,
   ledger, date and SDK version. Never hand-edited. Re-recorded only through a script.
-- Seeds for local dev: one demo org with clearly labelled sample data.
+- Seeds for local dev (`pnpm db:seed`, `packages/db/src/seed.ts`): one demo org with clearly
+  labelled sample data, fixed IDs, idempotent. Its addresses are derived with the Stellar SDK, so
+  they are valid, but the sample vault is not deployed.
 
 ## 4. CI layout (GitHub Actions)
 

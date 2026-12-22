@@ -8,6 +8,7 @@ export {
 } from "./migrate.js";
 export type { PoolOptions } from "./pool.js";
 export * as schema from "./schema/index.js";
+export { DEMO_ORGANIZATION, SeedError, type SeedResult, seedDemo } from "./seed.js";
 export {
   type AppDatabase,
   createAppDatabase,

@@ -29,16 +29,10 @@ import {
   type SystemDatabase,
   type TenantPrincipal,
 } from "../../src/tenant.js";
+import { customerRow, destinationRow } from "../factories.js";
 import { DENIED, expectPgError, FOREIGN_KEY } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
-import {
-  createTenantData,
-  customerRow,
-  destinationRow,
-  insertAsset,
-  insertOrganization,
-  type TenantData,
-} from "../support/tenants.js";
+import { createTenantData, insertAsset, insertOrganization, type TenantData } from "../support/tenants.js";
 
 const { customers, destinationAssets, destinations, journalEntries, ledgerAccounts } = schema;
 

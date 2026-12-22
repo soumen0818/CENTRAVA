@@ -13,17 +13,11 @@ import {
   type TenantPrincipal,
   type Tx,
 } from "../../src/tenant.js";
+import { customerRow, fakeAddress } from "../factories.js";
 import { CHECK, DENIED, expectPgError, FOREIGN_KEY, UNIQUE } from "../support/errors.js";
 import { type Accounts, entryRow, insertAccounts, insertEntry, insertPostings } from "../support/ledger.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
-import {
-  createTenantData,
-  customerRow,
-  fakeAddress,
-  insertAsset,
-  insertOrganization,
-  type TenantData,
-} from "../support/tenants.js";
+import { createTenantData, insertAsset, insertOrganization, type TenantData } from "../support/tenants.js";
 
 const { customers, destinationAssets, journalEntries, ledgerAccounts, ledgerPostings } = schema;
 

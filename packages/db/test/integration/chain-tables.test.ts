@@ -13,19 +13,20 @@ import {
   type TenantPrincipal,
   type Tx,
 } from "../../src/tenant.js";
-import { CHECK, DENIED, expectPgError, FOREIGN_KEY, UNIQUE } from "../support/errors.js";
-import { entryRow, insertAccounts, insertEntry } from "../support/ledger.js";
-import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import {
   addressRow,
-  createTenantData,
+  type ChainEventRow,
+  chainEventRow,
   customerRow,
   destinationRow,
   fakeAddress,
-  insertAsset,
-  insertOrganization,
-  type TenantData,
-} from "../support/tenants.js";
+  depositRow as makeDeposit,
+  outflowRow as makeOutflow,
+} from "../factories.js";
+import { CHECK, DENIED, expectPgError, FOREIGN_KEY, UNIQUE } from "../support/errors.js";
+import { entryRow, insertAccounts, insertEntry } from "../support/ledger.js";
+import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
+import { createTenantData, insertAsset, insertOrganization, type TenantData } from "../support/tenants.js";
 
 const {
   chainEvents,
@@ -62,83 +63,30 @@ let b: TenantData;
 /** One posted journal entry per tenant, for deposits and outflows to point at. */
 const entryIds = new Map<TenantPrincipal, string>();
 
-let sequence = 0;
-function eventRow(overrides: Insert<typeof chainEvents> = {}) {
-  sequence += 1;
-  return {
-    id: newUuid(),
-    network: "stellar:testnet",
-    streamId: STREAM,
-    eventId: `${String(sequence).padStart(19, "0")}-0000000000`,
-    ledger: 100 + sequence,
-    ledgerClosedAt: new Date("2026-12-15T18:49:38.123Z"),
-    txHash: sequence.toString(16).padStart(64, "0"),
-    operationIndex: 0,
-    eventIndex: 0,
-    contractId: fakeAddress("C"),
-    eventType: "contract",
-    topicsXdr: ["AAAADwAAAAh0cmFuc2Zlcg=="],
-    valueXdr: "AAAACgAAAAAAAAAAAAAAAAAAAAE=",
-    ...overrides,
-  } satisfies typeof chainEvents.$inferInsert;
-}
+const eventRow = (overrides: Insert<typeof chainEvents> = {}) => chainEventRow(STREAM, overrides);
 
-type EventRow = ReturnType<typeof eventRow>;
+type EventRow = ChainEventRow;
 
-function movementRow(tenant: TenantPrincipal, data: TenantData, event: EventRow) {
-  return {
-    id: newUuid(),
-    ...tenant,
-    network: event.network,
-    destinationId: data.destination.id,
-    chainEventId: event.id,
-    txHash: event.txHash,
-    operationIndex: event.operationIndex,
-    eventIndex: event.eventIndex,
-    ledgerSeq: event.ledger,
-    ledgerClosedAt: event.ledgerClosedAt,
-    assetId: tenant.environment === "mainnet" ? XLM_MAINNET : XLM,
-    amount: rawAmount(10_000_000n),
-    chainStatus: "confirmed",
-    postingStatus: "posted",
-    journalEntryId: entryIds.get(tenant) ?? null,
-    decoderVersion: 1,
-  } as const;
-}
+const context = (tenant: TenantPrincipal, data: TenantData) => ({
+  destination: data.destination,
+  assetId: tenant.environment === "mainnet" ? XLM_MAINNET : XLM,
+  journalEntryId: entryIds.get(tenant) as string,
+});
 
 /** A credited deposit to the tenant's deposit address. */
-function depositRow(
+const depositRow = (
   tenant: TenantPrincipal,
   data: TenantData,
   event: EventRow,
   overrides: Insert<typeof deposits> = {},
-) {
-  return {
-    ...movementRow(tenant, data, event),
-    depositAddressId: data.address.id,
-    customerId: data.customer.id,
-    fromAddress: fakeAddress("G"),
-    toAddress: data.destination.address,
-    routingKind: "u64",
-    routingValue: data.address.routingId.toString(),
-    attributionStatus: "attributed",
-    ...overrides,
-  } satisfies typeof deposits.$inferInsert;
-}
+) => makeDeposit(tenant, event, { ...context(tenant, data), address: data.address }, overrides);
 
-function outflowRow(
+const outflowRow = (
   tenant: TenantPrincipal,
   data: TenantData,
   event: EventRow,
   overrides: Insert<typeof outflows> = {},
-) {
-  return {
-    ...movementRow(tenant, data, event),
-    fromAddress: data.destination.address,
-    toAddress: fakeAddress("G"),
-    ...overrides,
-  } satisfies typeof outflows.$inferInsert;
-}
+) => makeOutflow(tenant, event, context(tenant, data), overrides);
 
 /** Stores an event, then a deposit made from it. */
 async function insertDeposit(tenant: TenantPrincipal, data: TenantData, overrides: Insert<typeof deposits> = {}) {
