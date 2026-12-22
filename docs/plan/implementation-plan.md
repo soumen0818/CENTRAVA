@@ -148,7 +148,7 @@ committed).
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P3-T01 | `packages/stellar/network`: network config (passphrases, RPC URLs), startup check of `getNetwork` passphrase | P1 | mismatch → error (test with mock RPC) |
+| P3-T01 ✅ | `packages/stellar/network`: network config (passphrases, RPC URLs), startup check of `getNetwork` passphrase | P1 | mismatch → error (test with mock RPC) |
 | P3-T02 | `strkey`: wrappers over SDK (`encodeMuxedContractAddress`, `StrKey.decodeMuxedContract`, `extractBaseAddress`, M equivalents); bigint-only API | P0 | golden fixtures for ids 0, 1, 1001, 2^53+1, 2^63−1, 2^64−1; invalid checksum/version/length rejected |
 | P3-T03 | Routing strategies: `muxed_contract` (MVP) + interfaces for `muxed_account`, `memo_id`; random ID allocator (CSPRNG, range [1, 2^63−1]) | T02 | allocator distribution test; never returns 0 or > 2^63−1 |
 | P3-T04 | SAC ID derivation helper and asset verification (derived ID == contract ID) | P0-T04 | fixtures for XLM + CTEST on testnet and local |

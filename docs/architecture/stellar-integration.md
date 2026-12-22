@@ -39,6 +39,18 @@ Configuration per network: `network_passphrase`, `rpc_url[]` (primary + fallback
 `retention_alert_threshold_ledgers`. The passphrase returned by `getNetwork` MUST match the
 configured value at startup, or the process refuses to start.
 
+Implemented in `@centrava/stellar` (`networkConfig`, `verifyNetwork`):
+
+- **Every** configured RPC is asked, fallbacks included: one fallback on the wrong network would
+  otherwise feed wrong-chain events after a failover.
+- A passphrase mismatch, or a protocol below **30** (needed for W addresses), stops the start
+  (`NetworkCheckError`). A fallback that does not answer is reported but does not stop the start;
+  no RPC answering does.
+- Plain `http://` is accepted only for the local network.
+- Errors and logs name an RPC by its origin only (`https://host`): providers often put API keys
+  in the path or query string.
+- The SDK types `protocolVersion` as a string, but the RPC sends a number, so both are parsed (V39).
+
 ## 3. Addresses and routing strategies
 
 ### 3.1 Strategy interface
