@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03). Next: SAC ID derivation and asset verification (P3-T04) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04). Next: event decoder v1 (P3-T05) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -25,6 +25,11 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `isRoutingId(id)`, `assertRoutingId(id)`, `ROUTING_ID_MIN/MAX` | the allocation range, for IDs we store or encode |
 | `muxedContractStrategy` (MVP), `muxedAccountStrategy`, `memoIdStrategy` (beta) | turn a destination + routing ID into the `deposit_addresses` fields |
 | `routingStrategy(id)`, `availableStrategies({ includeBeta })` | look up strategies; beta ones only when asked |
+| `deriveSacContractId(asset, passphrase)` | the official SAC contract ID (C…) of XLM or CODE:ISSUER on a network; pure |
+| `verifySacContractId(asset, contractId, passphrase)` | `ok` only if the contract is that asset's SAC on that network (fake-token defence) |
+| `contractExecutableKind(rpc, contractId)` | what is deployed there: `stellar_asset`, `wasm`, `external_ref` or `not_found` |
+| `nativeAsset()`, `classicAsset(code, issuer)`, `parseSep11Asset(text)`, `sep11String(asset)` | assets and their SEP-11 strings (`native`, `CODE:ISSUER`) |
+| `isNativeLookalike(asset)` | a credit asset coded "XLM": not real XLM, refused by the catalogue |
 
 ```ts
 import { networkConfig, verifyNetwork } from "@centrava/stellar";

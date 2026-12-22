@@ -1,5 +1,20 @@
 // @centrava/stellar: Stellar network configuration, address codec (strkey), routing strategies, event decoders and
 // chain sources. Built up during Phase 3 (docs/plan/implementation-plan.md).
+
+export {
+  type ClassicAsset,
+  type ContractExecutableKind,
+  classicAsset,
+  contractExecutableKind,
+  deriveSacContractId,
+  isNativeLookalike,
+  type LedgerEntriesClient,
+  nativeAsset,
+  parseSep11Asset,
+  type SacMismatch,
+  sep11String,
+  verifySacContractId,
+} from "./assets/stellar-asset-contract.js";
 export {
   createRpcClient,
   DEFAULT_RETENTION_ALERT_THRESHOLD_LEDGERS,

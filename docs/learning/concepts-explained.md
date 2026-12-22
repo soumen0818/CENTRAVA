@@ -58,6 +58,11 @@ can use it. Each asset has exactly one SAC, and its address is *calculated* from
 issuer and network.
 **Why it matters (security):** anyone can write a fake contract that *pretends* to send USDC. We
 only trust events from the real SAC address, which we calculate ourselves.
+**How the address is calculated:** a fingerprint (sha256 hash) of the network's name plus the
+asset. The same asset has a different SAC address on testnet, local and mainnet, so a contract
+from the wrong network is rejected too.
+**Watch out:** anyone can issue a token whose code is "XLM". It is not real XLM, and Centrava
+refuses such lookalikes in its asset list.
 
 ### Finality (SCP)
 **What:** Stellar's consensus (SCP) guarantees that honest validators never agree on different

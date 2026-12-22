@@ -210,8 +210,26 @@ Therefore:
    allow-list**.
 2. For classic assets, the allow-listed contract ID MUST equal the **deterministic SAC ID**
    derived from `(asset code, issuer, network passphrase)` (`Asset#contractId(passphrase)` in the
-   SDK, **verify name in P0**). We never trust a contract ID typed in by a user without deriving
-   it.
+   SDK, confirmed in P0 and V41). We never trust a contract ID typed in by a user without deriving
+   it. Implemented in `packages/stellar/src/assets/stellar-asset-contract.ts` (P3-T04):
+   - `deriveSacContractId(asset, passphrase)`: pure, no network call. Native XLM is only ever
+     built with `Asset.native()`; a credit asset always keeps its issuer, because the SDK turns
+     code `"xlm"` without an issuer into native XLM.
+   - `verifySacContractId(asset, contractId, passphrase)` → `ok(contractId)` or
+     `err({ reason: "contract_id_mismatch", expectedContractId })`. Only a match may be stored as
+     `assets.verified = true`. This also rejects the right asset's SAC from another network.
+   - `contractExecutableKind(rpc, contractId)` → `stellar_asset | wasm | external_ref |
+     not_found`, read with `getLedgerEntries`. It refuses an answer about a different contract.
+     A SAC ID can be derived before anyone deploys the SAC (`not_found`); payments to it fail
+     until someone deploys it, and anyone can.
+   - `parseSep11Asset` / `sep11String` for the SEP-11 asset string (`native` or `CODE:ISSUER`)
+     that SAC events carry as their last topic. Asset codes are case-sensitive.
+   - `isNativeLookalike(asset)`: a credit asset whose code reads as "XLM". Anyone can issue one;
+     it has its own SAC and is not XLM. The catalogue refuses these (enforced when assets can be
+     added, P5).
+   - Tests: golden IDs for XLM and CTEST on testnet (deployed in P0), on local (deployed with
+     stellar-cli and checked on-chain) and derived values for mainnet, all also matched by an
+     independent re-implementation of the hash from the XDR definitions.
 3. Events from other contracts that target a destination are recorded and raise an
    `unsupported_asset` exception (severity depends on whether real value could be involved).
    They never produce a credit.

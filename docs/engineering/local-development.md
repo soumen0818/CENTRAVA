@@ -105,6 +105,20 @@ To use testnet, set in `.env`:
 `STELLAR_NETWORK_PASSPHRASE=Test SDF Network ; September 2015`. Mainnet is refused unless
 `FEATURE_MAINNET=true`, which stays off until the mainnet readiness gate (P12).
 
+A fresh local network has **no token contracts**, not even the one for XLM (verification log
+V41). Payments in XLM or a test asset need that asset's SAC deployed first. The ID is always the
+derived one (`deriveSacContractId`), so deploying again after a restart gives the same address:
+
+```sh
+stellar keys generate centrava-local-dev --network local --fund   # once; a local-only test key
+stellar contract asset deploy --asset native --source-account centrava-local-dev --network local
+# → CDMLFMKMMD7MWZP3FKUBZPVHTUEDLSX4BYGYKH4GCESXYHS3IHQ4EIG4
+```
+
+The key's account exists only on your local network and holds play money; never fund it on testnet or
+mainnet. After each restart, run the second command again (the key needs funding again too:
+`stellar keys fund centrava-local-dev --network local`).
+
 *(planned, P3)* helper scripts `pnpm stellar:fund`, `pnpm stellar:deploy-vault`, `pnpm stellar:send`.
 
 ## 6. Common tasks
