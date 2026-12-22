@@ -1,0 +1,72 @@
+{
+  "_comment": "Answers recorded from stellar-rpc on 2026-12-22 (verification log V43): the local quickstart (Protocol 30, retention 120960) and SDF testnet. Each entry is the JSON-RPC request params and the exact result or error. Do not edit: these are evidence.",
+  "local_empty_window_from_7": {
+    "params": {
+      "startLedger": 7,
+      "filters": [
+        {
+          "type": "contract",
+          "topics": [["AAAADwAAAAh0cmFuc2Zlcg==", "AAAAEgAAAAFpdvdlgENbUiO3weFLuWc97iDt25d2F1Ui9TlYxYUYVA==", "**"]]
+        }
+      ],
+      "pagination": { "limit": 10 }
+    },
+    "result": {
+      "events": [],
+      "cursor": "0000042979737731071-4294967295",
+      "latestLedger": 17633,
+      "oldestLedger": 7,
+      "latestLedgerCloseTime": "1797949587",
+      "oldestLedgerCloseTime": "1797831216"
+    }
+  },
+  "local_caught_up": {
+    "params": {
+      "startLedger": 17653,
+      "filters": [
+        {
+          "type": "contract",
+          "topics": [["AAAADwAAAAh0cmFuc2Zlcg==", "AAAAEgAAAAFpdvdlgENbUiO3weFLuWc97iDt25d2F1Ui9TlYxYUYVA==", "**"]]
+        }
+      ],
+      "pagination": { "limit": 10 }
+    },
+    "result": {
+      "events": [],
+      "cursor": "0000075844827480063-4294967295",
+      "latestLedger": 17658,
+      "oldestLedger": 7,
+      "latestLedgerCloseTime": "1797949612",
+      "oldestLedgerCloseTime": "1797831216"
+    }
+  },
+  "testnet_empty_window": {
+    "params": { "startLedger": 6264249, "filters": ["(same filter as above)"], "pagination": { "limit": 10 } },
+    "cursor": "0026947694261960703-4294967295",
+    "note": "scanned 6264249..6274248: the same 10,000-ledger window as local"
+  },
+  "error_start_before_oldest": {
+    "params": { "startLedger": 1, "filters": [] },
+    "error": { "code": -32600, "message": "startLedger must be within the ledger range: 7 - 17620" }
+  },
+  "error_start_after_latest": {
+    "params": { "startLedger": 99999999, "filters": [] },
+    "error": { "code": -32600, "message": "startLedger must be within the ledger range: 7 - 17620" }
+  },
+  "error_cursor_before_oldest": {
+    "params": { "pagination": { "cursor": "0000000004294967295-4294967295", "limit": 10 } },
+    "error": { "code": -32600, "message": "startLedger must be within the ledger range: 7 - 17664" }
+  },
+  "error_bad_cursor": {
+    "params": { "pagination": { "cursor": "garbage", "limit": 10 } },
+    "error": { "code": -32602, "message": "invalid parameters", "data": "invalid event id garbage" }
+  },
+  "error_limit": {
+    "params": { "pagination": { "limit": 10001 } },
+    "error": { "code": -32602, "message": "limit must not exceed 10000" }
+  },
+  "error_filters": {
+    "params": { "filters": ["6 filters"] },
+    "error": { "code": -32602, "message": "maximum 5 filters per request" }
+  }
+}

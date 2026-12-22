@@ -266,15 +266,48 @@ Therefore:
 ### 5.1 `ChainSource` abstraction
 
 ```ts
+// packages/stellar/src/chain/rpc-event-source.ts (P3-T06)
 export interface ChainSource {
-  network: NetworkId;
-  health(): Promise<{ latestLedger: number; oldestLedger: number }>;
-  fetch(params: { cursor?: string; startLedger?: number; filters: WatchFilter[]; limit: number }):
-    Promise<{ events: RpcEvent[]; nextCursor: string; latestLedger: number; oldestLedger: number }>;
+  readonly network: string;                     // 'stellar:testnet'
+  health(): Promise<{ latestLedger: number; oldestLedger: number; rpc: string }>;
+  fetchEvents(request: { filters: EventFilter[]; limit: number } &
+    ({ startLedger: number } | { cursor: string })): Promise<EventPage>;
+}
+export interface EventPage {
+  events: RawChainEvent[];      // stored form: topics and value as received (base64 XDR)
+  cursor: string;               // store with the events (TX1) and continue from it
+  nextLedger: number;           // first ledger whose events may still be missing
+  latestLedger: number; oldestLedger: number;
+  caughtUp: boolean;            // nextLedger > latestLedger
+  duplicatesDropped: number;    // events the RPC sent again (dropped, for metrics)
+  rpc: string;                  // origin that answered
 }
 ```
 
-- **MVP:** `RpcEventSource` using `rpc.Server#getEvents`.
+- **MVP:** `RpcEventSource`, using the SDK's raw `_getEvents` so events are stored exactly as
+  the RPC sent them. Every answer is checked before the indexer sees it: shape, chain order,
+  events within the returned cursor, and a cursor that never moves backwards (that would mean a
+  reset or a broken node). Events at or before the request cursor, or repeated, are dropped and
+  counted, never delivered twice. Errors are `ChainSourceError` with a `kind`:
+
+  | Kind | Cause | Retried |
+  |---|---|---|
+  | `retention_gap` | the ledgers we need are older than the RPC keeps (`-32600` range error, requested < oldest) | **no**: halt the stream, never skip |
+  | `ahead_of_node` | the RPC has not reached our ledger (range error, requested > latest) | yes (next RPC) |
+  | `unavailable` | timeout, connection failure, HTTP 408/425/429/5xx (Retry-After honoured, ≤ 30 s), JSON-RPC server errors | yes |
+  | `invalid_response` | an answer that breaks the RPC contract | yes (next RPC) |
+  | `invalid_request` | `-32602`/`-32600` refusals, or a request that breaks the limits before sending | no: a bug |
+  | `rejected` | HTTP 401/403/404 | no: fix the configuration |
+
+  Retries use exponential backoff with full jitter (250 ms base, 30 s cap, 5 tries) and rotate
+  through the primary and fallback RPC URLs. Errors name an RPC by origin only; the SDK's HTTP
+  error (which holds the full URL) is never kept.
+- **Tests:** `@centrava/stellar/testing` exports `FakeChain`, an in-memory RPC that follows the
+  observed stellar-rpc rules (V43), and `FakeChainSource` (the real `RpcEventSource` on top of
+  it). Scenarios: long histories, full pages, retention gap, testnet reset, timeouts and HTTP
+  errors, latency, a lagging node, repeated events, hidden events. The same suite runs through the
+  real SDK over HTTP against a JSON-RPC server backed by `FakeChain`, and recorded testnet
+  answers from P0 are replayed.
 - **Beta/scale:** `LedgerMetaSource`, which reads full ledger metadata (`getLedgers` from an
   archive-capable RPC, or Galexie data lake files) and extracts events itself. It has no filter
   limits and supports backfill of any range.
@@ -300,13 +333,19 @@ rows.
 
 ### 5.3 Polling
 
-- Poll interval: 2 s when caught up, immediate when the last page was full (`events.length ==
-  limit`).
+- **The RPC scans at most 10,000 ledgers per request** (local quickstart and SDF testnet, V43).
+  A page with fewer events than the limit therefore does **not** mean the stream is caught up.
+  Fetch again at once while `!page.caughtUp` or the page was full; poll every 2 s only when
+  caught up.
 - Page size: 1,000 (tune after measurement).
-- The cursor is the RPC `cursor` string **plus** the last ledger seen (for gap detection).
-- Gap detection: before each poll, compare `cursor_ledger` with `health().oldestLedger`. If
-  `cursor_ledger < oldestLedger`, the stream status becomes `halted_gap` and a critical
-  exception is raised (FR-IDX-5).
+- The cursor is the RPC `cursor` string. It is either the last event's ID (full page) or an
+  end-of-ledger marker `(L << 32 | 0xFFFFFFFF)-4294967295`; `parseCursor` turns either into
+  `nextLedger`, the first ledger whose events may still be missing. Cursors are event-ID based,
+  so they are valid on every RPC of the same network.
+- Gap detection: before each poll, compare the cursor's `nextLedger` with
+  `health().oldestLedger`. If `nextLedger < oldestLedger`, the stream status becomes
+  `halted_gap` and a critical exception is raised (FR-IDX-5). A fetch that hits the same
+  condition throws `retention_gap`.
 
 ### 5.4 Decoding with SDK 17 (P0 findings)
 

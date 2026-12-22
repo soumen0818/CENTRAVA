@@ -115,6 +115,9 @@ an `if` check in code, which two parallel workers could both pass.
 **What:** a bookmark that says "I have read the chain up to here".
 **Why the way we save it matters:** we save the bookmark *in the same database transaction* as
 the events we read. If we crash, both are saved or neither is, so we never skip or lose a page.
+**A trap we found:** the Stellar RPC reads at most 10,000 ledgers (about 14 hours) per request. A
+half-empty answer does not mean "no more events", only "this stretch is done". We keep asking
+until the bookmark reaches the newest ledger.
 
 ### Database transaction (ACID)
 **What:** a group of database changes that succeed or fail together.

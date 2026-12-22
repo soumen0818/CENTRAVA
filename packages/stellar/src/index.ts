@@ -16,6 +16,43 @@ export {
   verifySacContractId,
 } from "./assets/stellar-asset-contract.js";
 export {
+  type CursorPosition,
+  compareCursors,
+  endOfLedgerCursor,
+  isCursor,
+  parseCursor,
+} from "./chain/cursor.js";
+export {
+  ChainSourceError,
+  type ChainSourceErrorDetails,
+  type ChainSourceErrorKind,
+  classifyRpcError,
+  isChainSourceError,
+} from "./chain/errors.js";
+export {
+  destinationFilter,
+  type EventFilter,
+  eventMatchesFilter,
+  filterProblem,
+  groupDestinations,
+  MAX_CONTRACT_IDS_PER_FILTER,
+  MAX_FILTERS_PER_REQUEST,
+  MAX_SEGMENTS_PER_PATTERN,
+  MAX_TOPIC_PATTERNS_PER_FILTER,
+} from "./chain/filters.js";
+export { backoffDelay, type RetryOptions, withRetry } from "./chain/retry.js";
+export {
+  type ChainHealth,
+  type ChainSource,
+  createRpcEventSource,
+  type EventPage,
+  type EventsRpcClient,
+  type FetchEventsRequest,
+  MAX_EVENTS_PER_PAGE,
+  type RpcEndpoint,
+  RpcEventSource,
+} from "./chain/rpc-event-source.js";
+export {
   CURRENT_DECODER_VERSION,
   DECODER_VERSIONS,
   decodeEvent,

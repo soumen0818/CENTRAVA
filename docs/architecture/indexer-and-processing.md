@@ -33,16 +33,16 @@ For each stream (network + destination group):
 loop:
   acquire/renew lease for stream            -- pg advisory lock; exit if lost
   health = source.health()
-  if cursor.ledger < health.oldestLedger:   -- retention gap
+  if parseCursor(cursor).nextLedger < health.oldestLedger:   -- retention gap
       set stream.status = 'halted_gap'; raise critical exception; sleep; continue
   page = source.fetch(cursor, filters, limit)
   BEGIN
     INSERT INTO chain_events (...) VALUES (...) ON CONFLICT (network, network_epoch, event_id) DO NOTHING
-    UPDATE indexer_streams SET cursor = page.nextCursor, cursor_ledger = <last ledger>, updated_at = now()
+    UPDATE indexer_streams SET cursor = page.cursor, cursor_ledger = page.nextLedger - 1, updated_at = now()
       WHERE id = :stream AND cursor IS NOT DISTINCT FROM :expected_cursor   -- optimistic check
   COMMIT
   notify processor (LISTEN/NOTIFY 'chain_events')       -- wake-up hint only
-  sleep(page.full ? 0 : pollInterval)
+  sleep(page.caughtUp and not page.full ? pollInterval : 0)   -- RPC scans ≤ 10,000 ledgers per call
 ```
 
 Properties:

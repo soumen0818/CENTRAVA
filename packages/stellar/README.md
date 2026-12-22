@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05). Next: chain sources (P3-T06) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06). Next: vault contract (P3-T07) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -33,6 +33,28 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `decodeEvent(raw, version?)` | turns one stored token event (base64 XDR) into `ok` (transfer, mint, burn, clawback), `skip` or `error`; never throws |
 | `rawChainEventFromRpc(event)` | maps an RPC raw `getEvents` event to the stored form |
 | `CURRENT_DECODER_VERSION`, `DECODER_VERSIONS` | decoder versions; old ones stay so replays decode identically |
+| `createRpcEventSource(config)` / `RpcEventSource` | `health()` and `fetchEvents()` over the configured RPCs: checked pages, retries with backoff, failover |
+| `ChainSourceError` (`kind`, `retryable`) | `retention_gap` (halt, never skip), `ahead_of_node`, `unavailable`, `invalid_response`, `invalid_request`, `rejected` |
+| `destinationFilter(address)`, `groupDestinations(list)` | the 5-pattern filter per watched destination; 5 destinations per request |
+| `parseCursor`, `endOfLedgerCursor`, `compareCursors` | cursors → `nextLedger` (gap checks) |
+| `withRetry`, `backoffDelay` | exponential backoff with full jitter, Retry-After honoured |
+
+### Test doubles: `@centrava/stellar/testing`
+
+`FakeChain` is an in-memory RPC that follows the observed stellar-rpc rules (10,000-ledger scan
+window, cursor forms, error codes). `FakeChainSource` is the real `RpcEventSource` on top of it.
+Scenarios: `closeLedgers`, `pruneBefore` (retention gap), `resetNetwork`, `failNext(...)`
+(timeout, HTTP 429/503/401, JSON-RPC error), `delayMs`, `lagBy`, `repeatPreviousEventsOnce`,
+`hideEvents`. `fakeTransferEvent` builds real CAP-67 transfer events. Test code only.
+
+```ts
+import { FakeChain, FakeChainSource, fakeTransferEvent } from "@centrava/stellar/testing";
+
+const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(fakeTransferEvent({ ledger: 990, ... }));
+const source = new FakeChainSource(chain);
+chain.failNext("timeout"); // retried
+chain.pruneBefore(2_000);  // next fetch from an old cursor → ChainSourceError "retention_gap"
+```
 
 ```ts
 import { networkConfig, verifyNetwork } from "@centrava/stellar";

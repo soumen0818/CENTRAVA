@@ -63,7 +63,9 @@ empty, error and stale states · role-based action visibility · confirmation di
 axe: zero serious or critical violations in both themes.
 
 ### 2.5 Reliability (spec §17.5)
-Implemented with a `FaultyChainSource` (fake RPC) and DB fault injection:
+Implemented with `FakeChain` / `FakeChainSource` from `@centrava/stellar/testing` (an in-memory
+RPC with programmable gaps, resets, failures, latency, lagging nodes, repeated and hidden events;
+P3-T06) and DB fault injection:
 
 | Scenario | Expected |
 |---|---|
