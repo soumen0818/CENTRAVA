@@ -52,6 +52,16 @@ call, produces the same kind of event: `transfer(from, to, amount)` with an opti
 **Why it matters:** we can build *one* indexer that understands W addresses, M addresses and
 memos in the same way.
 
+### Event decoder (and why it is versioned)
+**What:** the code that turns a raw token event from the network (compact binary "XDR", stored as
+text) into plain facts: "transfer, 10 CTEST, from G…, to our vault, for routing ID 1001".
+**Three answers:** `ok` (a token movement), `skip` (a valid event we do not record, such as a fee),
+or `error` (a shape we do not understand). An error is never a guess and never stops the indexer:
+the event is kept as evidence and a person looks at it.
+**Why versions:** if we ever change how events are read, old events must still be read the old
+way during a replay, or past balances could change. So each decoder version is kept, and every
+deposit records which version produced it.
+
 ### SAC (Stellar Asset Contract)
 **What:** a built-in smart contract that wraps a classic Stellar asset (USDC, XLM) so contracts
 can use it. Each asset has exactly one SAC, and its address is *calculated* from the asset code,

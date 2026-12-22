@@ -16,6 +16,22 @@ export {
   verifySacContractId,
 } from "./assets/stellar-asset-contract.js";
 export {
+  CURRENT_DECODER_VERSION,
+  DECODER_VERSIONS,
+  decodeEvent,
+  type RpcRawEvent,
+  rawChainEventFromRpc,
+} from "./events/decode-event.js";
+export type {
+  DecodedTokenEvent,
+  DecodeErrorReason,
+  DecodeResult,
+  RawChainEvent,
+  Routing,
+  SkipReason,
+  TokenEventKind,
+} from "./events/decoded-event.js";
+export {
   createRpcClient,
   DEFAULT_RETENTION_ALERT_THRESHOLD_LEDGERS,
   DEFAULT_RPC_URLS,

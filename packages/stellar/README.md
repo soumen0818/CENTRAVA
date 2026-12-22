@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04). Next: event decoder v1 (P3-T05) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05). Next: chain sources (P3-T06) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -30,6 +30,9 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `contractExecutableKind(rpc, contractId)` | what is deployed there: `stellar_asset`, `wasm`, `external_ref` or `not_found` |
 | `nativeAsset()`, `classicAsset(code, issuer)`, `parseSep11Asset(text)`, `sep11String(asset)` | assets and their SEP-11 strings (`native`, `CODE:ISSUER`) |
 | `isNativeLookalike(asset)` | a credit asset coded "XLM": not real XLM, refused by the catalogue |
+| `decodeEvent(raw, version?)` | turns one stored token event (base64 XDR) into `ok` (transfer, mint, burn, clawback), `skip` or `error`; never throws |
+| `rawChainEventFromRpc(event)` | maps an RPC raw `getEvents` event to the stored form |
+| `CURRENT_DECODER_VERSION`, `DECODER_VERSIONS` | decoder versions; old ones stay so replays decode identically |
 
 ```ts
 import { networkConfig, verifyNetwork } from "@centrava/stellar";

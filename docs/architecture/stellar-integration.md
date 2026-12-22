@@ -24,6 +24,9 @@
 | RPC limits enforced: 5 filters/request, 5 topic arrays/filter, ≤4 segments, limit ≤10,000 | P0-T07 probes | 2026-12-16 ✅ observed |
 | Event `id` = `<19-digit TOID>-<10-digit event index>`; TOID = `ledger<<32 \| txOrder<<12 \| opIndex` | P0-T07 | 2026-12-16 ✅ observed |
 | `MEMO_HASH` and `MEMO_RETURN` both arrive as `bytes` (indistinguishable in the event) | P0-T08 | 2026-12-16 ✅ observed |
+| Only `transfer` and `mint` can carry `to_muxed_id`; `burn` and `clawback` data is always `i128`. `set_authorized` data is a `bool`. Topic addresses are always non-muxed. Issuer as receiver emits `burn` | CAP-0067 (Final) | 2026-12-22 |
+| `fee` events (`["fee", from]`, native SAC) carry a **negative** amount for refunds | CAP-0067 | 2026-12-22 |
+| Classic events use the asset's SAC address as `contract`, **whether or not the SAC is deployed** | CAP-0067 | 2026-12-22 |
 | Testnet ledger close interval 5.000 s (1,000-ledger sample, p99 5.001 s); headers carry ms close time (CAP-88) | P0-T11 | 2026-12-16 ✅ measured |
 | Closed ledgers are final (no re-orgs) | SCP safety property ("no two nodes ever agree on different values") | ⚠️ explicit official "finality" wording still to cite (verification log V9) |
 
@@ -68,16 +71,13 @@ export interface RoutingStrategy {
   //   memoType: 'id' | null, memoValue: '<routingId>' | null, encodingVersion }
 }
 
-// AttributionKey is defined with the event decoder (P3-T05):
-
-export interface AttributionKey {               // produced by the event decoder
-  baseAddress: string;                          // C… or G… (from the `to` topic)
-  routing:
-    | { kind: 'u64'; value: bigint }            // W, M, or MEMO_ID
-    | { kind: 'text'; value: string }           // MEMO_TEXT
-    | { kind: 'bytes'; value: Uint8Array }      // MEMO_HASH / MEMO_RETURN
-    | { kind: 'none' };
-}
+// The attribution key comes from the event decoder (P3-T05, §4.1): the event's `to` (a base
+// address, C… or G…) plus its `routing`:
+export type Routing =
+  | { kind: 'u64'; value: bigint }              // W, M, or MEMO_ID
+  | { kind: 'text'; value: string }             // MEMO_TEXT (clean UTF-8, no zero byte)
+  | { kind: 'bytes'; hex: string }              // MEMO_HASH / MEMO_RETURN, or unclean MEMO_TEXT
+  | { kind: 'none' };
 ```
 
 All three strategies are implemented and tested. Only `stellar.muxed_contract` (W) has stage
@@ -170,25 +170,45 @@ transfer, with both legs in one journal entry.
 ### 4.1 Decoder contract
 
 ```ts
-// packages/stellar/src/events/decoder.ts (sketch)
-export interface DecodedTransfer {
+// packages/stellar/src/events/ (P3-T05): decoded-event.ts, decoder-v1.ts, decode-event.ts
+export interface DecodedTokenEvent {
+  decoderVersion: number;
   kind: 'transfer' | 'mint' | 'burn' | 'clawback';
-  eventId: string;            // RPC event id (TOID-based), opaque but unique
-  ledger: number;
-  ledgerClosedAt: string;     // ISO-8601 (ms precision since CAP-88)
+  eventId: string;            // RPC event id `<19-digit TOID>-<10-digit index>`
+  ledger: number;             // checked against the TOID in the event id
+  ledgerClosedAt: string;     // normalised ISO-8601 UTC with milliseconds
   txHash: string;
   operationIndex: number;
-  eventIndex: number;         // parsed from eventId suffix (verify format in P0)
-  assetContractId: string;    // the emitting contract C…
-  from?: string;              // base address
-  to?: string;                // base address
-  amount: bigint;             // i128 → bigint, must be > 0
-  routing: AttributionKey['routing'];
-  decoderVersion: number;
+  eventIndex: number;         // from the event id suffix
+  contractId: string;         // the emitting contract C… (not trusted: §4.2)
+  from: string | null;        // base address; null for mint
+  to: string | null;          // base address; null for burn / clawback
+  amount: bigint;             // i128, always ≥ 1
+  routing: Routing;           // always { kind: 'none' } for burn / clawback
+  sep11Asset: string | null;  // last topic on SAC events; null on plain SEP-41 tokens
 }
 
-export function decodeEvent(raw: RpcEvent): DecodeResult; // { ok: DecodedTransfer } | { skip: reason } | { error: reason }
+// Input: the stored chain_events row (topics and value as base64 XDR), or an RPC raw event via
+// rawChainEventFromRpc(). Never throws for any event content.
+export function decodeEvent(raw: RawChainEvent, version = CURRENT_DECODER_VERSION): DecodeResult;
+// { status: 'ok', event } | { status: 'skip', reason } | { status: 'error', reason, detail }
 ```
+
+Decoder v1 accepts exactly the CAP-67 shapes in §4: `transfer` with 3 or 4 topics, `mint`, `burn`
+and `clawback` with 2 or 3 (the asset topic is present on SAC events only). Outcomes:
+
+| Status | Reasons | Processor does |
+|---|---|---|
+| `ok` | | validates (allow-list, destination) and records the movement |
+| `skip` | `not_contract_event`, `not_token_event`, `other_event` (fee, approve, set_authorized, …), `zero_amount` | marks the event `ignored` |
+| `error` | `invalid_envelope`, `invalid_xdr`, `unexpected_topics`, `unexpected_data`, `negative_amount`, `unexpected_routing`, `decoder_failure` | marks it `failed` and raises a `decode_error` exception; the stream continues |
+
+Strict on purpose: a muxed address in a topic, a pre-CAP-67 4-topic `mint`, an extra topic, an
+unknown or repeated data-map key, or a `to_muxed_id` that is not u64, string or bytes is an error,
+never a guess. Tests: all 16 distinct P0 testnet events decode to what the P0 spike decoder
+recorded (plus a committed snapshot of the full output), synthetic CAP-67 events cover burn,
+clawback, fee and SEP-41 tokens, and property tests feed random and corrupted input to show it
+never throws.
 
 - Pure function, versioned (`decoderVersion`), and tested against **recorded raw fixtures** for
   each case (W, M, memo-id, memo-text, memo-hash, mint, burn, clawback, non-muxed, malformed).
@@ -198,6 +218,11 @@ export function decodeEvent(raw: RpcEvent): DecodeResult; // { ok: DecodedTransf
 - Unknown shapes return `error` and are kept as raw evidence with `decode_status = 'failed'`.
   Exception: never crash the stream on one bad event.
 - Old decoder versions stay in the codebase so historical events re-decode identically (spec §5.5).
+  `decodeEvent(raw, version)` dispatches by version; a released version's behaviour is never
+  edited.
+- Open: every P0 event was at operation index 0, so whether the TOID's operation part counts from
+  0 or 1 is unconfirmed; the decoder only cross-checks the ledger part (verification log O14,
+  confirm in P3-T09 with a multi-operation transaction).
 
 ### 4.2 Security rule: only trust allow-listed contracts
 
