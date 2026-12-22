@@ -1,6 +1,18 @@
 // @centrava/stellar: Stellar network configuration, address codec (strkey), routing strategies, event decoders and
 // chain sources. Built up during Phase 3 (docs/plan/implementation-plan.md).
 
+// Errors and results this package returns, for code outside the monorepo (inside it, the same
+// classes come from @centrava/core).
+export {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type DomainErrorCode,
+  type ErrorDetails,
+  err,
+  isDomainError,
+  ok,
+  type Result,
+} from "@centrava/core";
 export {
   type ClassicAsset,
   type ContractExecutable,
@@ -83,6 +95,9 @@ export {
   networkConfig,
   type RpcCheckResult,
   rpcOrigin,
+  STELLAR_NETWORKS,
+  STELLAR_PASSPHRASES,
+  type StellarNetwork,
   verifyNetwork,
 } from "./network.js";
 export {

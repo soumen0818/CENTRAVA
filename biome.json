@@ -88,7 +88,8 @@
         "commitlint.config.js",
         "knip.config.ts",
         "**/vitest.*.config.ts",
-        "**/drizzle.config.ts"
+        "**/drizzle.config.ts",
+        "**/tsdown.config.ts"
       ],
       "linter": {
         "rules": {
@@ -112,7 +113,7 @@
       }
     },
     {
-      "includes": ["scripts/**", "spikes/**"],
+      "includes": ["scripts/**", "packages/*/scripts/**", "spikes/**"],
       "linter": {
         "rules": {
           "suspicious": {

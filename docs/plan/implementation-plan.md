@@ -157,9 +157,11 @@ committed).
 | P3-T07 ✅ | Vault contract (`contracts/centrava-vault`): interface per vault-contract §3, roles, allow-list, pause, withdraw (MuxedAddress `to`), events, upgrade, two-step admin | P0-T05 | contract test list (testing-strategy §2.1) all pass; clippy clean |
 | P3-T08 ✅ | Vault reproducible build + deploy scripts (`pnpm stellar:deploy-vault`), README with key-custody guidance and "unaudited" notice | T07 | Wasm hash stable across two clean builds |
 | P3-T09 ✅ | Local-network integration test: deploy vault → SAC transfer to W → `RpcEventSource` fetch → decode → expected routing ID | T05–T08 | runs in CI against quickstart container |
-| P3-T10 | Publish-ready packaging for `@centrava/stellar` (Apache-2.0, tsup, README) (publish later) | T02–T06 | `pnpm pack` produces a valid tarball |
+| P3-T10 ✅ | Publish-ready packaging for `@centrava/stellar` (Apache-2.0, tsup, README) (publish later). Done with tsdown instead of tsup (ADR-0018); licence pending ADR-0013 | T02–T06 | `pnpm pack` produces a valid tarball |
 
 **Exit:** codec, decoder and vault proven against local network and P0 testnet fixtures.
+✅ Met 2026-12-22: P0 fixtures decode exactly (P3-T05), the chain integration test proves the
+whole flow on a fresh local network in CI (P3-T09).
 
 ---
 

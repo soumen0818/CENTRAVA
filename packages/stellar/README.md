@@ -4,9 +4,9 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09). Next: publish-ready packaging (P3-T10) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09), publish-ready packaging (P3-T10). Phase 3 done ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
-| **Visibility** | internal (`private: true`) |
+| **Visibility** | internal (`private: true`); publish-ready build in `publish/` (ADR-0018), not published until the licence is decided (ADR-0013) |
 
 ## What it provides
 
@@ -31,7 +31,9 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `nativeAsset()`, `classicAsset(code, issuer)`, `parseSep11Asset(text)`, `sep11String(asset)` | assets and their SEP-11 strings (`native`, `CODE:ISSUER`) |
 | `isNativeLookalike(asset)` | a credit asset coded "XLM": not real XLM, refused by the catalogue |
 | `contractExecutable(rpc, contractId)` | what runs at a contract ID, with the Wasm hash for custom contracts (deployment checks) |
-| `deployVault(options, deps)` | the checked vault deployment behind `pnpm stellar:deploy-vault` (`dist/cli/deploy-vault.js`) |
+| `deployVault` (internal, not exported) | the checked vault deployment behind `pnpm stellar:deploy-vault` (`src/vault/`, `src/cli/`); it needs the repository's contracts folder, so it is not part of the published API |
+| `STELLAR_NETWORKS`, `STELLAR_PASSPHRASES` | network names and passphrases (from the SDK's `Networks`) |
+| `DomainError`, `isDomainError`, `ok`, `err`, `Result` | re-exported, so code outside the monorepo can recognise this package's errors and results |
 | `decodeEvent(raw, version?)` | turns one stored token event (base64 XDR) into `ok` (transfer, mint, burn, clawback), `skip` or `error`; never throws |
 | `rawChainEventFromRpc(event)` | maps an RPC raw `getEvents` event to the stored form |
 | `CURRENT_DECODER_VERSION`, `DECODER_VERSIONS` | decoder versions; old ones stay so replays decode identically |
@@ -97,6 +99,18 @@ const { value: row } = await allocateRoutingId(async (routingId) => {
 });
 ```
 
+## Publishing (not yet)
+
+The published package is built separately from the monorepo build (ADR-0018): ESM only, Node
+22.12+, one dependency (`@stellar/stellar-sdk`), the private `@centrava/core` parts it uses bundled
+in, and its own README (`README.npm.md`). CI runs `pnpm pack:publish` on every push.
+
+Publishing is blocked on purpose until the licence is decided (ADR-0013): the packed manifest has
+`"private": true` and `publish/package.json` a failing `prepublishOnly`. To release later: decide
+the licence, remove both latches and add `license` plus a LICENSE file in
+`scripts/write-publish-manifest.ts`, run `pnpm pack:publish`, then `npm publish` from
+`packages/stellar/publish/` (with npm provenance from CI).
+
 ## Scripts
 
 | Command | What it does |
@@ -104,4 +118,5 @@ const { value: row } = await allocateRoutingId(async (routingId) => {
 | `pnpm build` | compiles `src/` to `dist/` (ESM + type declarations) |
 | `pnpm typecheck` | type-checks sources and tests |
 | `pnpm test` | runs unit tests with Vitest |
+| `pnpm pack:publish` | builds the publishable package with tsdown into `publish/`, packs it and checks the tarball (expected files only, no private dependencies, npm install into an empty project, smoke test, strict type check). Publishes nothing |
 | `pnpm test:chain` | chain integration test against the local network (`test/integration/`; from the root, `pnpm test:chain` also builds the vault) |

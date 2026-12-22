@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { STELLAR_PASSPHRASES as CORE_PASSPHRASES } from "@centrava/core/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MIN_PROTOCOL_VERSION,
@@ -7,6 +8,8 @@ import {
   type NetworkInfoClient,
   networkConfig,
   rpcOrigin,
+  STELLAR_NETWORKS,
+  STELLAR_PASSPHRASES,
   verifyNetwork,
 } from "./network.js";
 
@@ -30,6 +33,13 @@ async function failure(promise: Promise<unknown>): Promise<NetworkCheckError> {
   expect(error).toBeInstanceOf(NetworkCheckError);
   return error as NetworkCheckError;
 }
+
+describe("passphrases", () => {
+  it("come from the Stellar SDK and equal the copy core uses for environment validation", () => {
+    expect(STELLAR_PASSPHRASES).toEqual(CORE_PASSPHRASES);
+    expect(STELLAR_NETWORKS).toEqual(Object.keys(CORE_PASSPHRASES));
+  });
+});
 
 describe("networkConfig", () => {
   it("uses the official passphrase and the default RPC for each network", () => {

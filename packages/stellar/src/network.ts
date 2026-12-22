@@ -2,8 +2,21 @@
 // talks to the chain must prove, before it does anything else, that every RPC server it was given
 // is on the network it expects: a testnet indexer pointed at a mainnet RPC (or the reverse) would
 // otherwise record events from the wrong chain.
-import { STELLAR_PASSPHRASES, type StellarNetwork } from "@centrava/core/env";
-import { rpc } from "@stellar/stellar-sdk";
+import { Networks, rpc } from "@stellar/stellar-sdk";
+
+/** The networks Centrava knows. Same names as the `STELLAR_NETWORK` environment variable. */
+export const STELLAR_NETWORKS = ["local", "testnet", "mainnet"] as const;
+export type StellarNetwork = (typeof STELLAR_NETWORKS)[number];
+
+/**
+ * Network passphrases, from the Stellar SDK. Centrava's environment validation keeps its own copy
+ * (the core package cannot depend on this one); a test keeps the two equal.
+ */
+export const STELLAR_PASSPHRASES: Readonly<Record<StellarNetwork, string>> = {
+  local: Networks.STANDALONE,
+  testnet: Networks.TESTNET,
+  mainnet: Networks.PUBLIC,
+};
 
 /** Protocol 30 brought CAP-84 muxed contract (W) addresses; older networks cannot route deposits. */
 export const MIN_PROTOCOL_VERSION = 30;

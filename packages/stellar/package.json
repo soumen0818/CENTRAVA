@@ -1,6 +1,6 @@
 {
   "name": "@centrava/stellar",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Stellar codec, routing strategies, versioned event decoders and chain sources.",
   "type": "module",
@@ -23,7 +23,8 @@
     "test": "vitest run",
     "clean": "rm -rf dist .turbo",
     "deploy-vault": "node dist/cli/deploy-vault.js",
-    "test:chain": "vitest run --config vitest.chain.config.ts"
+    "test:chain": "vitest run --config vitest.chain.config.ts",
+    "pack:publish": "scripts/pack-publish.sh"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",
@@ -33,6 +34,7 @@
     "@centrava/config": "workspace:*",
     "@types/node": "26.6.12",
     "fast-check": "4.11.0",
+    "tsdown": "0.23.11",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

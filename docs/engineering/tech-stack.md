@@ -26,7 +26,7 @@
 | Secret scanning | gitleaks | 8.30.1 (binary, checksum-verified) | pre-commit hook and CI; `.gitleaks.toml` adds Stellar secret seeds and allow-lists public strkeys |
 | Commit format | Conventional Commits + commitlint | 21.3.0 | readable history, automated changelogs |
 | Versioning | Changesets | 3.2.0 | per-package semver for published packages (SDK, stellar codec) |
-| Library builds | tsup | 9.0.0 | ESM + CJS + `.d.ts` for published packages |
+| Library builds | tsdown (publish builds only; `tsc` inside the monorepo) | **0.23.11** | ESM only + bundled `.d.ts` for published packages (ADR-0018: tsup is no longer actively maintained) |
 
 ## 2. Backend
 

@@ -24,6 +24,7 @@ Format: lightweight [MADR](https://adr.github.io/madr/). Learn more in
 | [0015](0015-nextjs-dashboard-same-origin-proxy.md) | Next.js dashboard talks to the API through a same-origin proxy | Proposed |
 | [0016](0016-testing-toolchain.md) | Testing toolchain: Vitest, Testcontainers, Stellar quickstart, Playwright | Proposed |
 | [0017](0017-typeid-uuidv7-ids.md) | TypeID public IDs over UUIDv7 primary keys | Proposed |
+| [0018](0018-stellar-package-publish-build.md) | Publish @centrava/stellar as an ESM-only tsdown bundle | Accepted |
 
 ## Template
 

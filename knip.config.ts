@@ -21,7 +21,7 @@ const config: KnipConfig = {
     },
     "packages/stellar": {
       // src/testing/index.ts is the `@centrava/stellar/testing` entry; src/cli/* are run by package scripts.
-      entry: ["src/index.ts", "src/*/index.ts", "src/cli/*.ts"],
+      entry: ["src/*/index.ts", "src/cli/*.ts"],
       project: ["src/**/*.ts", "test/**/*.ts"],
     },
     "packages/config": {

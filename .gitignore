@@ -3,6 +3,8 @@ node_modules/
 .pnpm-store/
 
 # Build output
+# Publish build and tarball of @centrava/stellar (scripts/pack-publish.sh)
+packages/stellar/publish/
 dist/
 build/
 .next/

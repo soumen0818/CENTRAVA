@@ -22,12 +22,17 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { isDomainError } from "@centrava/core";
-import { STELLAR_PASSPHRASES, type StellarNetwork } from "@centrava/core/env";
-import { createRpcClient, NetworkCheckError, networkConfig } from "../network.js";
+import {
+  createRpcClient,
+  NetworkCheckError,
+  networkConfig,
+  STELLAR_NETWORKS,
+  type StellarNetwork,
+} from "../network.js";
 import { DeployError, type DeployReport, deployVault } from "../vault/deploy-vault.js";
 
 const run = promisify(execFile);
-const NETWORKS = Object.keys(STELLAR_PASSPHRASES) as StellarNetwork[];
+const NETWORKS: readonly string[] = STELLAR_NETWORKS;
 // dist/cli/deploy-vault.js → repository root.
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 // pnpm runs package scripts in the package folder; relative paths mean the caller's folder.
@@ -53,7 +58,7 @@ async function main(): Promise<number> {
   });
 
   const network = values.network;
-  if (network === undefined || !(NETWORKS as string[]).includes(network)) {
+  if (network === undefined || !NETWORKS.includes(network)) {
     throw new DeployError("invalid_option", `--network must be one of: ${NETWORKS.join(", ")}`);
   }
   if (values.source === undefined)
