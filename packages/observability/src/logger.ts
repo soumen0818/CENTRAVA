@@ -55,7 +55,16 @@ export function loggerOptions(config: LoggerConfig): LoggerOptions {
   };
 }
 
+/**
+ * Where log lines go: stdout, written synchronously. pino's default stdout stream is asynchronous
+ * (pino 10), so the last lines before an exit (shutdown, a fatal error) can be lost when the process
+ * ends before the buffer is flushed (verification log V48). Those are the lines that matter most.
+ */
+export function logDestination(): DestinationStream {
+  return pino.destination({ dest: 1, sync: true });
+}
+
 /** Create a logger. Pass `destination` in tests to capture output. */
-export function createLogger(config: LoggerConfig, destination?: DestinationStream): Logger {
-  return destination ? pino(loggerOptions(config), destination) : pino(loggerOptions(config));
+export function createLogger(config: LoggerConfig, destination: DestinationStream = logDestination()): Logger {
+  return pino(loggerOptions(config), destination);
 }

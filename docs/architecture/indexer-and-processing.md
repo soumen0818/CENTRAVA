@@ -112,6 +112,24 @@ Properties:
   (`pg_try_advisory_lock(hash(stream_id))`) on a dedicated connection. If the connection drops, the
   lock is released and a standby takes over. The optimistic `WHERE cursor = :expected` check
   prevents a stale instance from rewinding the cursor.
+
+  Implemented in P4-T01 (`@centrava/db`: `StreamLease`, `StreamSupervisor`, stream helpers; wired in
+  `apps/indexer/src/streams/`):
+  - **Lease:** a session advisory lock on a connection of its own, keyed by a domain-separated
+    63-bit hash of the stream ID (`sha256("centrava:indexer-stream:<id>")`). "Renewal" is a check
+    every 5 s that the lock is still held (via `pg_locks`, with a 5 s query timeout); a failed check,
+    a connection error or the connection closing ends the lease at once and aborts the worker.
+  - **Supervisor:** every instance ticks every 10 s, lists the network's live streams of the
+    current epoch, and tries to lease each `running` one it does not hold. A standby therefore
+    takes a stream over within about one tick after its owner dies. Halted streams (`halted_*`) are
+    never run, and are given up if they become halted. A failing worker releases its stream and
+    this instance waits 30 s before retrying it (another instance may take it meanwhile). Stopping
+    (SIGTERM) aborts the workers and releases the leases, so a standby takes over on its next tick.
+  - Group 0 of the network's current epoch is created at startup, so a fresh deployment starts
+    reading; further groups come with destinations (P4-T04). Until ingestion lands (P4-T02) a
+    leased stream is only held.
+  - A lease is not a fence: a partitioned instance can learn late that it lost the lock, so TX1's
+    optimistic cursor check (P4-T02) is what keeps a stale instance from writing.
 - **Process:** can run N workers safely (`FOR UPDATE SKIP LOCKED`), but the MVP runs 1 worker
   per network for strict ordering. Unique constraints remain the final guard against any
   concurrency bug.

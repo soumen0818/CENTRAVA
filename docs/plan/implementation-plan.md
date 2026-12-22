@@ -169,7 +169,7 @@ whole flow on a fresh local network in CI (P3-T09).
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P4-T01 | Stream manager: load streams per network; advisory-lock lease with renewal; standby takeover | P2, P3 | two instances → exactly one ingests (test); kill active → standby takes over |
+| P4-T01 ✅ | Stream manager: load streams per network; advisory-lock lease with renewal; standby takeover | P2, P3 | two instances → exactly one ingests (test); kill active → standby takes over |
 | P4-T02 | Stage 1 ingest: fetch → TX1 (insert chain_events `ON CONFLICT DO NOTHING` + optimistic cursor update) → NOTIFY | T01 | duplicate pages produce no duplicate rows; crash before/after commit tests |
 | P4-T03 | Gap and reset detection: compare cursor with `oldestLedger`, detect backwards ledgers; halt stream + platform exception | T02 | FakeChainSource scenarios pass; never skips |
 | P4-T04 | Destination watch set: build filters from active destinations per network; refresh on change (LISTEN/NOTIFY or polling) | T02 | new destination watched within 10 s |

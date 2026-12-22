@@ -42,7 +42,7 @@
 | DB driver | `pg` (node-postgres) | 8.23.1 | shared by Drizzle and pg-boss; one driver |
 | Job queue | **pg-boss** | 12.42.1 | Postgres-native jobs (`SKIP LOCKED`), so no Redis is needed (ADR-0008) |
 | IDs | UUIDv7 (`uuid`) + TypeID (own implementation in `@centrava/core`) | 14.0.3 | sortable, prefixed public IDs (ADR-0017). TypeID is implemented from spec v0.3.0 and tested against its official vectors instead of using `typeid-js` 1.2.0, which has had no release since 2025-02 and depends on `uuid` ^10 (P2-T01). |
-| Logging | **Pino** + `nestjs-pino` | 10.4.0 / 5.3.2 | fast structured JSON logs, redaction |
+| Logging | **Pino** + `nestjs-pino` | 10.4.0 / 5.3.2 | fast structured JSON logs, redaction; stdout written **synchronously** (`logDestination()`), so the last lines before an exit are not lost (V48) |
 | Metrics | `prom-client` | 15.1.3 | Prometheus metrics for lag, throughput, errors |
 | Tracing | OpenTelemetry Node SDK | 0.302.0 | vendor-neutral traces (`traceparent` end to end) |
 | Error tracking | Sentry SDK (optional, off by default) | pin at P1 | useful in our cloud; self-hosters can use GlitchTip or nothing |

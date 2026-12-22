@@ -172,6 +172,12 @@ directions at once to prove it.
 **What:** a lightweight lock in Postgres that only one process can hold.
 **Why:** guarantees only one indexer instance reads a stream at a time. If it dies, its lock is
 released and the standby takes over.
+**How we checked it:** two real indexer processes on one database. One held the stream, the other
+waited. We killed the first with `kill -9` (no chance to clean up); about 5 seconds later the second
+held the stream. Postgres itself frees the lock when the dead process's connection closes.
+**Fencing:** a lock alone is not enough if a network cut makes an instance *think* it still holds
+it. So every cursor update also checks that the cursor is still the one this instance read last;
+a stale instance's write changes nothing.
 
 ### `SKIP LOCKED`
 **What:** a Postgres query option that lets many workers grab *different* jobs from the same

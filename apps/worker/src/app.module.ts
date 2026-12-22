@@ -1,4 +1,4 @@
-import { createMetricsRegistry, httpLoggerOptions } from "@centrava/observability";
+import { createMetricsRegistry, httpLoggerOptions, logDestination } from "@centrava/observability";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import { WORKER_ENV, type WorkerEnv } from "./config/env.js";
@@ -13,7 +13,11 @@ export class AppModule {
   static register(env: WorkerEnv): DynamicModule {
     return {
       module: AppModule,
-      imports: [LoggerModule.forRoot({ pinoHttp: httpLoggerOptions({ service: "worker", level: env.LOG_LEVEL }) })],
+      imports: [
+        LoggerModule.forRoot({
+          pinoHttp: [httpLoggerOptions({ service: "worker", level: env.LOG_LEVEL }), logDestination()],
+        }),
+      ],
       controllers: [HealthController, MetricsController],
       providers: [
         { provide: WORKER_ENV, useValue: env },

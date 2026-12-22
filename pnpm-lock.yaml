@@ -310,6 +310,9 @@ importers:
       '@centrava/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@centrava/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@centrava/observability':
         specifier: workspace:*
         version: link:../../packages/observability

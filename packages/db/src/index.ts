@@ -1,3 +1,18 @@
+export { StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
+export {
+  StreamSupervisor,
+  type StreamSupervisorOptions,
+  type StreamWorker,
+  type SupervisorEvent,
+} from "./indexer/stream-supervisor.js";
+export {
+  currentNetworkEpoch,
+  ensureLiveStream,
+  loadLiveStreams,
+  type NetworkId,
+  type StreamRow,
+  type StreamSource,
+} from "./indexer/streams.js";
 export { balanceOf, loadJournalEntry, type PostedEntry, postJournalEntry } from "./ledger.js";
 export {
   checkMigrationFolder,

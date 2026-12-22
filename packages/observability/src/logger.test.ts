@@ -1,6 +1,6 @@
 import { Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { createLogger, REDACTED } from "./logger.js";
+import { createLogger, logDestination, REDACTED } from "./logger.js";
 
 function capture(): { stream: Writable; lines: () => Record<string, unknown>[] } {
   const chunks: string[] = [];
@@ -20,6 +20,14 @@ function capture(): { stream: Writable; lines: () => Record<string, unknown>[] }
         .map((l) => JSON.parse(l) as Record<string, unknown>),
   };
 }
+
+describe("logDestination", () => {
+  it("writes synchronously, so the last lines before an exit are never lost", () => {
+    const destination = logDestination() as unknown as { sync: boolean; fd: number };
+    expect(destination.sync).toBe(true);
+    expect(destination.fd).toBe(1);
+  });
+});
 
 describe("createLogger redaction", () => {
   it("redacts top-level and nested secrets and HTTP auth headers", () => {

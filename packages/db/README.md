@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09), migration CI job (P2-T10) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09), migration CI job (P2-T10), indexer stream manager: leases and supervisor (P4-T01) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -21,6 +21,9 @@ the tenant transaction helpers (row-level security context).
 | `balanceOf(tx, tenant, account, assetId, asOfLedger?)` | everyone | Signed balance (debit +, credit −); 0 for an account never posted to. |
 | `loadJournalEntry(tx, tenant, entryId)` | worker | A stored entry with its postings, e.g. for `buildReversal`. |
 | `seedDemo(ownerUrl)`, `DEMO_ORGANIZATION`, `SeedError` | `pnpm db:seed` | See [Seed](#seed-local-development). |
+| `currentNetworkEpoch`, `loadLiveStreams`, `ensureLiveStream` | indexer | Stream rows of a network; `ensureLiveStream` is safe under concurrency. |
+| `StreamLease.tryAcquire(streamId, options)`, `streamLockKey` | indexer | One ingester per stream: a session advisory lock on its own connection, checked every 5 s; `onLost` fires when it ends. |
+| `StreamSupervisor` | indexer | Leases free running streams every 10 s and runs a worker per held stream; standby takeover, halted streams skipped, cool-down after a failed worker. See [indexer-and-processing §3](../../docs/architecture/indexer-and-processing.md#3-concurrency). |
 | types `TenantPrincipal`, `Environment`, `Tx`, `Database`, `PoolOptions`; `ENVIRONMENTS` | everyone | |
 
 Pool defaults: 10 connections, `statement_timeout` 30 s, `idle_in_transaction_session_timeout`
