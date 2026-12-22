@@ -420,8 +420,12 @@ describe("worked example (ledger-and-reconciliation.md §3)", () => {
     }
     // Read through the API role: balances work under row-level security.
     await app.tenantTx(B, async (tx) => {
-      const balances = (ledger?: number) =>
-        Promise.all([vault, alice, bobAccount, suspense, outflow].map((id) => sumOf(tx, id, ledger)));
+      // One query at a time: a transaction is one connection (pg 9 refuses overlapping queries).
+      const balances = async (ledger?: number) => {
+        const totals: bigint[] = [];
+        for (const id of [vault, alice, bobAccount, suspense, outflow]) totals.push(await sumOf(tx, id, ledger));
+        return totals;
+      };
       expect(await balances()).toEqual([120n, -70n, -50n, 0n, 0n]);
       expect(await balances(3)).toEqual([120n, -100n, 0n, -50n, 30n]);
     });

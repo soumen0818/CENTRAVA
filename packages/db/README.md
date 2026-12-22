@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05). Platform tables follow in P2-T06 ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06). Next: ledger persistence helpers (P2-T08) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -84,6 +84,10 @@ Rules:
   one transaction, so nobody sees the gap, and a test fails if `FORCE` is not restored.
 - Check the order of generated statements: drizzle-kit adds unique constraints on existing tables
   **after** the foreign keys that need them (V33). Move them up by hand.
+- A `CHECK` passes when its expression is NULL. On a nullable column write
+  `coalesce(col, '') ~ '…'` or `col IS NOT NULL AND …`, never a bare `col ~ '…'` (V36).
+- Grant `INSERT` on whole tables: Drizzle lists every column in an insert, so column-level
+  `INSERT` grants do not work (V35). Restrict `SELECT` and `UPDATE` per column instead.
 - Grant `UPDATE` per column, only for columns a service must change. Grant `DELETE` only with a
   written reason.
 - Foreign keys between tenant tables include `org_id` and `environment`, because PostgreSQL does

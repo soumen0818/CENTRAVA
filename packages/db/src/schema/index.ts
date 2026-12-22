@@ -1,9 +1,18 @@
 // Drizzle schema: the source for generated migrations (`pnpm db:generate`). Hand-written SQL
 // (RLS, triggers, grants) lives in custom migrations next to the generated ones.
 
+export { auditLogs } from "./audit.js";
 export { customers, depositAddresses } from "./customers.js";
 export { deposits, outflows } from "./deposits.js";
 export { assets, destinationAssets, destinations } from "./destinations.js";
+export {
+  apiKeys,
+  idempotencyKeys,
+  outboxEvents,
+  webhookAttempts,
+  webhookDeliveries,
+  webhookEndpoints,
+} from "./developer.js";
 export {
   actorType,
   assetKind,
@@ -16,12 +25,19 @@ export {
   destinationKind,
   destinationStatus,
   environment,
+  exceptionAction,
+  exceptionSeverity,
+  exceptionStatus,
+  exceptionType,
+  idempotencyStatus,
   journalEntryType,
   ledgerAccountType,
   network,
   normalBalance,
   outflowClassification,
   postingStatus,
+  reconciliationItemStatus,
+  reconciliationRunStatus,
   reconciliationStatus,
   replayStatus,
   routingKind,
@@ -29,7 +45,10 @@ export {
   streamSource,
   streamStatus,
   unmatchedReason,
+  webhookDeliveryStatus,
+  webhookEndpointStatus,
 } from "./enums.js";
 export { chainEvents, indexerStreams, replayRequests } from "./indexer.js";
 export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
+export { exceptionEvents, exceptions, reconciliationItems, reconciliationRuns } from "./operations.js";
 export { organizations } from "./organizations.js";

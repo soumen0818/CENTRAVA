@@ -103,7 +103,7 @@ describe("every table is protected", () => {
     }
   });
 
-  it("no service role can delete or truncate anything", async () => {
+  it("no service role can delete or truncate anything, except expired idempotency keys", async () => {
     const { rows } = await asOwner(
       database,
       `
@@ -112,7 +112,8 @@ describe("every table is protected", () => {
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
         and has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')`,
     );
-    expect(rows).toEqual([]);
+    // The one deliberate exception (migration 0009): temporary keys, removed after 24 hours.
+    expect(rows).toEqual([{ role: "centrava_system", relname: "idempotency_keys" }]);
   });
 
   it("the system and readonly roles can read the tenant core tables but not write them", async () => {

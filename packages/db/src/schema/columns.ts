@@ -1,6 +1,6 @@
 // Column builders shared by several tables, so every table spells them the same way.
 import type { RawAmount } from "@centrava/core";
-import { integer, numeric, timestamp, uuid } from "drizzle-orm/pg-core";
+import { customType, integer, jsonb, numeric, timestamp, uuid } from "drizzle-orm/pg-core";
 import { environment, network } from "./enums.js";
 
 /** Primary key: a UUIDv7 made by the application (`newUuid` in @centrava/core, ADR-0017). */
@@ -32,3 +32,13 @@ export const chainColumns = () => ({
  */
 export const rawAmountColumn = (name: string) =>
   numeric(name, { precision: 39, scale: 0, mode: "bigint" }).$type<RawAmount>();
+
+/** Raw bytes (BYTEA): key hashes, encrypted secrets, request fingerprints. */
+export const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+/** A JSON object column (a CHECK on the table makes sure it is an object, not an array or value). */
+export const jsonObject = (name: string) => jsonb(name).$type<Record<string, unknown>>().notNull().default({});

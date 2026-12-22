@@ -57,6 +57,20 @@
       "when": 1797850732898,
       "tag": "0007_ledger-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797918671142,
+      "tag": "0008_platform-tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797918671726,
+      "tag": "0009_platform-rules",
+      "breakpoints": true
     }
   ]
 }

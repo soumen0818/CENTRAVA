@@ -39,6 +39,8 @@
 | V32 | Better Auth 1.7.30 organization plugin: `organization` has `name`, `slug` (unique), `logo?`, `createdAt`, `metadata?` (a **string** holding JSON) plus `additionalFields`; `advanced.database.generateId` accepts a function, so ids can be our UUIDv7 | published package (`plugins/organization/organization.mjs`, `@better-auth/core` types) | P2-T03 | 2026-12-21 | ✅ |
 | V33 | PostgreSQL 18: `ADD FOREIGN KEY` checks existing rows with a query run as the owner, so `FORCE ROW LEVEL SECURITY` on the referenced table applies to it (ordinary foreign-key checks on writes are not affected). drizzle-kit 0.31.11 emits `ADD CONSTRAINT … UNIQUE` on existing tables after the foreign keys that reference it | failed migration run, then integration tests | P2-T04 | 2026-12-21 | ✅ |
 | V34 | drizzle-orm 0.45.4 `numeric({ mode: "bigint" })` reads and writes `NUMERIC(39,0)` exactly up to 2^127−1 | integration test `chain-tables.test.ts` | P2-T04 | 2026-12-21 | ✅ |
+| V35 | drizzle-orm 0.45.4 lists **every column** in an `INSERT` (missing values become `default`), so column-level `INSERT` grants cannot be used; columns declared with `generatedAlwaysAs` are left out of inserts and read back normally | integration tests `platform-tables.test.ts` | P2-T06 | 2026-12-22 | ✅ |
+| V36 | PostgreSQL 18: a `CHECK` constraint **passes when its expression is NULL**, so `col ~ 'pattern'` on a nullable column accepts NULL. Write `coalesce(col, '') ~ …` or `col IS NOT NULL AND …` | integration test `platform-tables.test.ts` (caught `exceptions_resolution_check` accepting a missing note) | P2-T06 | 2026-12-22 | ✅ |
 
 ## Open items (to close in P0 or later)
 
@@ -54,6 +56,6 @@
 | O8 | `Asset#contractId(networkPassphrase)` name and behaviour in SDK 17.5 | P0-T04 · ✅ closed (V15) |
 | O9 | Recommended Rust Wasm target for soroban-sdk 30 | P0-T05 · ✅ closed (V24) |
 | O10 | Better Auth org plugin custom roles / access control in 1.7.x | P5-T02 |
-| O13 | Which database role Better Auth uses: `organizations` is under RLS and `centrava_app` can only read its own, but sign-in and organization creation run before a tenant is known (likely a separate `centrava_auth` role) | P5-T02 |
+| O13 | Which database role Better Auth uses: `organizations` is under RLS and `centrava_app` can only read its own, but sign-in and organization creation run before a tenant is known (likely a separate `centrava_auth` role). The same applies to **API key verification**: it must read `api_keys.secret_hash` by prefix before the tenant is known, and no current role can (P2-T06) | P5-T02, P5-T03 |
 | O11 | Stellar quickstart local RPC URL/port and CI suitability | P1-T06 · ✅ closed (V25); CI use confirmed when the chain integration job lands (P3-T09) |
 | O12 | pnpm option for minimum package release age (supply-chain delay) | P1-T01 · ✅ closed (V26): `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` |

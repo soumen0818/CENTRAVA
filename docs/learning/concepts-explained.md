@@ -144,6 +144,16 @@ when rows change. Ours refuses every edit and delete in the ledger, even by the 
 Another trigger waits until `COMMIT` and then checks that the entry sums to zero and has exactly
 the number of postings it announced. It must wait, because the two sides are written one after
 the other.
+The same rule protects other records: the audit log, the exception trail, published events and
+finished reconciliation results. A reconciliation run may still change while it is running, and
+is frozen the moment it finishes.
+
+### Generated columns
+**What:** a column whose value the database computes from other columns in the same row. Nobody
+can write it, not even a buggy program.
+**Example from Centrava:** a reconciliation result stores the on-chain balance and the ledger
+balances. The database itself computes the difference and decides "matched" or "discrepancy".
+So a bug in our worker can never store "matched" next to numbers that disagree.
 
 ---
 
@@ -178,6 +188,9 @@ says "this value must look like this".
 RLS does not cover foreign keys, so our keys include the organization and environment. And a
 routing ID can never be given to a second customer, even after the first address is disabled:
 an old payment link would otherwise credit the wrong person.
+**A trap we hit:** in SQL, "unknown" (NULL) is neither true nor false, and a check constraint lets
+"unknown" through. So "the note must contain text" accepted a note that was missing entirely.
+A test caught it; the rule now treats a missing note as empty text.
 
 ### Database migrations
 **What:** numbered SQL files that change the database step by step (add a table, add a column).

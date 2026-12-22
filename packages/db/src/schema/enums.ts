@@ -95,3 +95,46 @@ export const journalEntryType = pgEnum("journal_entry_type", [
 ]);
 
 export const actorType = pgEnum("actor_type", ["system", "user", "api_key"]);
+
+export const exceptionType = pgEnum("exception_type", [
+  "unmatched_deposit",
+  "unsupported_asset",
+  "decode_failed",
+  "indexer_gap",
+  "indexer_reset",
+  "reconciliation_discrepancy",
+  "posting_failed",
+  "webhook_dead_letter",
+  "replay_divergence",
+  "clawback",
+]);
+export const exceptionSeverity = pgEnum("exception_severity", ["info", "warning", "critical"]);
+export const exceptionStatus = pgEnum("exception_status", ["open", "investigating", "resolved", "dismissed"]);
+export const exceptionAction = pgEnum("exception_action", ["opened", "commented", "status_changed", "linked"]);
+
+export const reconciliationRunStatus = pgEnum("reconciliation_run_status", [
+  "running",
+  "matched",
+  "discrepancy",
+  "incomplete",
+  "failed",
+]);
+export const reconciliationItemStatus = pgEnum("reconciliation_item_status", ["matched", "discrepancy"]);
+
+/** `archived` is what `DELETE /v1/webhook-endpoints/{id}` sets: the delivery log stays. */
+export const webhookEndpointStatus = pgEnum("webhook_endpoint_status", [
+  "enabled",
+  "disabled",
+  "auto_disabled",
+  "archived",
+]);
+/** `failed`: a 4xx answer that is not retried automatically, but can be retried by hand. */
+export const webhookDeliveryStatus = pgEnum("webhook_delivery_status", [
+  "pending",
+  "succeeded",
+  "failed_retrying",
+  "failed",
+  "dead",
+]);
+
+export const idempotencyStatus = pgEnum("idempotency_status", ["in_progress", "completed"]);

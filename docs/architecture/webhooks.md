@@ -118,6 +118,10 @@ We follow the open [Standard Webhooks](https://www.standardwebhooks.com/) specif
 Manual actions (permission `webhooks:write`): retry one delivery, retry all failed deliveries for
 an endpoint in a time range, and send a test event (`ping`).
 
+Deleting an endpoint sets its status to `archived` instead of removing the row: its deliveries
+and attempts stay in the delivery log, and no new deliveries are created for it. An archived
+endpoint cannot be re-enabled; create a new one instead.
+
 ## 6. SSRF protection (mandatory)
 
 User-supplied URLs let an attacker try to make *our* servers call internal services. Controls:
