@@ -5,7 +5,7 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01). Next: ingest TX1 (P4-T02) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02). Next: gap and reset detection (P4-T03) ([plan](../../docs/plan/implementation-plan.md)) |
 | **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 
@@ -21,7 +21,14 @@ check (every 10 s). `SIGTERM` releases the leases first, so a standby takes over
 | `src/streams/stream-manager.ts` | ensures the network's first stream, starts the supervisor, logs lease events |
 | `src/streams/streams.module.ts` | Nest wiring: starts on bootstrap, stops (releasing leases) on shutdown. Only `main.ts` enables it (`AppModule.register(env, { streams: true })`), so HTTP tests need no database |
 
-Until ingestion lands (P4-T02), a leased stream is only held.
+## Ingest (Stage 1)
+
+`src/ingest/ingest-worker.ts` runs each leased stream: fetch the next page of events for the
+watched destinations (`RpcEventSource`), then store events and cursor together in one transaction
+(`storePage`), which also notifies the processor. A new stream starts at the oldest ledger the RPC
+still keeps. A crash before the commit means the page is fetched again; after it, nothing is
+lost; repeated events never create duplicates. At startup the indexer checks that every RPC is on
+the configured network and protocol, and refuses to start otherwise.
 
 ## Scripts
 

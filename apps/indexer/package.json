@@ -16,6 +16,7 @@
     "@centrava/core": "workspace:*",
     "@centrava/db": "workspace:*",
     "@centrava/observability": "workspace:*",
+    "@centrava/stellar": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

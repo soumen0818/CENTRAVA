@@ -1,6 +1,8 @@
 import type { StreamRow, StreamSupervisorOptions } from "@centrava/db";
 import { describe, expect, it } from "vitest";
-import { holdWorker, StreamManager, type StreamManagerDeps, type StreamStore } from "./stream-manager.js";
+import { StreamManager, type StreamManagerDeps, type StreamStore } from "./stream-manager.js";
+
+const holdWorker = async () => undefined;
 
 /** A fake stream store that records what the manager asked for. */
 function fakeStore(options: { unreachable?: boolean } = {}) {
@@ -125,23 +127,5 @@ describe("StreamManager", () => {
       ["info", "stream released"],
     ]);
     expect(JSON.stringify(lines)).not.toContain("centrava_system:x");
-  });
-});
-
-describe("holdWorker", () => {
-  it("holds the stream until the signal aborts", async () => {
-    const controller = new AbortController();
-    let done = false;
-    const running = holdWorker({} as StreamRow, controller.signal).then(() => {
-      done = true;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(done).toBe(false);
-    controller.abort();
-    await running;
-    expect(done).toBe(true);
-    const already = new AbortController();
-    already.abort();
-    await holdWorker({} as StreamRow, already.signal);
   });
 });

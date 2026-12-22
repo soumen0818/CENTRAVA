@@ -52,6 +52,26 @@ Properties:
 - Stage 1 does **not** decode business meaning. It only checks that the event is well-formed
   enough to store. This keeps ingestion simple and fast.
 
+Implemented in P4-T02: TX1 is `storePage` in `@centrava/db` (events inserted in chunks of 500 with
+`ON CONFLICT DO NOTHING`, the optimistic cursor update also requires `status = 'running'`, and
+`pg_notify('chain_events', <stream id>)` runs inside the transaction, so it is delivered only on
+commit). If the cursor or status no longer match, the whole transaction rolls back and the worker
+stops (`cursor_moved`: another instance is ahead; `not_running`: halted). The loop is
+`apps/indexer/src/ingest/ingest-worker.ts`:
+- A new stream (no cursor) starts at the **oldest ledger the RPC still keeps**, so nothing that
+  can still be fetched is missed. Afterwards it always continues from the stored cursor.
+- After each fetch it checks the lease signal: a worker whose lease was lost never writes.
+- It fetches again at once until caught up (the RPC scans at most 10,000 ledgers per call), then
+  polls every 2 s. A page that changes nothing (no events, same cursor) is not written; while new
+  ledgers close the cursor still moves, one small update per poll, which keeps the lag measurable.
+- Source errors (after the source's retries) end the worker; the supervisor releases the stream
+  and retries after its cool-down. Halting on a retention gap or reset comes with P4-T03.
+- Which destinations a stream watches is, for now, the network epoch's active destinations, oldest
+  first, five per group, read before every fetch. **Open for P4-T04:** a destination added while
+  the cursor is already ahead must be caught up from the ledger it was registered at (otherwise
+  payments between its registration and the next fetch could be missed); P4-T04 also creates the
+  groups beyond 0 and refreshes on change.
+
 ### Stage 2 — Process (TX2)
 
 The processor claims unprocessed chain events **in chain order** (`ORDER BY ledger, event_id`)

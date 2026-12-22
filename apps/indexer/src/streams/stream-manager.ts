@@ -121,13 +121,3 @@ export class StreamManager {
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
-
-/**
- * Until ingestion lands (plan P4-T02), a leased stream is only held: nothing is read or written.
- * Holding it already proves the lease and takeover behaviour in a running deployment.
- */
-export const holdWorker: StreamWorker = (_stream, signal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) resolve();
-    else signal.addEventListener("abort", () => resolve(), { once: true });
-  });

@@ -1,3 +1,14 @@
+export {
+  CHAIN_EVENTS_CHANNEL,
+  loadWatchedDestinations,
+  type PageEvent,
+  type PageToStore,
+  readStreamPosition,
+  type StorePageOptions,
+  type StorePageResult,
+  type StreamKey,
+  storePage,
+} from "./indexer/ingest.js";
 export { StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
 export {
   StreamSupervisor,
