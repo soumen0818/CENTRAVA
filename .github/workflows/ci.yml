@@ -32,11 +32,6 @@ jobs:
     name: Contracts (Rust)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      # stellar-cli builds soroban-sdk 30 contracts. Pinned, and the archive is checked against the
-      # digest GitHub publishes for the release asset (verification log V24, V44).
-      STELLAR_CLI_VERSION: 30.0.1
-      STELLAR_CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,17 +39,43 @@ jobs:
       - name: Install the Rust toolchain from contracts/rust-toolchain.toml
         working-directory: contracts
         run: rustup toolchain install
-      - name: Install stellar-cli (pinned, checksum verified)
-        run: |
-          archive="$RUNNER_TEMP/stellar-cli.tar.gz"
-          curl -fsSL -o "$archive" \
-            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${STELLAR_CLI_SHA256}  ${archive}" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$archive" -C "$HOME/.local/bin" stellar
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Lint, build and test the contracts
+      - uses: ./.github/actions/stellar-cli
+      - name: Lint, build, test and verify the contracts (reproducible build)
         run: scripts/contracts.sh all
+
+  chain-integration:
+    name: Chain integration (local network)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install the Rust toolchain from contracts/rust-toolchain.toml
+        working-directory: contracts
+        run: rustup toolchain install
+      - uses: ./.github/actions/stellar-cli
+      # Same digest-pinned image as infra/compose (one source of truth). Service containers cannot
+      # take the `--local` arguments, so it is started here.
+      - name: Start the local Stellar network
+        run: |
+          image="$(grep -oE 'stellar/quickstart:[^ ]+@sha256:[0-9a-f]{64}' infra/compose/docker-compose.yml)"
+          docker run -d --name stellar -p 127.0.0.1:8000:8000 "$image" --local --enable core,rpc
+          for _ in $(seq 90); do
+            if curl -fsS -X POST -H 'content-type: application/json' \
+              -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://localhost:8000/rpc | grep -q '"status":"healthy"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs --tail 100 stellar
+          exit 1
+      - name: Deploy the vault, pay W addresses, fetch and decode the events
+        run: pnpm test:chain
+      - name: Network logs (on failure)
+        if: failure()
+        run: docker logs --tail 200 stellar
 
   integration-db:
     name: Integration tests (PostgreSQL)

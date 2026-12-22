@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo",
-    "deploy-vault": "node dist/cli/deploy-vault.js"
+    "deploy-vault": "node dist/cli/deploy-vault.js",
+    "test:chain": "vitest run --config vitest.chain.config.ts"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",

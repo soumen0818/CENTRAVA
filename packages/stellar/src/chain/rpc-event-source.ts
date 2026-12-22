@@ -113,6 +113,8 @@ function storedEvent(raw: unknown): RawChainEvent | string {
   if (typeof operationIndex !== "number" || !Number.isSafeInteger(operationIndex) || operationIndex < 0) {
     return "an event operation index is malformed";
   }
+  // TOID = ledger << 32 | tx << 12 | op, with op counted from 0 (V46).
+  if (Number(BigInt(match[1]) & 0xfffn) !== operationIndex) return "an event operation index does not match its ID";
   if (typeof type !== "string" || typeof ledgerClosedAt !== "string" || typeof contractId !== "string") {
     return "an event is missing type, close time or contract";
   }

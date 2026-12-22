@@ -125,6 +125,7 @@ describe("answer checks", () => {
     await expectInvalid(first((e) => Object.assign(e, { ledger: (e["ledger"] as number) + 1 })));
     await expectInvalid(first((e) => Object.assign(e, { txHash: "ABC" })));
     await expectInvalid(first((e) => Object.assign(e, { operationIndex: -1 })));
+    await expectInvalid(first((e) => Object.assign(e, { operationIndex: 1 }))); // the ID says operation 0
     await expectInvalid(first((e) => Object.assign(e, { value: 5 })));
     await expectInvalid(first((e) => Object.assign(e, { topic: [1] })));
     await expectInvalid(first((e) => Object.assign(e, { contractId: undefined })));

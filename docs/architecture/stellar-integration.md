@@ -220,9 +220,10 @@ never throws.
 - Old decoder versions stay in the codebase so historical events re-decode identically (spec §5.5).
   `decodeEvent(raw, version)` dispatches by version; a released version's behaviour is never
   edited.
-- Open: every P0 event was at operation index 0, so whether the TOID's operation part counts from
-  0 or 1 is unconfirmed; the decoder only cross-checks the ledger part (verification log O14,
-  confirm in P3-T09 with a multi-operation transaction).
+- The TOID's operation part counts from 0 and equals `operationIndex` (confirmed with a
+  three-operation transaction on the local network, V46; O14 closed). `RpcEventSource` rejects an
+  event whose `operationIndex` does not match its ID; decoder v1 checks only the ledger part and is
+  left unchanged (released versions are never edited).
 
 ### 4.2 Security rule: only trust allow-listed contracts
 

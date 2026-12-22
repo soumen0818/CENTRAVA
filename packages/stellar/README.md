@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08). Next: local-network integration test (P3-T09) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09). Next: publish-ready packaging (P3-T10) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -104,3 +104,4 @@ const { value: row } = await allocateRoutingId(async (routingId) => {
 | `pnpm build` | compiles `src/` to `dist/` (ESM + type declarations) |
 | `pnpm typecheck` | type-checks sources and tests |
 | `pnpm test` | runs unit tests with Vitest |
+| `pnpm test:chain` | chain integration test against the local network (`test/integration/`; from the root, `pnpm test:chain` also builds the vault) |

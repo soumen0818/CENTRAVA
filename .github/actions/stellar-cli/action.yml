@@ -1,0 +1,27 @@
+name: Install stellar-cli
+description: >-
+  Installs a pinned stellar-cli release, checked against the SHA-256 digest GitHub publishes for the
+  release asset (verification log V24, V44). Used by the contract and chain jobs.
+inputs:
+  version:
+    description: stellar-cli version
+    default: 30.0.1
+  sha256:
+    description: SHA-256 of stellar-cli-<version>-x86_64-unknown-linux-gnu.tar.gz
+    default: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+runs:
+  using: composite
+  steps:
+    - name: Download, verify and install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA256: ${{ inputs.sha256 }}
+      run: |
+        archive="$RUNNER_TEMP/stellar-cli.tar.gz"
+        curl -fsSL -o "$archive" \
+          "https://github.com/stellar/stellar-cli/releases/download/v${VERSION}/stellar-cli-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+        echo "${SHA256}  ${archive}" | sha256sum -c -
+        mkdir -p "$HOME/.local/bin"
+        tar -xzf "$archive" -C "$HOME/.local/bin" stellar
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"

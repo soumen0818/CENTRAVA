@@ -48,6 +48,15 @@ kept. Run with `pnpm contracts:test`; CI job "Contracts (Rust)" also runs rustfm
 - Unknown routing ID → unmatched + suspense posting + exception.
 - Replay the same range → no duplicates (DB counts unchanged).
 - Restart mid-stream → identical final state.
+- **Chain integration (P3-T09, done):** `packages/stellar/test/integration/local-network.test.ts`
+  against a real quickstart network. Deploys the vault with the `stellar:deploy-vault` logic and a
+  real stellar-cli (throwaway config directory), pays SAC transfers to W addresses for a random
+  routing ID, 1001 and 2^63−1 plus a plain payment, withdraws to an M address as the operator,
+  then fetches with `RpcEventSource` and decodes: every routing ID, amount, sender, emitting SAC
+  and the vault's on-chain balance must match. A classic three-operation payment with MEMO_ID to a
+  G destination checks memo routing and the TOID operation bits. `pnpm test:chain` (needs
+  `pnpm dev:infra`); CI job "Chain integration (local network)" starts the digest-pinned
+  quickstart image from `infra/compose`.
 
 ### 2.3 Backend (spec §17.3)
 - **Cross-tenant suite:** for every endpoint, create resources in org A and access them with
