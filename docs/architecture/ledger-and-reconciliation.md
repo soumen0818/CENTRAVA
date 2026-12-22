@@ -112,16 +112,23 @@ messages. The database is the final guard.
 
 ### 6.1 What it proves
 
-For each `(destination D, asset A)` at a snapshot ledger `L`:
+At a snapshot ledger `L`, R1 is checked for each `(destination D, asset A)` in the run's scope,
+and R2 for each asset `A` over **all** of the tenant's accounts in that asset:
 
 | Check | Equation | Catches |
 |---|---|---|
 | **R1 Chain ↔ ledger** | `onchain_balance(D, A, L) == balance(vault_holdings(D, A), ≤ L)` | missed or duplicated events, decoder bugs, fake-event leakage, indexer gaps |
-| **R2 Accounting identity** | `balance(vault_holdings) == −(Σ customer_liability + suspense) − unclassified_outflow` (at ≤ L) | ledger corruption, posting bugs, tampering |
+| **R2 Accounting identity** | `Σ_D vault_holdings == −(Σ_C customer_liability + Σ_D suspense) − Σ_D unclassified_outflow − treasury_out` (at ≤ L), i.e. all account balances of asset A sum to zero | ledger corruption, posting bugs, tampering |
 | **R3 Sanity** | no customer liability with a debit balance (customer "owes" funds); suspense and unclassified outflow age below threshold | over-attribution, forgotten investigations |
 
 R2 holds automatically if every entry balances. It is still checked, because it proves the
 database constraints actually worked. Cheap insurance.
+
+R2 is per asset, not per destination. A customer's liability account is shared by all
+destinations (a customer can have addresses at several vaults), so with two vaults no single
+vault's holdings equal "all customer liabilities". An earlier version of this document wrote R2
+per destination; that only works for an organization with one destination per asset (corrected
+in P2-T07).
 
 ### 6.2 Algorithm (snapshot consistency)
 
@@ -129,8 +136,9 @@ database constraints actually worked. Cheap insurance.
 1. read on-chain balance B via SAC.balance(D) simulation → returns latestLedger L
 2. wait until indexer processed_ledger(network) ≥ L     (timeout → run status 'incomplete')
 3. ledger side: Lv = balance(vault_holdings(D,A), ≤ L), plus components for R2/R3
-4. persist reconciliation_items: {D, A, L, onchain=B, ledger=Lv, diff=B−Lv, components…, status}
-5. diff ≠ 0 → status 'discrepancy' + exception(reconciliation_discrepancy, linked item)
+4. persist reconciliation_items: {D, A, L, onchain=B, ledger=Lv, diff=B−Lv, status}
+   and, per asset, the account totals for R2 and the R3 flags
+5. diff ≠ 0 or R2 fails → status 'discrepancy' + exception(reconciliation_discrepancy, linked item)
 6. mark deposits/outflows with ledger_seq ≤ L in a 'matched' item as reconciled (set-based update)
 ```
 
@@ -155,18 +163,26 @@ Tolerance is **zero**: integer units must match exactly.
 
 ## 7. The `packages/ledger` module
 
-Pure TypeScript, no I/O:
+Pure TypeScript, no I/O ([README](../../packages/ledger/README.md)):
 
 ```ts
-type Posting = { accountKey: AccountKey; assetId: AssetId; amount: bigint };
-type JournalEntryDraft = { type: EntryType; source: { type: string; id: string }; postings: Posting[]; ledgerSeq: number; actor: Actor; reason?: string };
+type AccountKey = { type: "vault_holdings" | "suspense" | "unclassified_outflow"; destinationId }
+                | { type: "customer_liability"; customerId } | { type: "treasury_out" };
+type Posting = { account: AccountKey; assetId: Uuid; amount: RawAmount };
+type JournalEntryDraft = { type; source: { type; id }; ledgerSeq; actor; reason?; approvedBy?;
+                           reversesEntryId?; postings: Posting[] };
 
-function buildDepositCredit(d: DepositFacts): JournalEntryDraft;
-function buildDepositSuspense(d: DepositFacts): JournalEntryDraft;
-function buildOutflow(o: OutflowFacts): JournalEntryDraft;
-function assertBalanced(e: JournalEntryDraft): void;   // throws LedgerInvariantError
-function reconcile(input: ReconInput): ReconResult;    // R1–R3 as pure function
+buildDepositCredit(facts) / buildDepositSuspense / buildOutflow / buildInternalTransfer
+buildManualAttribution / buildOutflowClassification / buildTreasuryClassification   // Beta
+buildReversal(original, facts)          // exact negation; never for chain-derived entries
+assertBalanced(draft)                   // throws DomainError("invariant_violation", details.rule)
+assertReverses(reversal, original)
+balancesOf(lines, asOfLedger?) / balanceOf / totalsByType
+reconcile(input): ReconcileResult       // R1 per destination, R2 per asset, R3 flags
 ```
 
-The DB layer (`packages/db`) persists drafts. Property-based tests (fast-check) generate random
-event sequences and assert invariants. See testing-strategy.
+Builders call `assertBalanced` before returning. The DB layer (`packages/db`) persists drafts and
+calls `assertReverses` before storing a reversal. Property-based tests (fast-check) generate
+random chain event sequences against an independent model of the chain and check that every
+entry balances, that accounts sum to zero per asset, that reconciliation matches the chain, and
+that a missed or duplicated event is always caught by R1. See testing-strategy.

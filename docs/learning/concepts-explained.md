@@ -135,6 +135,9 @@ holds" versus "what our ledger says the vault holds".
 **Analogy:** checking your bank statement against your own spending notes.
 **Why "at a ledger snapshot":** both numbers must describe the *same moment*, or they will differ
 just because a new deposit arrived in between.
+**Two checks, two scopes:** R1 compares each vault with the chain. R2 checks that our own books
+add up to zero, for each token across the whole organization. It cannot be done vault by vault,
+because one customer can pay into several vaults: Alice's balance is not "inside" any one of them.
 
 ### Append-only / immutable ledger
 **What:** we never edit or delete past entries. To fix a mistake, we add a new correcting entry.
@@ -257,6 +260,9 @@ time-ordered, which keeps database indexes fast and makes sorting by creation na
 **What:** instead of writing a few example tests, you describe a *rule* ("the books always
 balance") and the tool generates thousands of random cases trying to break it.
 **Why:** finds edge cases humans never think of. Ideal for ledgers and idempotency.
+**How we know the ledger is right:** the test keeps its own simple copy of "what the chain
+holds" and checks that reconciliation agrees with it. It also deletes or repeats one random
+event and checks that reconciliation *always* notices.
 
 ### Testcontainers
 **What:** tests start a real Postgres in Docker, so we test real constraints, triggers and RLS,
