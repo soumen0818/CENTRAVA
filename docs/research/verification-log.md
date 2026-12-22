@@ -41,6 +41,7 @@
 | V34 | drizzle-orm 0.45.4 `numeric({ mode: "bigint" })` reads and writes `NUMERIC(39,0)` exactly up to 2^127−1 | integration test `chain-tables.test.ts` | P2-T04 | 2026-12-21 | ✅ |
 | V35 | drizzle-orm 0.45.4 lists **every column** in an `INSERT` (missing values become `default`), so column-level `INSERT` grants cannot be used; columns declared with `generatedAlwaysAs` are left out of inserts and read back normally | integration tests `platform-tables.test.ts` | P2-T06 | 2026-12-22 | ✅ |
 | V36 | PostgreSQL 18: a `CHECK` constraint **passes when its expression is NULL**, so `col ~ 'pattern'` on a nullable column accepts NULL. Write `coalesce(col, '') ~ …` or `col IS NOT NULL AND …` | integration test `platform-tables.test.ts` (caught `exceptions_resolution_check` accepting a missing note) | P2-T06 | 2026-12-22 | ✅ |
+| V37 | PostgreSQL 18, READ COMMITTED: two transactions that insert the same new unique keys with `INSERT … ON CONFLICT DO NOTHING` in **different row orders** deadlock (`40P01`); in the **same (sorted) order** the second waits and then skips. A following `SELECT` sees the other transaction's row | integration test `ledger-persistence.test.ts` (deadlocked 3/3 runs without sorting, 0/3 with) | P2-T08 | 2026-12-22 | ✅ |
 
 ## Open items (to close in P0 or later)
 

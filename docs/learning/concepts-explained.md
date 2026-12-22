@@ -102,6 +102,15 @@ deduplicate by event ID. This is the industry standard (Stripe, GitHub, Shopify)
 **Why:** avoids hammering a broken server, and the randomness stops many retries from hitting it
 at the same second.
 
+### Deadlock
+**What:** two transactions each hold something the other needs, so both wait forever. Postgres
+notices and cancels one of them.
+**Analogy:** two people in a narrow corridor, each waiting for the other to step back.
+**How Centrava avoids it:** when two deposits arrive at once and both need to create the same new
+ledger accounts, they always create them in the same (alphabetical) order. The second one simply
+waits for the first, like people queueing on the same side. A test sends transfers in both
+directions at once to prove it.
+
 ### Advisory lock / lease
 **What:** a lightweight lock in Postgres that only one process can hold.
 **Why:** guarantees only one indexer instance reads a stream at a time. If it dies, its lock is

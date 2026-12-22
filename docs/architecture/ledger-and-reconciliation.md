@@ -97,6 +97,9 @@ messages. The database is the final guard.
 
 ## 5. Balance queries
 
+Persistence lives in `packages/db` (`postJournalEntry`, `balanceOf`): see its
+[README](../../packages/db/README.md#ledger).
+
 - `balance(account, asOfLedger?) = SUM(amount) WHERE account_id = ? [AND ledger_seq <= ?]`
   (for credit-normal accounts, display `−SUM`).
 - Index: `(account_id, ledger_seq)`, which is sufficient for MVP volumes.

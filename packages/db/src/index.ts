@@ -1,3 +1,4 @@
+export { balanceOf, loadJournalEntry, type PostedEntry, postJournalEntry } from "./ledger.js";
 export {
   checkMigrationFolder,
   MIGRATIONS_FOLDER,

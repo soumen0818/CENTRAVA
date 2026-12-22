@@ -83,7 +83,7 @@ packages/core → imports nothing internal
 packages/ledger → core                            (no db, no I/O)
 packages/stellar → core                           (+ @stellar/stellar-sdk)
 packages/schemas → core
-packages/db   → core, ledger (types only)
+packages/db   → core, ledger (types and its pure checks)
 packages/ui   → core (formatting)                 (never db, stellar, or node-only modules)
 apps/web      → ui, schemas (types), core         (never db, ledger, stellar server code)
 ```

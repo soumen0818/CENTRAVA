@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06). Next: ledger persistence helpers (P2-T08) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08). Next: seeds (P2-T09) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -17,11 +17,35 @@ the tenant transaction helpers (row-level security context).
 | `createSystemDatabase(options)` → `{ systemTx, ping, close }` | indexer, worker | Connects as `centrava_system` (`BYPASSRLS`), for processing that spans all tenants. |
 | `runMigrations(url)`, `checkMigrationFolder()`, `MigrationError`, `MIGRATIONS_FOLDER` | `pnpm db:migrate` | See [Migrations](#migrations). |
 | `schema` | everyone | Drizzle table and enum definitions. |
+| `postJournalEntry(tx, tenant, draft)` → `{ entryId, accountIds }` | indexer, worker | Stores a draft from `@centrava/ledger`; see [Ledger](#ledger). Needs `systemTx`. |
+| `balanceOf(tx, tenant, account, assetId, asOfLedger?)` | everyone | Signed balance (debit +, credit −); 0 for an account never posted to. |
+| `loadJournalEntry(tx, tenant, entryId)` | worker | A stored entry with its postings, e.g. for `buildReversal`. |
 | types `TenantPrincipal`, `Environment`, `Tx`, `Database`, `PoolOptions`; `ENVIRONMENTS` | everyone | |
 
 Pool defaults: 10 connections, `statement_timeout` 30 s, `idle_in_transaction_session_timeout`
 60 s, connect timeout 10 s. Pass `applicationName` so connections are recognisable in
 `pg_stat_activity`.
+
+## Ledger
+
+```ts
+import { buildDepositCredit } from "@centrava/ledger";
+import { postJournalEntry } from "@centrava/db";
+
+await db.systemTx(async (tx) => {
+  // … insert the deposit first: a replayed event stops at its unique key …
+  await postJournalEntry(tx, tenant, buildDepositCredit({ depositId, destinationId, customerId, assetId, amount, ledgerSeq }));
+});
+```
+
+- The draft is checked again before anything is written (`assertBalanced`; a reversal is
+  compared with the stored original), and the database checks balance at `COMMIT`.
+- Accounts are created at their first posting. Rows are inserted in sorted order with
+  `ON CONFLICT DO NOTHING`, so parallel transactions creating the same accounts wait for each
+  other instead of deadlocking (V37). A test runs transfers in both directions between new vaults
+  at once to prove it.
+- A second entry for the same chain event, or a second reversal, throws
+  `DomainError("conflict")`; the transaction must then be rolled back.
 
 ## Tenant transactions
 
