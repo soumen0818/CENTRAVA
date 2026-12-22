@@ -138,7 +138,7 @@ committed).
 | P2-T07 ✅ | `packages/ledger`: account keys, entry builders (deposit_credit, deposit_suspense, outflow_detected, internal_transfer), `assertBalanced`, balance math, `reconcile()` pure function (R1–R3) | P2-T01 | fast-check: random event sequences → Σ postings = 0 per asset; R2 always holds; worked example from ledger doc reproduces exactly |
 | P2-T08 ✅ | Ledger persistence in `packages/db`: `postJournalEntry(tx, draft)`, lazy account creation (unique scope), `balanceOf(account, asOfLedger?)` | T05, T07 | concurrent posting test (10 parallel tx) → correct balances, no deadlocks |
 | P2-T09 ✅ | Seeds: demo org with clearly labelled sample data; test factories | T03–T06 | `pnpm db:seed` idempotent |
-| P2-T10 | Migration CI job: apply all migrations to a fresh DB + previous release snapshot | T03–T06 | runs in CI |
+| P2-T10 ✅ | Migration CI job: apply all migrations to a fresh DB + previous release snapshot | T03–T06 | runs in CI |
 
 **Exit:** all schema, RLS, constraint and ledger tests green.
 

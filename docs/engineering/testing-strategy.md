@@ -97,6 +97,7 @@ ci.yml (on PR + main)
 ├── setup (pnpm cache, turbo cache)
 ├── lint + typecheck + unit + property         ← fast lane, required
 ├── integration-db (Testcontainers)            ← required
+├── migrations (fresh DB, drift, upgrade from previous version with seed data) ← required
 ├── integration-chain (stellar quickstart)     ← required when stellar/indexer/contracts change
 ├── api-e2e (+ cross-tenant suite)             ← required
 ├── web-e2e smoke (Playwright + axe)           ← required

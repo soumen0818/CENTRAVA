@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09). Next: migration CI job (P2-T10) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09), migration CI job (P2-T10) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -112,6 +112,10 @@ Migrations are plain SQL files in [`migrations/`](migrations), applied in order 
 Rules:
 - **Never edit or delete a migration that has been applied anywhere.** Fix mistakes with a new
   migration. The runner refuses to run if an applied file has changed.
+- CI's `migrations` job (`scripts/check-migrations.sh`) applies every migration to a fresh
+  database, fails if `src/schema` has changes with no migration, and upgrades a seeded database
+  of the previous version (pull request base, latest release or previous commit). The upgraded
+  schema must equal the fresh one, and an edited migration fails the upgrade.
 - Always read the generated SQL before committing it.
 - Separate statements in custom migrations with `--> statement-breakpoint`.
 - Each new table gets explicit `GRANT`s to the roles that need it (no default privileges), and

@@ -40,6 +40,42 @@ jobs:
       # Testcontainers starts the same digest-pinned postgres image as infra/compose.
       - run: pnpm test:integration
 
+  migrations:
+    name: Migrations (fresh and upgrade)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The upgrade check checks out an earlier version and reads release tags.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Upgrade from what main has (pull requests), else from the latest release, else from the
+      # previous commit (until the first release exists).
+      - name: Choose the version to upgrade from
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base="$PR_BASE"
+          elif tag="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null)"; then
+            base="$tag"
+          elif [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            base="$(git rev-parse HEAD^)"
+          fi
+          echo "Upgrading from $base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - name: Fresh database, schema drift, upgrade with seed data
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: scripts/check-migrations.sh "$BASE"
+
   commit-messages:
     name: Commit messages (Conventional Commits)
     if: github.event_name == 'pull_request'

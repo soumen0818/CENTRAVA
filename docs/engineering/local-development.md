@@ -122,6 +122,7 @@ To use testnet, set in `.env`:
 | Reset local state | `pnpm dev:reset` (deletes the database volume; the Stellar network always restarts fresh) |
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
 | DB integration tests | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
+| Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
 | E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
 | Apply migrations | `pnpm db:migrate` |
 | New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate`. For SQL Drizzle cannot express (functions, RLS policies, triggers, grants): `pnpm db:new-migration --name=<what-it-does>` |

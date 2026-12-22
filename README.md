@@ -163,7 +163,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 |---|---|---|
 | **P0** | Protocol proof on Stellar Testnet (GO / NO-GO) | ✅ Done ([report](docs/research/p0-report.md)) |
 | **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
-| **P2** | Core domain: IDs, money, database, ledger | 🚧 In progress (P2-T01 to P2-T09 done) |
+| **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | Planned |
 | **P4** | Indexer | Planned |
 | **P5** | API | Planned |
@@ -193,7 +193,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 - Hardened Docker images, and CI with lint, module-boundary rules, secret scanning, CodeQL,
   OpenSSF Scorecard, commit-message and DCO checks.
 
-**Phase 2 so far:**
+**What Phase 2 built:**
 - Typed public IDs (`cus_01h…`, TypeID over UUIDv7) and exact integer money amounts (no floats,
   no rounding), tested against the official TypeID vectors and with property-based tests.
 - Database foundation: fixed database roles, tenant isolation by row-level security that
@@ -206,6 +206,14 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
   only once, only for an allow-listed asset, and only for the customer who owns the paid address.
 - Double-entry ledger tables: PostgreSQL refuses any entry that does not balance to zero, and
   nobody, not even the database owner, can edit, delete or extend an entry.
+- Platform tables: exceptions, reconciliation results, API keys, webhooks, idempotency keys and an
+  append-only audit log. No service can read an API key's secret hash, and the database itself
+  computes whether a reconciliation matched.
+- The ledger engine (`packages/ledger`): builders for every entry type, balance math and
+  reconciliation, proven with thousands of random histories against a model of the chain. Entries
+  are stored with accounts created on first use, without deadlocks under parallel load.
+- `pnpm db:seed` for a clearly labelled demo organization, and a CI job that applies every
+  migration to a fresh database and upgrades a seeded database from the previous version.
 
 Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 
