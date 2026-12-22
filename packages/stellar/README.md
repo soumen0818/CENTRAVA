@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02). Next: routing strategies and ID allocator (P3-T03) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03). Next: SAC ID derivation and asset verification (P3-T04) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -20,6 +20,11 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `encodeMuxedAccount(G…, id)` / `decodeMuxedAccount(M…)` | M addresses: account + 64-bit routing ID |
 | `parseAddress(a)`, `baseAddress(a)`, `addressKind(a)` | split or classify any G, M, C or W address; base is what token events carry in `to` |
 | `parseU64(text)`, `assertU64(id)`, `U64_MAX` | routing IDs between canonical decimal strings and `bigint` |
+| `randomRoutingId()` | a uniformly random routing ID in [1, 2^63−1] from the platform CSPRNG |
+| `allocateRoutingId(attempt)` | retries `attempt(id)` with fresh IDs while it reports `{ taken: true }`; `conflict` after 5 |
+| `isRoutingId(id)`, `assertRoutingId(id)`, `ROUTING_ID_MIN/MAX` | the allocation range, for IDs we store or encode |
+| `muxedContractStrategy` (MVP), `muxedAccountStrategy`, `memoIdStrategy` (beta) | turn a destination + routing ID into the `deposit_addresses` fields |
+| `routingStrategy(id)`, `availableStrategies({ includeBeta })` | look up strategies; beta ones only when asked |
 
 ```ts
 import { networkConfig, verifyNetwork } from "@centrava/stellar";
@@ -45,6 +50,19 @@ import { encodeMuxedContract, parseAddress } from "@centrava/stellar";
 
 const w = encodeMuxedContract(vaultContractId, 1001n); // "W…"
 parseAddress(w); // { kind: "muxed_contract", base: vaultContractId, id: 1001n }
+```
+
+### Giving a customer an address
+
+```ts
+import { allocateRoutingId, muxedContractStrategy } from "@centrava/stellar";
+
+const { value: row } = await allocateRoutingId(async (routingId) => {
+  const encoded = muxedContractStrategy.encode(destination, routingId); // W… + fields
+  // Your INSERT … ON CONFLICT DO NOTHING RETURNING *: undefined when the ID was already used.
+  const inserted = await insertDepositAddress({ ...encoded, customerId });
+  return inserted === undefined ? { taken: true } : { taken: false, value: inserted };
+});
 ```
 
 ## Scripts

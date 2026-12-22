@@ -150,7 +150,7 @@ committed).
 |---|---|---|---|
 | P3-T01 ✅ | `packages/stellar/network`: network config (passphrases, RPC URLs), startup check of `getNetwork` passphrase | P1 | mismatch → error (test with mock RPC) |
 | P3-T02 ✅ | `strkey`: wrappers over SDK (`encodeMuxedContractAddress`, `StrKey.decodeMuxedContract`, `extractBaseAddress`, M equivalents); bigint-only API | P0 | golden fixtures for ids 0, 1, 1001, 2^53+1, 2^63−1, 2^64−1; invalid checksum/version/length rejected |
-| P3-T03 | Routing strategies: `muxed_contract` (MVP) + interfaces for `muxed_account`, `memo_id`; random ID allocator (CSPRNG, range [1, 2^63−1]) | T02 | allocator distribution test; never returns 0 or > 2^63−1 |
+| P3-T03 ✅ | Routing strategies: `muxed_contract` (MVP) + interfaces for `muxed_account`, `memo_id`; random ID allocator (CSPRNG, range [1, 2^63−1]) | T02 | allocator distribution test; never returns 0 or > 2^63−1 |
 | P3-T04 | SAC ID derivation helper and asset verification (derived ID == contract ID) | P0-T04 | fixtures for XLM + CTEST on testnet and local |
 | P3-T05 | Event decoder v1 (`decodeEvent`): transfer/mint/burn/clawback; routing kinds u64/text/bytes/none; tolerant of 3 or 4 topics per P0 findings; returns ok/skip/error | P0-T07..T10 | 100 % of P0 fixtures decode to expected results (snapshot tests); malformed → error, no throw |
 | P3-T06 | `ChainSource` interface + `RpcEventSource` (getEvents, pagination, filter batching ≤ 5 filters, retries with backoff, `health()`) + `FakeChainSource` for tests (programmable gaps, duplicates, delays) | T01 | unit tests with recorded responses; fake supports all reliability scenarios |

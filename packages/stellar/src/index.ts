@@ -16,6 +16,31 @@ export {
   verifyNetwork,
 } from "./network.js";
 export {
+  type AllocateOptions,
+  allocateRoutingId,
+  assertRoutingId,
+  isRoutingId,
+  type RandomSource,
+  ROUTING_ID_MAX,
+  ROUTING_ID_MIN,
+  type RoutingIdAttempt,
+  randomRoutingId,
+  secureRandom,
+} from "./routing/routing-id.js";
+export {
+  availableStrategies,
+  type DestinationKind,
+  type EncodedDepositAddress,
+  memoIdStrategy,
+  muxedAccountStrategy,
+  muxedContractStrategy,
+  ROUTING_STRATEGY_IDS,
+  type RoutingDestination,
+  type RoutingStrategy,
+  type RoutingStrategyId,
+  routingStrategy,
+} from "./routing/strategy.js";
+export {
   type AddressErrorReason,
   type AddressKind,
   addressKind,

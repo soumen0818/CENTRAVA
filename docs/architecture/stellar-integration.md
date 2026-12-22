@@ -56,14 +56,19 @@ Implemented in `@centrava/stellar` (`networkConfig`, `verifyNetwork`):
 ### 3.1 Strategy interface
 
 ```ts
-// packages/stellar/src/routing/strategy.ts (sketch)
+// packages/stellar/src/routing/strategy.ts (P3-T03)
 export interface RoutingStrategy {
   readonly id: 'stellar.muxed_contract' | 'stellar.muxed_account' | 'stellar.memo_id';
+  readonly stage: 'mvp' | 'beta';               // only 'mvp' strategies are offered for now
   readonly encodingVersion: number;             // bump when encoding rules change
-  supportsDestination(d: Destination): boolean; // C… for W; G… for M/memo
-  encode(d: Destination, routingId: bigint): DepositInstructions;
-  // e.g. { address: 'W…' } or { address: 'G…', memo: { type: 'id', value: '…' } }
+  readonly destinationKind: 'vault_contract' | 'stellar_account';
+  supportsDestination(d: RoutingDestination): boolean; // C… for W; G… for M/memo
+  encode(d: RoutingDestination, routingId: bigint): EncodedDepositAddress;
+  // → the deposit_addresses fields: { strategy, routingId, encodedAddress: 'W…' | 'M…' | 'G…',
+  //   memoType: 'id' | null, memoValue: '<routingId>' | null, encodingVersion }
 }
+
+// AttributionKey is defined with the event decoder (P3-T05):
 
 export interface AttributionKey {               // produced by the event decoder
   baseAddress: string;                          // C… or G… (from the `to` topic)
@@ -74,6 +79,13 @@ export interface AttributionKey {               // produced by the event decoder
     | { kind: 'none' };
 }
 ```
+
+All three strategies are implemented and tested. Only `stellar.muxed_contract` (W) has stage
+`mvp`; `availableStrategies()` returns the beta ones (M, memo) only with `{ includeBeta: true }`,
+which stays off until the Beta (plan P11) proves classic payments to G… accounts end to end.
+`encode` output always satisfies the `deposit_addresses` CHECK constraints (tested as a property
+over the whole ID range). Strategies are frozen objects without `this`, so their methods can be
+passed around safely.
 
 Attribution is **strategy-independent**: look up `(destination by baseAddress, routing u64)` in
 `deposit_addresses`. This works because CAP-67 and CAP-84 normalise all routing methods into
@@ -122,7 +134,18 @@ Rules:
   single-character typo is rejected. If an SDK upgrade changes behaviour, these tests fail.
 - Allocation range is `[1, 2^63−1]`, chosen with crypto-secure randomness. ID `0` is reserved and
   never allocated. Collisions are retried; a unique index on `(destination_id, routing_id)` is the
-  final guard.
+  final guard. Implemented in `packages/stellar/src/routing/routing-id.ts` (P3-T03):
+  - `randomRoutingId()` reads 8 bytes from Web Crypto `getRandomValues`, clears the top bit
+    (exactly uniform over `[0, 2^63−1]`, no modulo bias) and draws again on `0`. A source that
+    returns zero 8 times in a row is treated as broken (`invariant_violation`).
+  - `allocateRoutingId(attempt)` calls `attempt(id)` (normally an `INSERT … ON CONFLICT DO
+    NOTHING`) with fresh IDs until one is not `taken`; after 5 attempts it throws
+    `DomainError("conflict")`. Errors from `attempt` are passed on, never retried as collisions.
+  - `assertRoutingId` is for IDs we store or encode. IDs read from events are never checked
+    against this range: any other u64 simply matches no customer (an unmatched deposit).
+  - Tests: 100,000 real draws are checked for range, no repeats, per-bit balance and a
+    chi-square over 64 buckets (each threshold fails a correct generator about once in a million
+    runs), plus scripted-byte tests for 0, 2^63 and 2^63−1.
 
 ### 3.3 Display rules (also in design-system)
 

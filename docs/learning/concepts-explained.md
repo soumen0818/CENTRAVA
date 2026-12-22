@@ -28,6 +28,17 @@ because a normal JavaScript number silently changes values above 2^53 (9,007,199
 becomes ...992), and that would credit the wrong customer. Errors never repeat what was typed,
 because people sometimes paste a secret seed into an address box by mistake.
 
+### Random routing IDs and CSPRNG
+**What:** each customer's routing ID is a random number between 1 and about 9.2 quintillion
+(2^63−1), drawn from a **CSPRNG** (cryptographically secure random number generator: the
+operating system's unpredictable randomness, not `Math.random`).
+**Why random, not 1, 2, 3…:** with counting numbers a typo in a memo (1002 instead of 1001)
+lands on another real customer, and their account is credited silently. With random numbers a typo
+almost never matches anyone, so it shows up as an unmatched deposit that a person checks.
+**Why not 0:** 0 is what an empty field often becomes, so it never names a customer.
+**Fairness detail:** we take 64 random bits and drop one, which gives every allowed number the
+same chance. (Using `random % N` would make some numbers slightly more likely.)
+
 ### Memos
 **What:** a note attached to a classic Stellar payment. Exchanges traditionally say "send to
 address G… with memo 12345".
