@@ -91,7 +91,7 @@ describe("every table is protected", () => {
       from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
       order by c.relname`,
     );
-    expect(rows.length).toBeGreaterThanOrEqual(11);
+    expect(rows.length).toBeGreaterThanOrEqual(14);
     for (const table of rows) {
       const isGlobal = GLOBAL_TABLES.includes(table.name);
       expect(table).toEqual({

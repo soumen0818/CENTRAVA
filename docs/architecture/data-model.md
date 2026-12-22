@@ -244,7 +244,7 @@ deposits
   unmatched_reason ('no_routing_id'|'unknown_routing_id'|'address_disabled'|'unsupported_memo_type') null
   posting_status ('posted'|'failed')
   reconciliation_status ('unreconciled'|'reconciled'|'discrepancy')
-  journal_entry_id             -- set exactly when posted; foreign key added in P2-T05
+  journal_entry_id             -- set exactly when posted; foreign key checked at commit
   decoder_version smallint, created_at
   UNIQUE (network, network_epoch, tx_hash, operation_index, event_index, destination_id)
   UNIQUE (chain_event_id, destination_id)
@@ -283,34 +283,43 @@ and classification (Beta) will need new grants.
 ### 4.6 Ledger
 
 ```
-ledger_accounts
+ledger_accounts                         -- immutable
   id, org_id, environment, asset_id
   type ('vault_holdings'|'customer_liability'|'suspense'|'unclassified_outflow'|'treasury_out'|'adjustments')
-  destination_id null, customer_id null
-  normal_balance ('debit'|'credit')
+  destination_id null, customer_id null -- CHECK: which of them is set depends on the type
+  normal_balance ('debit'|'credit')     -- CHECK: matches the type
   created_at
   UNIQUE NULLS NOT DISTINCT (org_id, environment, asset_id, type, destination_id, customer_id)
 
 journal_entries                         -- immutable
   id, org_id, environment
-  type entry_type
+  type journal_entry_type
   source_type text, source_id uuid      -- e.g. ('deposit', dep id)
   ledger_seq int                        -- chain ledger, or latest processed ledger for manual entries
-  actor_type ('system'|'user'|'api_key'), actor_id uuid null
-  reason text null, approved_by uuid null
-  reverses_entry_id uuid null
+  posting_count smallint                -- ≥ 2; checked at commit, so postings cannot be added later
+  actor_type ('system'|'user'|'api_key'), actor_id uuid null   -- null exactly for 'system'
+  reason text null                      -- required for manual_attribution and reversal
+  approved_by uuid null
+  reverses_entry_id uuid null           -- set exactly for reversals; UNIQUE (reversed once)
   created_at
-  UNIQUE (source_type, source_id) WHERE type IN (original chain-derived types)
+  UNIQUE (source_type, source_id) WHERE type IN (chain-derived types)
 
 ledger_postings                         -- immutable
   id, journal_entry_id, account_id, asset_id
-  amount numeric(39,0) CHECK (amount <> 0)  -- + debit, − credit
-  ledger_seq int                            -- copied from entry, for range queries
+  amount numeric(39,0) CHECK (amount <> 0)  -- + debit, − credit; i128 range
+  ledger_seq int                            -- copied from entry (foreign key), for range queries
   org_id, environment                       -- denormalised for RLS
   INDEX (account_id, ledger_seq)
 ```
 
-Triggers: `postings_balanced` (deferred) and `*_immutable` (see ledger-and-reconciliation §4).
+Triggers: `postings_balanced` and `entry_balanced` (deferred to commit) and `*_immutable` (see
+ledger-and-reconciliation §4). Foreign keys make sure that a posting has its entry's tenant and
+`ledger_seq`, and that its account belongs to the same tenant **and asset**.
+
+`deposits.journal_entry_id` and `outflows.journal_entry_id` reference `journal_entries` with a
+`DEFERRABLE INITIALLY DEFERRED` foreign key: TX2 inserts the deposit first (a duplicate stops
+there) and its entry afterwards. `centrava_system` can only `SELECT` and `INSERT` in the ledger;
+`centrava_app` can only `SELECT`.
 
 ### 4.7 Exceptions
 

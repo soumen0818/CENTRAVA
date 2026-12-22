@@ -14,6 +14,7 @@ import {
   type Tx,
 } from "../../src/tenant.js";
 import { CHECK, DENIED, expectPgError, FOREIGN_KEY, UNIQUE } from "../support/errors.js";
+import { entryRow, insertAccounts, insertEntry } from "../support/ledger.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import {
   addressRow,
@@ -26,8 +27,17 @@ import {
   type TenantData,
 } from "../support/tenants.js";
 
-const { chainEvents, customers, depositAddresses, deposits, destinations, indexerStreams, outflows, replayRequests } =
-  schema;
+const {
+  chainEvents,
+  customers,
+  depositAddresses,
+  deposits,
+  destinations,
+  indexerStreams,
+  ledgerAccounts,
+  outflows,
+  replayRequests,
+} = schema;
 
 type Insert<T extends { $inferInsert: unknown }> = Partial<T["$inferInsert"]>;
 
@@ -48,6 +58,9 @@ let system: SystemDatabase;
 let a: TenantData;
 let aMainnet: TenantData;
 let b: TenantData;
+
+/** One posted journal entry per tenant, for deposits and outflows to point at. */
+const entryIds = new Map<TenantPrincipal, string>();
 
 let sequence = 0;
 function eventRow(overrides: Insert<typeof chainEvents> = {}) {
@@ -88,7 +101,7 @@ function movementRow(tenant: TenantPrincipal, data: TenantData, event: EventRow)
     amount: rawAmount(10_000_000n),
     chainStatus: "confirmed",
     postingStatus: "posted",
-    journalEntryId: newUuid(),
+    journalEntryId: entryIds.get(tenant) ?? null,
     decoderVersion: 1,
   } as const;
 }
@@ -171,6 +184,21 @@ beforeAll(async () => {
   a = await createTenantData(app, A, XLM);
   aMainnet = await createTenantData(app, A_MAINNET, XLM_MAINNET);
   b = await createTenantData(app, B, XLM);
+  for (const [tenant, data, asset] of [
+    [A, a, XLM],
+    [A_MAINNET, aMainnet, XLM_MAINNET],
+    [B, b, XLM],
+  ] as const) {
+    const entry = entryRow(tenant);
+    await system.systemTx(async (tx) => {
+      const accounts = await insertAccounts(tx, tenant, data, asset);
+      await insertEntry(tx, entry, asset, [
+        [accounts.vault, 1n],
+        [accounts.customer, -1n],
+      ]);
+    });
+    entryIds.set(tenant, entry.id);
+  }
   await system.systemTx((tx) =>
     tx.insert(indexerStreams).values([
       { id: STREAM, network: "stellar:testnet", source: "rpc_events", destinationGroup: 0 },
@@ -535,6 +563,35 @@ describe("amounts are exact", () => {
   it.each([0n, -1n, I128_MAX + 1n])("refuses %s", async (amount) => {
     await expectPgError(insertDeposit(A, a, { amount: amount as RawAmount }), CHECK, /deposits_amount_check/);
     await expectPgError(insertOutflow(A, a, { amount: amount as RawAmount }), CHECK, /outflows_amount_check/);
+  });
+});
+
+describe("link to the journal", () => {
+  it("is checked at commit: the deposit may be inserted before its entry", async () => {
+    const entry = entryRow(A, { sourceId: newUuid() });
+    const event = eventRow();
+    await system.systemTx(async (tx) => {
+      await tx.insert(chainEvents).values(event);
+      await tx.insert(deposits).values(depositRow(A, a, event, { id: entry.sourceId, journalEntryId: entry.id }));
+      const [vault, customer] = await tx
+        .select({ id: ledgerAccounts.id })
+        .from(ledgerAccounts)
+        .where(and(eq(ledgerAccounts.orgId, A.orgId), eq(ledgerAccounts.assetId, XLM)))
+        .orderBy(ledgerAccounts.type)
+        .limit(2);
+      if (vault === undefined || customer === undefined) throw new Error("accounts missing");
+      await insertEntry(tx, entry, XLM, [
+        [vault.id, 10_000_000n],
+        [customer.id, -10_000_000n],
+      ]);
+    });
+  });
+
+  it("refuses a deposit or outflow whose entry does not exist or belongs to another tenant", async () => {
+    for (const journalEntryId of [newUuid(), entryIds.get(B) ?? ""]) {
+      await expectPgError(insertDeposit(A, a, { journalEntryId }), FOREIGN_KEY, /deposits_journal_entry_fk/);
+      await expectPgError(insertOutflow(A, a, { journalEntryId }), FOREIGN_KEY, /outflows_journal_entry_fk/);
+    }
   });
 });
 

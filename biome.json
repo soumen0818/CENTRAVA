@@ -17,6 +17,7 @@
       "!**/target",
       "!**/next-env.d.ts",
       "!pnpm-lock.yaml",
+      "!packages/db/migrations/meta",
       "!spikes/**/fixtures"
     ]
   },

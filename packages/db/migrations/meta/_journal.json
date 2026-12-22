@@ -43,6 +43,20 @@
       "when": 1797849880717,
       "tag": "0005_chain-tables-rls-and-grants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797850732363,
+      "tag": "0006_ledger-tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797850732898,
+      "tag": "0007_ledger-rules",
+      "breakpoints": true
     }
   ]
 }

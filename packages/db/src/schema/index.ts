@@ -5,6 +5,7 @@ export { customers, depositAddresses } from "./customers.js";
 export { deposits, outflows } from "./deposits.js";
 export { assets, destinationAssets, destinations } from "./destinations.js";
 export {
+  actorType,
   assetKind,
   attributionStatus,
   chainEventStatus,
@@ -15,7 +16,10 @@ export {
   destinationKind,
   destinationStatus,
   environment,
+  journalEntryType,
+  ledgerAccountType,
   network,
+  normalBalance,
   outflowClassification,
   postingStatus,
   reconciliationStatus,
@@ -27,4 +31,5 @@ export {
   unmatchedReason,
 } from "./enums.js";
 export { chainEvents, indexerStreams, replayRequests } from "./indexer.js";
+export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
 export { organizations } from "./organizations.js";

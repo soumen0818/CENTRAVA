@@ -139,6 +139,11 @@ just because a new deposit arrived in between.
 ### Append-only / immutable ledger
 **What:** we never edit or delete past entries. To fix a mistake, we add a new correcting entry.
 **Why:** a full, honest history is what auditors and customers trust.
+**How the database enforces it:** a *trigger* is a small function that Postgres runs by itself
+when rows change. Ours refuses every edit and delete in the ledger, even by the database owner.
+Another trigger waits until `COMMIT` and then checks that the entry sums to zero and has exactly
+the number of postings it announced. It must wait, because the two sides are written one after
+the other.
 
 ---
 

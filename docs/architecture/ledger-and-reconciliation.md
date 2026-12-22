@@ -68,23 +68,29 @@ On-chain vault balance: 100 + 50 − 30 = 120 ✓
 
 ## 4. Database enforcement
 
+Written in migration `0007_ledger-rules.sql`; in short:
+
 ```sql
--- Balanced entries: deferred constraint trigger checks at COMMIT
-CREATE CONSTRAINT TRIGGER postings_balanced
-  AFTER INSERT ON ledger_postings
-  DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW EXECUTE FUNCTION assert_entry_balanced();   -- SUM(amount) per (entry, asset) = 0
+-- Balanced and complete entries, checked at COMMIT
+CREATE CONSTRAINT TRIGGER postings_balanced AFTER INSERT ON ledger_postings
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_entry_balanced();
+CREATE CONSTRAINT TRIGGER entry_balanced AFTER INSERT ON journal_entries      -- refuses empty entries
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_entry_balanced();
 
--- Immutability: block UPDATE/DELETE for everyone (including the app role)
+-- Immutability for everyone, including the owner: accounts, entries and postings
 CREATE TRIGGER ledger_postings_immutable BEFORE UPDATE OR DELETE ON ledger_postings
-  FOR EACH ROW EXECUTE FUNCTION raise_immutable();
-CREATE TRIGGER journal_entries_immutable BEFORE UPDATE OR DELETE ON journal_entries
-  FOR EACH ROW EXECUTE FUNCTION raise_immutable();
-REVOKE UPDATE, DELETE, TRUNCATE ON ledger_postings, journal_entries FROM centrava_app;
-
--- Non-zero postings
-ALTER TABLE ledger_postings ADD CONSTRAINT amount_nonzero CHECK (amount <> 0);
+  FOR EACH ROW EXECUTE FUNCTION raise_immutable();                            -- and BEFORE TRUNCATE
 ```
+
+`assert_entry_balanced` checks two things: `SUM(amount) = 0` per asset, and that the number of
+postings equals the entry's `posting_count`. The second check closes a hole: without it, someone
+could add a second *balanced* pair of postings to an old entry and change history with no UPDATE.
+
+Services have no `UPDATE`, `DELETE` or `TRUNCATE` privilege on these tables; the triggers are a
+second lock that also stops migrations and manual SQL.
+
+**Not enforced by the database** (the ledger code must, before Beta adds manual entries): that a
+`reversal` is the exact negation of its original, and that chain-derived entries are not reversed.
 
 The application `ledger` package *also* validates balance before insert, so it gives good error
 messages. The database is the final guard.

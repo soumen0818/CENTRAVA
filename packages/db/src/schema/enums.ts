@@ -70,3 +70,28 @@ export const outflowClassification = pgEnum("outflow_classification", [
   "treasury",
   "refund",
 ]);
+
+export const ledgerAccountType = pgEnum("ledger_account_type", [
+  "vault_holdings",
+  "customer_liability",
+  "suspense",
+  "unclassified_outflow",
+  "treasury_out",
+  "adjustments",
+]);
+
+export const normalBalance = pgEnum("normal_balance", ["debit", "credit"]);
+
+/** The journal entry catalogue (ledger-and-reconciliation.md §3). */
+export const journalEntryType = pgEnum("journal_entry_type", [
+  "deposit_credit",
+  "deposit_suspense",
+  "outflow_detected",
+  "internal_transfer",
+  "manual_attribution",
+  "outflow_classification",
+  "outflow_classification_treasury",
+  "reversal",
+]);
+
+export const actorType = pgEnum("actor_type", ["system", "user", "api_key"]);

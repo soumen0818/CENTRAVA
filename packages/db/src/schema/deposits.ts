@@ -25,6 +25,7 @@ import {
   unmatchedReason,
 } from "./enums.js";
 import { chainEvents } from "./indexer.js";
+import { journalEntries } from "./ledger.js";
 
 /** What a deposit and an outflow have in common: one token movement, its evidence and its states. */
 const movementColumns = () => ({
@@ -43,7 +44,7 @@ const movementColumns = () => ({
   chainStatus: chainStatus("chain_status").notNull(),
   postingStatus: postingStatus("posting_status").notNull(),
   reconciliationStatus: reconciliationStatus("reconciliation_status").notNull().default("unreconciled"),
-  /** Set when posted. The foreign key arrives with the ledger tables (P2-T05). */
+  /** Set when posted. */
   journalEntryId: uuid("journal_entry_id"),
   decoderVersion: smallint("decoder_version").notNull(),
   createdAt: createdAt(),
@@ -90,6 +91,13 @@ const movementConstraints = (table: "deposits" | "outflows", t: MovementTable) =
     name: `${table}_chain_event_fk`,
     columns: [t.chainEventId, t.network, t.networkEpoch],
     foreignColumns: [chainEvents.id, chainEvents.network, chainEvents.networkEpoch],
+  }),
+  // Checked at commit (DEFERRABLE, added by hand in migration 0006): TX2 inserts the deposit first,
+  // because a duplicate must stop there, and the journal entry after it.
+  foreignKey({
+    name: `${table}_journal_entry_fk`,
+    columns: [t.orgId, t.environment, t.journalEntryId],
+    foreignColumns: [journalEntries.orgId, journalEntries.environment, journalEntries.id],
   }),
   // Reconciliation marks everything on a destination and asset up to a ledger.
   index(`${table}_reconciliation_idx`).on(t.destinationId, t.assetId, t.ledgerSeq),
