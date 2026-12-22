@@ -50,5 +50,11 @@ export {
 } from "./enums.js";
 export { chainEvents, indexerStreams, replayRequests } from "./indexer.js";
 export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
-export { exceptionEvents, exceptions, reconciliationItems, reconciliationRuns } from "./operations.js";
+export {
+  exceptionEvents,
+  exceptions,
+  reconciliationAssetChecks,
+  reconciliationItems,
+  reconciliationRuns,
+} from "./operations.js";
 export { organizations } from "./organizations.js";

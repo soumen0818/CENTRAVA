@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, jsonObject, primaryId, rawAmountColumn, tenantColumns, timestamptz } from "./columns.js";
-import { destinationAssets } from "./destinations.js";
+import { assets, destinationAssets, destinations } from "./destinations.js";
 import {
   actorType,
   exceptionAction,
@@ -133,9 +133,10 @@ export const reconciliationRuns = pgTable(
 );
 
 /**
- * One destination and asset in a run. `diff`, `identity_ok` and `status` are computed by the
- * database from the stored balances, so a run cannot report "matched" for numbers that differ.
- * The totals are signed sums of postings (credits are negative), as in ledger-and-reconciliation.md §2.
+ * R1 for one destination and asset in a run: the on-chain balance against the destination's
+ * vault_holdings account. `diff` and `status` are computed by the database, so a run cannot report
+ * "matched" for numbers that differ. Balances are signed sums of postings (credits are negative),
+ * as in ledger-and-reconciliation.md §2.
  */
 export const reconciliationItems = pgTable(
   "reconciliation_items",
@@ -149,22 +150,15 @@ export const reconciliationItems = pgTable(
     onchainBalance: rawAmountColumn("onchain_balance").notNull(),
     ledgerVaultBalance: rawAmountColumn("ledger_vault_balance").notNull(),
     diff: rawAmountColumn("diff").notNull().generatedAlwaysAs(sql`onchain_balance - ledger_vault_balance`),
-    customerLiabilityTotal: rawAmountColumn("customer_liability_total").notNull(),
+    /** The destination's suspense and unclassified_outflow balances, for the R3 flags. */
     suspenseTotal: rawAmountColumn("suspense_total").notNull(),
     unclassifiedOutflowTotal: rawAmountColumn("unclassified_outflow_total").notNull(),
-    /** R2: vault_holdings = −(Σ customer_liability + suspense) − unclassified_outflow. */
-    identityOk: boolean("identity_ok")
-      .notNull()
-      .generatedAlwaysAs(
-        sql`ledger_vault_balance = -(customer_liability_total + suspense_total) - unclassified_outflow_total`,
-      ),
     sanityFlags: text("sanity_flags").array().notNull().default(sql`'{}'::text[]`),
     /** Tolerance is zero: integer units must match exactly (ledger-and-reconciliation.md §6.2). */
     status: reconciliationItemStatus("status")
       .notNull()
       .generatedAlwaysAs(
         sql`CASE WHEN onchain_balance = ledger_vault_balance
-          AND ledger_vault_balance = -(customer_liability_total + suspense_total) - unclassified_outflow_total
           THEN 'matched'::public.reconciliation_item_status
           ELSE 'discrepancy'::public.reconciliation_item_status END`,
       ),
@@ -175,6 +169,12 @@ export const reconciliationItems = pgTable(
       columns: [t.orgId, t.environment, t.runId],
       foreignColumns: [reconciliationRuns.orgId, reconciliationRuns.environment, reconciliationRuns.id],
     }),
+    // The destination belongs to the item's tenant; with the next key, the asset is allow-listed for it.
+    foreignKey({
+      name: "reconciliation_items_destination_fk",
+      columns: [t.orgId, t.environment, t.destinationId],
+      foreignColumns: [destinations.orgId, destinations.environment, destinations.id],
+    }),
     foreignKey({
       name: "reconciliation_items_allowed_asset_fk",
       columns: [t.destinationId, t.assetId],
@@ -184,5 +184,55 @@ export const reconciliationItems = pgTable(
     index("reconciliation_items_tenant_idx").on(t.orgId, t.environment, t.id),
     check("reconciliation_items_snapshot_check", sql`${t.snapshotLedger} >= 1`),
     check("reconciliation_items_onchain_check", sql`${t.onchainBalance} >= 0`),
+  ],
+);
+
+/**
+ * R2 and the asset-wide R3 flags for one asset in a run. The totals are signed sums of every
+ * account of that asset in the tenant, up to the snapshot ledger. The accounting identity holds
+ * when they sum to zero; the database computes it, so it cannot be stored wrong. It is checked per
+ * asset, not per destination, because customer liability accounts are shared by all destinations.
+ */
+export const reconciliationAssetChecks = pgTable(
+  "reconciliation_asset_checks",
+  {
+    id: primaryId(),
+    ...tenantColumns(),
+    runId: uuid("run_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    snapshotLedger: integer("snapshot_ledger").notNull(),
+    vaultHoldingsTotal: rawAmountColumn("vault_holdings_total").notNull(),
+    customerLiabilityTotal: rawAmountColumn("customer_liability_total").notNull(),
+    suspenseTotal: rawAmountColumn("suspense_total").notNull(),
+    unclassifiedOutflowTotal: rawAmountColumn("unclassified_outflow_total").notNull(),
+    treasuryOutTotal: rawAmountColumn("treasury_out_total").notNull(),
+    adjustmentsTotal: rawAmountColumn("adjustments_total").notNull(),
+    /** R2: zero when the identity holds. */
+    identityImbalance: rawAmountColumn("identity_imbalance")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`vault_holdings_total + customer_liability_total + suspense_total + unclassified_outflow_total
+          + treasury_out_total + adjustments_total`,
+      ),
+    identityOk: boolean("identity_ok")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`vault_holdings_total + customer_liability_total + suspense_total + unclassified_outflow_total
+          + treasury_out_total + adjustments_total = 0`,
+      ),
+    /** customer_debit_balance, suspense_aged, unclassified_outflow_aged (R3; they do not change the status). */
+    sanityFlags: text("sanity_flags").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "reconciliation_asset_checks_run_fk",
+      columns: [t.orgId, t.environment, t.runId],
+      foreignColumns: [reconciliationRuns.orgId, reconciliationRuns.environment, reconciliationRuns.id],
+    }),
+    foreignKey({ name: "reconciliation_asset_checks_asset_fk", columns: [t.assetId], foreignColumns: [assets.id] }),
+    unique("reconciliation_asset_checks_scope_unique").on(t.runId, t.assetId),
+    index("reconciliation_asset_checks_tenant_idx").on(t.orgId, t.environment, t.id),
+    check("reconciliation_asset_checks_snapshot_check", sql`${t.snapshotLedger} >= 1`),
   ],
 );

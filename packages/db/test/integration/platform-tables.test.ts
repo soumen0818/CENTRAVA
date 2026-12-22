@@ -24,6 +24,7 @@ const {
   exceptions,
   idempotencyKeys,
   outboxEvents,
+  reconciliationAssetChecks,
   reconciliationItems,
   reconciliationRuns,
   webhookAttempts,
@@ -111,7 +112,7 @@ function runRow(tenant: TenantPrincipal, overrides: Insert<typeof reconciliation
   } satisfies typeof reconciliationRuns.$inferInsert;
 }
 
-/** The worked example's balances: vault 120 = −(−120 + 0) − 0. */
+/** R1 for the worked example: the chain and the vault both hold 120. */
 function itemRow(tenant: TenantPrincipal, runId: string, overrides: Insert<typeof reconciliationItems> = {}) {
   return {
     id: newUuid(),
@@ -122,11 +123,32 @@ function itemRow(tenant: TenantPrincipal, runId: string, overrides: Insert<typeo
     snapshotLedger: 10,
     onchainBalance: rawAmount(120n),
     ledgerVaultBalance: rawAmount(120n),
-    customerLiabilityTotal: rawAmount(-120n),
     suspenseTotal: rawAmount(0n),
     unclassifiedOutflowTotal: rawAmount(0n),
     ...overrides,
   } satisfies typeof reconciliationItems.$inferInsert;
+}
+
+/** R2 for one asset: two vaults hold 100 + 60, owed to customers who paid into both. */
+function assetCheckRow(
+  tenant: TenantPrincipal,
+  runId: string,
+  overrides: Insert<typeof reconciliationAssetChecks> = {},
+) {
+  return {
+    id: newUuid(),
+    ...tenant,
+    runId,
+    assetId: XLM,
+    snapshotLedger: 10,
+    vaultHoldingsTotal: rawAmount(160n),
+    customerLiabilityTotal: rawAmount(-150n),
+    suspenseTotal: rawAmount(-40n),
+    unclassifiedOutflowTotal: rawAmount(30n),
+    treasuryOutTotal: rawAmount(0n),
+    adjustmentsTotal: rawAmount(0n),
+    ...overrides,
+  } satisfies typeof reconciliationAssetChecks.$inferInsert;
 }
 
 function auditRow(tenant: TenantPrincipal, overrides: Insert<typeof auditLogs> = {}) {
@@ -270,22 +292,60 @@ describe("exceptions", () => {
 });
 
 describe("reconciliation", () => {
-  it("the database computes diff, identity and status from the stored balances", async () => {
-    const runs = [runRow(A), runRow(A), runRow(A)] as const;
+  it("the database computes each item's diff and status from the stored balances (R1)", async () => {
+    const runs = [runRow(A), runRow(A)] as const;
     const matched = itemRow(A, runs[0].id);
-    // The chain shows 50 less than the ledger expects (R1 fails).
+    // The chain shows 50 less than the ledger expects.
     const missing = itemRow(A, runs[1].id, { onchainBalance: rawAmount(70n) });
-    // Chain and vault agree, but the ledger's accounting identity does not hold (R2 fails).
-    const corrupt = itemRow(A, runs[2].id, { suspenseTotal: rawAmount(-1n) });
     await system.systemTx(async (tx) => {
       await tx.insert(reconciliationRuns).values([...runs]);
-      await tx.insert(reconciliationItems).values([matched, missing, corrupt]);
+      await tx.insert(reconciliationItems).values([matched, missing]);
     });
     const rows = await system.systemTx((tx) => tx.select().from(reconciliationItems));
     const byId = (id: string) => rows.find((row) => row.id === id);
-    expect(byId(matched.id)).toMatchObject({ diff: 0n, identityOk: true, status: "matched" });
-    expect(byId(missing.id)).toMatchObject({ diff: -50n, identityOk: true, status: "discrepancy" });
-    expect(byId(corrupt.id)).toMatchObject({ diff: 0n, identityOk: false, status: "discrepancy" });
+    expect(byId(matched.id)).toMatchObject({ diff: 0n, status: "matched" });
+    expect(byId(missing.id)).toMatchObject({ diff: -50n, status: "discrepancy" });
+  });
+
+  it("the database checks the accounting identity per asset (R2)", async () => {
+    const run = runRow(A);
+    const other = runRow(A);
+    const holds = assetCheckRow(A, run.id);
+    const broken = assetCheckRow(A, other.id, { suspenseTotal: rawAmount(-41n) });
+    await system.systemTx(async (tx) => {
+      await tx.insert(reconciliationRuns).values([run, other]);
+      await tx.insert(reconciliationAssetChecks).values([holds, broken]);
+    });
+    const rows = await system.systemTx((tx) => tx.select().from(reconciliationAssetChecks));
+    expect(rows.find((row) => row.id === holds.id)).toMatchObject({ identityImbalance: 0n, identityOk: true });
+    expect(rows.find((row) => row.id === broken.id)).toMatchObject({ identityImbalance: -1n, identityOk: false });
+    await expectPgError(
+      system.systemTx((tx) => tx.insert(reconciliationAssetChecks).values(assetCheckRow(A, run.id))),
+      UNIQUE,
+      /reconciliation_asset_checks_scope_unique/,
+    );
+    for (const url of [database.urls.owner, database.urls.superuser]) {
+      await expect(
+        rawQuery(url, "update reconciliation_asset_checks set suspense_total = 0 where id = $1", [broken.id]),
+      ).rejects.toThrow(/rows are immutable/);
+    }
+    await expect(
+      rawQuery(
+        database.urls.system,
+        `insert into reconciliation_asset_checks (id, org_id, environment, run_id, asset_id, snapshot_ledger,
+          vault_holdings_total, customer_liability_total, suspense_total, unclassified_outflow_total,
+          treasury_out_total, adjustments_total, identity_ok)
+          values ($1, $2, 'testnet', $3, $4, 1, 1, 0, 0, 0, 0, 0, true)`,
+        [newUuid(), A.orgId, run.id, XLM],
+      ),
+    ).rejects.toThrow(/cannot insert a non-DEFAULT value into column "identity_ok"/);
+    await expectPgError(
+      app.tenantTx(A, (tx) =>
+        tx.insert(reconciliationAssetChecks).values(assetCheckRow(A, run.id, { assetId: newUuid() })),
+      ),
+      DENIED,
+      /permission denied/,
+    );
   });
 
   it("cannot be told a computed value", async () => {
@@ -295,8 +355,8 @@ describe("reconciliation", () => {
       rawQuery(
         database.urls.system,
         `insert into reconciliation_items (id, org_id, environment, run_id, destination_id, asset_id, snapshot_ledger,
-          onchain_balance, ledger_vault_balance, customer_liability_total, suspense_total, unclassified_outflow_total, status)
-          values ($1, $2, 'testnet', $3, $4, $5, 1, 70, 120, -120, 0, 0, 'matched')`,
+          onchain_balance, ledger_vault_balance, suspense_total, unclassified_outflow_total, status)
+          values ($1, $2, 'testnet', $3, $4, $5, 1, 70, 120, 0, 0, 'matched')`,
         [newUuid(), A.orgId, run.id, a.destination.id, XLM],
       ),
     ).rejects.toThrow(/cannot insert a non-DEFAULT value into column "status"/);
@@ -352,6 +412,14 @@ describe("reconciliation", () => {
       system.systemTx((tx) => tx.insert(reconciliationItems).values(itemRow(A, run.id, { assetId: XLM_MAINNET }))),
       FOREIGN_KEY,
       /reconciliation_items_allowed_asset_fk/,
+    );
+    // Another tenant's destination, even with an asset allow-listed for it.
+    await expectPgError(
+      system.systemTx((tx) =>
+        tx.insert(reconciliationItems).values(itemRow(A, run.id, { destinationId: b.destination.id })),
+      ),
+      FOREIGN_KEY,
+      /reconciliation_items_destination_fk/,
     );
     await system.systemTx((tx) => tx.insert(reconciliationItems).values(itemRow(A, run.id)));
     await expectPgError(
@@ -719,6 +787,7 @@ describe("tenant isolation", () => {
         .values({ id: newUuid(), ...B, exceptionId: exception.id, actorType: "system", action: "opened" });
       await tx.insert(reconciliationRuns).values(run);
       await tx.insert(reconciliationItems).values(itemRow(B, run.id, { destinationId: b.destination.id }));
+      await tx.insert(reconciliationAssetChecks).values(assetCheckRow(B, run.id));
       await tx.insert(outboxEvents).values(event);
       await tx.insert(webhookDeliveries).values(delivery);
       await tx.insert(webhookAttempts).values({
@@ -736,6 +805,7 @@ describe("tenant isolation", () => {
       exceptionEvents,
       reconciliationRuns,
       reconciliationItems,
+      reconciliationAssetChecks,
       apiKeys,
       webhookEndpoints,
       outboxEvents,
