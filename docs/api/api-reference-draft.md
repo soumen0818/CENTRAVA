@@ -20,12 +20,12 @@
 | `POST` | `/v1/customers` | `customers:write` | ✅ | |
 | `GET` | `/v1/customers` | `customers:read` | ✅ | filter `external_ref` |
 | `GET` | `/v1/customers/{id}` | `customers:read` | ✅ | |
-| `PATCH` | `/v1/customers/{id}` | `customers:write` | ✅ | |
+| `PATCH` | `/v1/customers/{id}` | `customers:write` | ✅ | display name, metadata (replaced whole), status; `external_ref` never changes |
 | `GET` | `/v1/customers/{id}/balances` | `balances:read` | ✅ | per asset |
 | `POST` | `/v1/deposit-addresses` | `deposit_addresses:write` | ✅ | **Idempotency-Key required**; get-or-create per (customer, destination, strategy) |
-| `GET` | `/v1/deposit-addresses` | `deposit_addresses:read` | ✅ | filter `customer` |
+| `GET` | `/v1/deposit-addresses` | `deposit_addresses:read` | ✅ | filters `customer`, `destination` |
 | `GET` | `/v1/deposit-addresses/{id}` | `deposit_addresses:read` | ✅ | |
-| `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | |
+| `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | final; audited; built in P5-T09 |
 | `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: status, customer, destination, asset, created, ledger |
 | `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer,journal_entry,evidence` |
 | `POST` | `/v1/deposits/{id}/attribute` | `deposits:attribute` | Beta | manual attribution; reason required |
@@ -86,6 +86,7 @@ adds `/v1/payouts` for *recording* business-executed payouts.
 {
   "id": "addr_01jf…", "object": "deposit_address", "environment": "testnet",
   "customer": "cus_01jf…", "destination": "dst_01jf…",
+  "network": "stellar:testnet",
   "strategy": "stellar.muxed_contract",
   "address": "WAAAA…",
   "memo": null,
@@ -95,12 +96,16 @@ adds `/v1/payouts` for *recording* business-executed payouts.
     "summary": "Send a supported asset to this muxed contract address using a wallet that supports Soroban token transfers.",
     "supports_classic_payments": false
   },
-  "created_at": "…"
+  "created_at": "…", "disabled_at": null
 }
 ```
+`memo` is `{ "type": "id", "value": "…" }` for the memo strategy (Beta), else null.
 Request: `POST /v1/deposit-addresses` `{ "customer": "cus_…", "destination": "dst_…", "strategy": "stellar.muxed_contract" }`.
-`strategy` defaults to the destination's default strategy. Returns `201` when created and `200`
-when an active one already exists.
+`strategy` defaults to the MVP strategy for the destination's kind (`stellar.muxed_contract` on a
+vault); Beta strategies answer `422 routing_strategy_unsupported`. Returns `201` when created and
+`200` when an active one already exists; a retry with the same `Idempotency-Key` repeats the
+original status. Refusals: archived customer (`409 customer_archived`), paused destination
+(`409 destination_paused`), archived destination (`409 destination_archived`).
 
 ### Deposit
 ```json

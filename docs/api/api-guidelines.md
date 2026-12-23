@@ -12,6 +12,7 @@
 | Versioning | URL major version (`/v1`). Non-breaking additions do not bump it. Webhook payloads carry `api_version` (date). Breaking changes require `/v2` + a deprecation window ≥ 6 months. |
 | Naming | plural kebab-case paths (`/deposit-addresses`), `snake_case` JSON fields, `object` field on every resource (`"object": "deposit"`) |
 | IDs | TypeIDs (`cus_01h…`). Opaque to clients. Prefix tells the type. |
+| Status codes | `200` read or change, `201` created. A get-or-create endpoint (`POST /v1/deposit-addresses`) answers `201` when it created the object and `200` when it returns the one that already existed (same body shape; `existing` in the route contract). A replay with the same `Idempotency-Key` repeats the original status. |
 | Environment | determined by the API key (`ck_test_…` → testnet, `ck_live_…` → mainnet). Dashboard sessions send `Centrava-Environment: testnet|mainnet`. Every response includes `"environment"` where relevant. |
 | Contract | OpenAPI 3.1 **generated from Zod route contracts** in `packages/schemas/src/routes` (`defineRoute`; code-first, single source). The API mounts each handler with `@Route(contract)`, so method, path, status, input and output cannot differ from the document. `pnpm api:contract` writes `packages/schemas/openapi.json`; CI fails when the committed file is out of date. Automatic breaking-change detection against the last release is added with the first release (P10-T08); until then `/v1` has no external users. |
 

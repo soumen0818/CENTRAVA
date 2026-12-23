@@ -190,7 +190,8 @@ customers
   id, org_id, environment
   external_ref text            -- business's own id, 1–255 characters; UNIQUE (org_id, environment, external_ref)
   display_name text null       -- optional; avoid PII
-  metadata jsonb default '{}'  -- CHECK: a JSON object; ≤ 50 keys, ≤ 8 KB (validated in API)
+  metadata jsonb default '{}'  -- CHECK: a JSON object; API: ≤ 50 keys (1–40 chars: letters, digits, _ . -),
+                               --   string values ≤ 500 chars, ≤ 8 KB in all
   status ('active'|'archived'), created_at, updated_at
 
 deposit_addresses

@@ -2,6 +2,13 @@
 // start a route that is not listed here, and every route listed here must be mounted (meta-test).
 import type { RouteContract } from "../contract/route.js";
 import { createApiKey, listApiKeys, revokeApiKey } from "./api-keys.js";
+import { createCustomer, getCustomer, listCustomers, updateCustomer } from "./customers.js";
+import {
+  createDepositAddress,
+  disableDepositAddress,
+  getDepositAddress,
+  listDepositAddresses,
+} from "./deposit-addresses.js";
 import {
   allowDestinationAsset,
   createDestination,
@@ -22,6 +29,25 @@ export {
   listApiKeys,
   revokeApiKey,
 } from "./api-keys.js";
+export {
+  CustomerListSchema,
+  CustomerSchema,
+  createCustomer,
+  getCustomer,
+  listCustomers,
+  MAX_METADATA_BYTES,
+  MAX_METADATA_KEYS,
+  updateCustomer,
+} from "./customers.js";
+export {
+  createDepositAddress,
+  DepositAddressListSchema,
+  DepositAddressSchema,
+  disableDepositAddress,
+  getDepositAddress,
+  listDepositAddresses,
+  ROUTING_STRATEGIES,
+} from "./deposit-addresses.js";
 export {
   allowDestinationAsset,
   createDestination,
@@ -53,6 +79,14 @@ export const ROUTES: readonly RouteContract[] = [
   updateDestination,
   allowDestinationAsset,
   disallowDestinationAsset,
+  createCustomer,
+  listCustomers,
+  getCustomer,
+  updateCustomer,
+  createDepositAddress,
+  listDepositAddresses,
+  getDepositAddress,
+  disableDepositAddress,
   createApiKey,
   listApiKeys,
   revokeApiKey,
@@ -75,6 +109,11 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "Destinations",
     description:
       "On-chain addresses the organization receives deposits on (vault contracts), and which tokens each accepts.",
+  },
+  { name: "Customers", description: "Your users, identified by your own `external_ref`." },
+  {
+    name: "Deposit addresses",
+    description: "Addresses your customers pay to; each payment is attributed to the customer through the address.",
   },
   {
     name: "API keys",

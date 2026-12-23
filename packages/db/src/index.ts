@@ -20,6 +20,25 @@ export {
 } from "./api-keys.js";
 export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {
+  type CustomerRecord,
+  type CustomerStatus,
+  type DepositAddressInsert,
+  type DepositAddressRecord,
+  type DepositAddressStatus,
+  disableDepositAddress,
+  findActiveDepositAddress,
+  findCustomer,
+  findDepositAddress,
+  insertCustomer,
+  insertDepositAddress,
+  listCustomers,
+  listDepositAddresses,
+  type NewCustomer,
+  type NewDepositAddress,
+  type RoutingStrategyColumn,
+  updateCustomer,
+} from "./customers.js";
+export {
   type AllowedAsset,
   type AssetRecord,
   allowDestinationAsset,

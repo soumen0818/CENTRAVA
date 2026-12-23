@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07) and organization, assets and destinations (P5-T08) done; customers and deposit addresses follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09) done; read endpoints for deposits and the ledger follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -76,6 +76,14 @@ checked against the network passphrase once) for the latest ledger, stored as
 `watch_from_ledger`, and for the contract at the address (`RpcChainReader`; tests pass a
 `FakeChainReader`). After the destination commits, `AppDatabase.afterCommit` runs the catch-up
 check (migration 0019), which may request an audited replay.
+
+Customers and deposit addresses (`src/customers`): `POST/GET/PATCH /v1/customers`,
+`POST/GET /v1/deposit-addresses` (Idempotency-Key required) and `POST
+/v1/deposit-addresses/{id}/disable`. Get-or-create: a handler returns `existing(body)` when it found
+the object, and the request interceptor answers the contract's `response.existing` status (200)
+instead of 201 (`src/http/response-status.ts`); the idempotency layer stores that status, so a
+retry repeats it. Routing IDs come from `allocateRoutingId` (@centrava/stellar): random, redrawn
+when the database reports the ID taken.
 
 Audit (`src/audit`): `AuditService` writes every entry. Mark a route `@Audited({ action, target,
 metadata })` and its entry is written in the request's transaction (no entry, no change); call

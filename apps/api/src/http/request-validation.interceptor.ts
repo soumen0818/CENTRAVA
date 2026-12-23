@@ -9,7 +9,8 @@ import { AUDITED, type AuditedOptions } from "../audit/audited.js";
 import { PRINCIPAL, type RequestWithPrincipal } from "../auth/principal.js";
 import { APP_DATABASE } from "../database/database.module.js";
 import { IdempotencyService } from "./idempotency.js";
-import { serializeResponse, validateRequest } from "./request-validation.js";
+import { validateRequest } from "./request-validation.js";
+import { type Reply, sendWithStatus, toReply } from "./response-status.js";
 import { type RequestWithInput, ROUTE_CONTRACT, ROUTE_EXEMPTION, VALIDATED_INPUT } from "./route.js";
 
 /**
@@ -39,18 +40,23 @@ export class RequestValidationInterceptor implements NestInterceptor {
     request[VALIDATED_INPUT] = validateRequest(contract, request);
     const audited = this.reflector.get<AuditedOptions | undefined>(AUDITED, handler);
     const respond = () => {
-      const serialized = next.handle().pipe(map((result: unknown) => serializeResponse(contract, result)));
+      const replies = next.handle().pipe(map((result: unknown) => toReply(contract, result)));
       return audited === undefined
-        ? serialized
-        : serialized.pipe(mergeMap((body) => this.writeAudit(request, audited, body)));
+        ? replies
+        : replies.pipe(mergeMap((reply) => this.writeAudit(request, audited, reply)));
     };
-    return this.idempotency.handle(contract, request, http.getResponse<Response>(), respond, {
-      transactional: audited !== undefined,
-    });
+    const response = http.getResponse<Response>();
+    return this.idempotency.handle(contract, request, response, respond, { transactional: audited !== undefined }).pipe(
+      map((reply) => {
+        if (reply.status !== contract.response.status) sendWithStatus(response, reply.status);
+        return reply.body;
+      }),
+    );
   }
 
   /** Inside the request's shared transaction: this `tenantTx` joins it. */
-  private async writeAudit(request: RequestWithInput, audited: AuditedOptions, body: unknown): Promise<unknown> {
+  private async writeAudit(request: RequestWithInput, audited: AuditedOptions, reply: Reply): Promise<Reply> {
+    const body = reply.body;
     const principal = (request as RequestWithPrincipal)[PRINCIPAL];
     if (principal === undefined) throw new Error("@Audited is only for routes with a permission");
     await this.database.tenantTx(principal, (tx) =>
@@ -61,6 +67,6 @@ export class RequestValidationInterceptor implements NestInterceptor {
         organizationWide: audited.organizationWide,
       }),
     );
-    return body;
+    return reply;
   }
 }

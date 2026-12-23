@@ -108,7 +108,13 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
     ...(request?.body === undefined
       ? {}
       : { requestBody: { required: true, content: { "application/json": { schema: request.body } } } }),
-    responses: { [`${response.status}`]: success, ...errorResponses(routeErrorCodes(route)) },
+    responses: {
+      [`${response.status}`]: success,
+      ...(response.existing === undefined
+        ? {}
+        : { [`${response.existing.status}`]: { ...success, description: response.existing.description } }),
+      ...errorResponses(routeErrorCodes(route)),
+    },
   };
 }
 

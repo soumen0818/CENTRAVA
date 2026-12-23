@@ -20,6 +20,11 @@ export interface RouteResponse {
   readonly description: string;
   /** Omitted only for 204 No Content. */
   readonly schema?: z.ZodType;
+  /**
+   * Get-or-create routes: when the object already existed, it is returned with this status (same
+   * schema) instead of `status` (api-guidelines.md §1).
+   */
+  readonly existing?: { readonly status: 200; readonly description: string };
 }
 
 /**

@@ -143,6 +143,18 @@ export const ERROR_CATALOGUE = {
     description:
       "The destination is archived and can no longer be changed. Payments to it are still recorded. Register a new destination instead.",
   },
+  destination_paused: {
+    status: 409,
+    title: "Destination paused",
+    description:
+      "The destination's status is `allocation_paused`: it gives out no new deposit addresses. Existing addresses keep working. Set it back to `active`, or use another destination.",
+  },
+  customer_archived: {
+    status: 409,
+    title: "Customer archived",
+    description:
+      "The customer is archived and gets no new deposit addresses. Their existing addresses keep working. Set the customer back to `active` first.",
+  },
   payload_too_large: {
     status: 413,
     title: "Payload too large",

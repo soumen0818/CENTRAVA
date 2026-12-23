@@ -19,6 +19,7 @@ import { defer, lastValueFrom, type Observable } from "rxjs";
 import { PRINCIPAL, type RequestWithPrincipal } from "../auth/principal.js";
 import { APP_DATABASE } from "../database/database.module.js";
 import { ApiError } from "./api-error.js";
+import type { Reply } from "./response-status.js";
 
 export const IDEMPOTENCY_KEY_HEADER = "idempotency-key";
 /** Not in the draft (it defines no replay header); the name clients know from other APIs. */
@@ -83,11 +84,9 @@ export class IdempotencyService {
   constructor(@Inject(APP_DATABASE) private readonly database: AppDatabase) {}
 
   /** Runs the request in one tenant transaction that the handler's `tenantTx` calls join. */
-  private inTransaction(request: Request, respond: () => Observable<unknown>): Observable<unknown> {
+  private inTransaction(request: Request, respond: () => Observable<Reply>): Observable<Reply> {
     const principal = principalOf(request);
-    return defer(() =>
-      this.database.sharedTenantTx(principal, () => lastValueFrom(respond(), { defaultValue: undefined })),
-    );
+    return defer(() => this.database.sharedTenantTx(principal, () => lastValueFrom(respond())));
   }
 
   /**
@@ -99,9 +98,9 @@ export class IdempotencyService {
     contract: RouteContract,
     request: Request,
     response: Response,
-    respond: () => Observable<unknown>,
+    respond: () => Observable<Reply>,
     options: { transactional: boolean } = { transactional: false },
-  ) {
+  ): Observable<Reply> {
     const mode = routeIdempotency(contract);
     const header = request.headers[IDEMPOTENCY_KEY_HEADER];
     /** Without a key: as is, or in one shared transaction when the route needs it (audited). */
@@ -153,11 +152,16 @@ export class IdempotencyService {
             );
           }
           response.setHeader(REPLAYED_HEADER, "true");
-          return claim.responseBody === null && contract.response.schema === undefined ? undefined : claim.responseBody;
+          return {
+            // The original status: a get-or-create answer stays 201 or 200 on every retry.
+            status: claim.responseStatus ?? contract.response.status,
+            body:
+              claim.responseBody === null && contract.response.schema === undefined ? undefined : claim.responseBody,
+          };
         }
-        const body = await lastValueFrom(respond(), { defaultValue: undefined });
-        await completeIdempotencyKey(tx, key, contract.response.status, body);
-        return body;
+        const reply = await lastValueFrom(respond());
+        await completeIdempotencyKey(tx, key, reply.status, reply.body);
+        return reply;
       }),
     );
   }

@@ -10,6 +10,10 @@ import { AUTH_BASE_PATH } from "./auth/better-auth.js";
 import type { EmailSender } from "./auth/email/email-sender.js";
 import type { PasswordBreachChecker } from "./auth/password-breach.js";
 import { API_ENV, type ApiEnv } from "./config/env.js";
+import { CustomersController } from "./customers/customers.controller.js";
+import { CustomersService } from "./customers/customers.service.js";
+import { DepositAddressesController } from "./customers/deposit-addresses.controller.js";
+import { DepositAddressesService } from "./customers/deposit-addresses.service.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { CHAIN_READER, type ChainReader, RpcChainReader } from "./destinations/chain-reader.js";
 import { DestinationsController } from "./destinations/destinations.controller.js";
@@ -63,6 +67,8 @@ export class AppModule {
         WhoamiController,
         OrganizationController,
         DestinationsController,
+        CustomersController,
+        DepositAddressesController,
         ApiKeysController,
       ],
       providers: [
@@ -75,6 +81,8 @@ export class AppModule {
         IdempotencyService,
         ApiKeysService,
         DestinationsService,
+        CustomersService,
+        DepositAddressesService,
       ],
     };
   }

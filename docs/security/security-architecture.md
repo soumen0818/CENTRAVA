@@ -190,7 +190,7 @@ its entry. The list is mirrored in
 | `destination.archived` | destination archived | recorded |
 | `destination.asset_allowed` | asset allowed on a destination | recorded |
 | `destination.asset_disallowed` | asset removed from a destination | recorded |
-| `deposit_address.disabled` | deposit address disabled | P5-T09 |
+| `deposit_address.disabled` | deposit address disabled (the first time) | recorded |
 | `deposit.manually_attributed` | deposit attributed by hand | Beta |
 | `outflow.classified` | outflow classified by hand | Beta |
 | `ledger.adjustment_created` | ledger adjustment entry created | Beta |

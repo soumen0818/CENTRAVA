@@ -133,6 +133,16 @@ database** (the database refuses a second row with the same event key). This is 
 an `if` check in code, which two parallel workers could both pass.
 **Where:** deposits, journal entries, outbox events, API `Idempotency-Key`.
 
+### Get-or-create (deposit addresses)
+**What:** "give me this customer's deposit address" either returns the address they already have
+(`200 OK`) or makes a new one (`201 Created`). Asking twice never gives a customer two addresses
+on the same vault, even when two requests arrive at the same moment: the database allows only one
+active address per customer, vault and kind, and the slower request simply receives the first
+one's address. The request must carry an `Idempotency-Key`, so a retry after a network error gets
+exactly the same answer, status included.
+**Why:** an integration usually calls this when a user opens the "Deposit" page. It must be safe
+to call again and again.
+
 ### Idempotency-Key (API retries)
 **What:** a random value the client sends with a `POST`. If the network drops the answer and the
 client sends the same request again with the same key, Centrava returns the first answer instead

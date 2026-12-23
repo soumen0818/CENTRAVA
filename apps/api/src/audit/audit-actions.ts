@@ -23,7 +23,7 @@ export const AUDIT_ACTIONS = {
   "destination.archived": "recorded",
   "destination.asset_allowed": "recorded",
   "destination.asset_disallowed": "recorded",
-  "deposit_address.disabled": "P5-T09",
+  "deposit_address.disabled": "recorded",
   "deposit.manually_attributed": "Beta",
   "outflow.classified": "Beta",
   "ledger.adjustment_created": "Beta",

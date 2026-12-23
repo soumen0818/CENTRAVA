@@ -47,6 +47,8 @@ Every error response is an RFC 9457 problem document, sent with
 | [`external_ref_taken`](#external_ref_taken) | 409 | External reference already used |
 | [`destination_already_registered`](#destination_already_registered) | 409 | Destination already registered |
 | [`destination_archived`](#destination_archived) | 409 | Destination archived |
+| [`destination_paused`](#destination_paused) | 409 | Destination paused |
+| [`customer_archived`](#customer_archived) | 409 | Customer archived |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
 | [`unsupported_media_type`](#unsupported_media_type) | 415 | Unsupported media type |
 | [`destination_not_found_on_chain`](#destination_not_found_on_chain) | 422 | Destination not found on chain |
@@ -194,6 +196,18 @@ This address is already registered as a destination on this network, by your org
 **HTTP 409: Destination archived**
 
 The destination is archived and can no longer be changed. Payments to it are still recorded. Register a new destination instead.
+
+## destination_paused
+
+**HTTP 409: Destination paused**
+
+The destination's status is `allocation_paused`: it gives out no new deposit addresses. Existing addresses keep working. Set it back to `active`, or use another destination.
+
+## customer_archived
+
+**HTTP 409: Customer archived**
+
+The customer is archived and gets no new deposit addresses. Their existing addresses keep working. Set the customer back to `active` first.
 
 ## payload_too_large
 
