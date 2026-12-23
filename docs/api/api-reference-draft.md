@@ -21,18 +21,18 @@
 | `GET` | `/v1/customers` | `customers:read` | ✅ | filter `external_ref` |
 | `GET` | `/v1/customers/{id}` | `customers:read` | ✅ | |
 | `PATCH` | `/v1/customers/{id}` | `customers:write` | ✅ | display name, metadata (replaced whole), status; `external_ref` never changes |
-| `GET` | `/v1/customers/{id}/balances` | `balances:read` | ✅ | per asset |
+| `GET` | `/v1/customers/{id}/balances` | `balances:read` | ✅ | per asset; `as_of_ledger` |
 | `POST` | `/v1/deposit-addresses` | `deposit_addresses:write` | ✅ | **Idempotency-Key required**; get-or-create per (customer, destination, strategy) |
 | `GET` | `/v1/deposit-addresses` | `deposit_addresses:read` | ✅ | filters `customer`, `destination` |
 | `GET` | `/v1/deposit-addresses/{id}` | `deposit_addresses:read` | ✅ | |
 | `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | final; audited; built in P5-T09 |
-| `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: status, customer, destination, asset, created, ledger |
-| `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer,journal_entry,evidence` |
+| `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: `status`, `customer`, `deposit_address`, `destination`, `asset`, `transaction_hash`, `created[gte\|lt]`, `ledger[gte\|lt]`; `expand[]` |
+| `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer` (+`customers:read`), `journal_entry` (+`ledger:read`), `evidence` |
 | `POST` | `/v1/deposits/{id}/attribute` | `deposits:attribute` | Beta | manual attribution; reason required |
-| `GET` | `/v1/outflows` · `/v1/outflows/{id}` | `outflows:read` | ✅ | |
+| `GET` | `/v1/outflows` · `/v1/outflows/{id}` | `outflows:read` | ✅ | filters: `destination`, `asset`, `kind`, `classification_status`, `transaction_hash`, ranges; `expand[]=journal_entry,evidence` |
 | `POST` | `/v1/outflows/{id}/classify` | `outflows:write` | Beta | |
-| `GET` | `/v1/balances` | `balances:read` | ✅ | org-level per destination + asset |
-| `GET` | `/v1/ledger/entries` | `ledger:read` | ✅ | journal entries with postings |
+| `GET` | `/v1/balances` | `balances:read` | ✅ | per destination + asset: holdings, suspense, unclassified outflow; filters `destination`, `asset`, `as_of_ledger` |
+| `GET` | `/v1/ledger/entries` · `/v1/ledger/entries/{id}` | `ledger:read` | ✅ | journal entries with postings; filters `type`, `deposit`, `outflow`, ranges |
 | `POST` | `/v1/reconciliation-runs` | `reconciliation:run` | ✅ | |
 | `GET` | `/v1/reconciliation-runs` · `/{id}` | `reconciliation:read` | ✅ | items inline |
 | `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | |
@@ -116,23 +116,74 @@ original status. Refusals: archived customer (`409 customer_archived`), paused d
   "reconciliation_status": "unreconciled",
   "customer": "cus_01jf…", "deposit_address": "addr_01jf…", "destination": "dst_01jf…",
   "asset": { "id": "ast_…", "symbol": "USDC", "contract_id": "C…", "decimals": 7 },
-  "amount": "1250000000", "amount_formatted": "125.0000000",
+  "amount": "1250000000", "amount_formatted": "125",
   "network": "stellar:testnet",
-  "transaction_hash": "3f9a…", "ledger": 1234567, "operation_index": 0, "event_index": 1,
+  "transaction_hash": "3f9a…", "operation_index": 0, "event_index": 1, "ledger": 1234567,
   "ledger_closed_at": "…",
-  "from": "GABC…", "to": "CDLZ…", "routing": { "kind": "u64", "value": "8371926450012345678" },
+  "from": "GABC…", "to": "CDLZ…",
+  "routing_kind": "u64", "routing_value": "8371926450012345678",
   "journal_entry": "je_01jf…",
   "created_at": "…"
 }
 ```
-`status` ∈ `credited | unmatched | failed` (derived, see indexer-and-processing §4.2).
-`expand[]=evidence` adds `{ "chain_event": { "id", "event_id", "topics_xdr", "value_xdr", "decoder_version" }, "explorer_url": "…" }`.
+`status` ∈ `credited | unmatched | failed` (derived, see indexer-and-processing §4.2). The same
+object is the `data.object` of `deposit.*` webhooks. Expansions replace an ID with the object:
+`customer` (needs `customers:read`), `journal_entry` (needs `ledger:read`); `expand[]=evidence` adds
+`"evidence": { "chain_event": { "id": "cev_…", "event_id", "contract_id", "type", "topics_xdr",
+"value_xdr", "decoder_version" }, "explorer_url": "https://stellar.expert/explorer/testnet/tx/…" }`
+(`explorer_url` is null on a local network).
 
-### Balance
+### Outflow
 ```json
-{ "object": "balance", "customer": "cus_…", "asset": { … }, "ledger": 1234600,
-  "amount": "1250000000", "amount_formatted": "125.0000000" }
+{
+  "id": "out_01jf…", "object": "outflow", "environment": "testnet",
+  "kind": "transfer", "destination": "dst_01jf…", "internal_transfer_to": null,
+  "classification_status": "unclassified",
+  "asset": { … }, "amount": "300000000", "amount_formatted": "30",
+  "network": "stellar:testnet", "transaction_hash": "…", "operation_index": 0, "event_index": 0,
+  "ledger": 1234590, "ledger_closed_at": "…",
+  "from": "CDLZ…", "to": "GXYZ…",
+  "reconciliation_status": "unreconciled", "journal_entry": "je_…", "created_at": "…"
+}
 ```
+`kind` ∈ `transfer | burn | clawback` (`to` is null for the last two). `internal_transfer_to` is
+set when the tokens went to another destination of the same organization. The same object is the
+`data.object` of `outflow.detected`.
+
+### Journal entry
+```json
+{
+  "id": "je_01jf…", "object": "journal_entry", "environment": "testnet",
+  "type": "deposit_credit", "source": { "type": "deposit", "id": "dep_01jf…" },
+  "ledger": 1234567, "actor": { "type": "system", "id": null }, "reason": null, "reverses": null,
+  "postings": [
+    { "account": { "id": "acct_…", "type": "vault_holdings", "destination": "dst_…", "customer": null },
+      "asset": { … }, "amount": "1250000000", "amount_formatted": "125" },
+    { "account": { "id": "acct_…", "type": "customer_liability", "destination": null, "customer": "cus_…" },
+      "asset": { … }, "amount": "-1250000000", "amount_formatted": "-125" }
+  ],
+  "created_at": "…"
+}
+```
+Posting amounts are signed: positive = debit, negative = credit; they sum to zero per asset.
+
+### Balance (customer, per asset)
+```json
+{ "object": "balance", "customer": "cus_…", "asset": { … },
+  "amount": "1250000000", "amount_formatted": "125", "as_of_ledger": null }
+```
+
+### Destination balance (per destination and asset)
+```json
+{ "object": "destination_balance", "destination": "dst_…", "asset": { … },
+  "holdings": { "amount": "1200000000", "amount_formatted": "120" },
+  "suspense": { "amount": "500000000", "amount_formatted": "50" },
+  "unclassified_outflow": { "amount": "300000000", "amount_formatted": "30" },
+  "as_of_ledger": null }
+```
+Balances are summed from postings at request time (FR-LED-7). Liability accounts (customer,
+suspense) are shown as positive amounts owed. `as_of_ledger` echoes the query parameter: only
+postings up to and including that ledger count. Both lists are unpaginated.
 
 ### Reconciliation run
 ```json

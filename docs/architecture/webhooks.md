@@ -54,26 +54,39 @@ probabilistic finality.
     "object": {
       "id": "dep_01jfz6c2…",
       "object": "deposit",
+      "environment": "testnet",
       "status": "credited",
       "customer": "cus_01jf…",
       "destination": "dst_01jf…",
       "deposit_address": "addr_01jf…",
       "asset": { "id": "ast_…", "symbol": "USDC", "contract_id": "C…", "decimals": 7 },
       "amount": "1250000000",
-      "amount_formatted": "125.0000000",
+      "amount_formatted": "125",
       "network": "stellar:testnet",
       "transaction_hash": "3f9a…",
+      "operation_index": 0,
+      "event_index": 1,
       "ledger": 1234567,
       "ledger_closed_at": "2026-12-15T10:21:05.118Z",
       "from": "GABC…",
-      "routing_id": "8371926450012345678"
+      "to": "CDLZ…",
+      "routing_kind": "u64",
+      "routing_value": "8371926450012345678",
+      "attribution_status": "attributed",
+      "unmatched_reason": null,
+      "reconciliation_status": "unreconciled",
+      "journal_entry": "je_01jf…",
+      "created_at": "2026-12-15T10:21:07.398Z"
     }
   }
 }
 ```
 
 - `data.object` is a **snapshot** at event time, using the same schema as the API resource of
-  the same `api_version`. Integrators SHOULD still re-fetch (`GET /v1/deposits/{id}`) before
+  the same `api_version` (`Deposit`, `Outflow` in the OpenAPI document; an integration test
+  compares each `deposit.*` and `outflow.detected` payload with `GET /v1/deposits/{id}` and
+  `GET /v1/outflows/{id}` field by field). Expandable fields (`customer`, `journal_entry`) are
+  always IDs here, and `evidence` is left out. Integrators SHOULD still re-fetch (`GET /v1/deposits/{id}`) before
   irreversible actions (spec §6.3).
 - Amounts and routing IDs are **strings**.
 - Payload ≤ 64 KB.

@@ -98,7 +98,12 @@ verified behaviour behind each choice is in the verification log (V59).
 2. **Tenant scope.** `org_id` and `environment` come only from the authenticated principal
    (session + `Centrava-Environment`, or API key). Never from request bodies or paths.
 3. **Database RLS.** Transaction-local `app.org_id` / `app.environment`; policies `USING` +
-   `WITH CHECK`; `FORCE ROW LEVEL SECURITY`.
+   `WITH CHECK`; `FORCE ROW LEVEL SECURITY`. Shared tables the API role cannot read
+   (`chain_events`) are reached only through narrow `SECURITY DEFINER` functions that check the
+   tenant themselves (`movement_evidence`: only events behind the caller's own deposits and
+   outflows).
+   An `expand[]` that shows another resource needs that resource's read permission too
+   (`customers:read`, `ledger:read`), so expansion never widens what a key can see.
 4. **Object rules.** E.g. you cannot remove the last owner; an operator cannot approve their own
    manual attribution (Beta).
 

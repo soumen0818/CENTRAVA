@@ -616,6 +616,7 @@ async function recordDeposit(
   const object = {
     id: toPublicId("dep", depositId),
     object: "deposit",
+    environment: destination.environment,
     status: attribution.status === "attributed" ? "credited" : "unmatched",
     customer: attribution.status === "attributed" ? toPublicId("cus", attribution.customerId) : null,
     destination: toPublicId("dst", destination.id),
@@ -635,6 +636,8 @@ async function recordDeposit(
     routing_value: routing.routingValue,
     attribution_status: attribution.status,
     unmatched_reason: attribution.status === "unmatched" ? attribution.reason : null,
+    reconciliation_status: "unreconciled",
+    journal_entry: toPublicId("je", entryId),
     created_at: deposit.createdAt.toISOString(),
   };
 
@@ -677,6 +680,9 @@ async function recordOutflow(
   tally: Tally,
 ): Promise<void> {
   const tenant: TenantPrincipal = { orgId: destination.orgId, environment: destination.environment };
+  // A mint has no sender, so it can never leave a destination.
+  if (movement.kind === "mint") throw new DomainError("invariant_violation", "a mint cannot be an outflow");
+  const kind = movement.kind;
   const outflowId = newUuid();
   const entryId = newUuid();
   const inserted = await tx
@@ -686,6 +692,7 @@ async function recordOutflow(
       ...movementColumns(row, movement, amount, destination),
       assetId: asset.id,
       journalEntryId: entryId,
+      kind,
       fromAddress: destination.address,
       toAddress: movement.to,
     })
@@ -712,7 +719,8 @@ async function recordOutflow(
   const object = {
     id: toPublicId("out", outflowId),
     object: "outflow",
-    kind: movement.kind,
+    environment: destination.environment,
+    kind,
     destination: toPublicId("dst", destination.id),
     /** Set when the tokens went to another destination of the same organization. */
     internal_transfer_to: receiver === undefined ? null : toPublicId("dst", receiver.id),
@@ -728,6 +736,8 @@ async function recordOutflow(
     ledger_closed_at: row.ledgerClosedAt.toISOString(),
     from: destination.address,
     to: movement.to,
+    reconciliation_status: "unreconciled",
+    journal_entry: toPublicId("je", entryId),
     created_at: outflow.createdAt.toISOString(),
   };
   await insertOutbox(tx, tenant, "outflow.detected", outflowId, object);

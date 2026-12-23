@@ -9,6 +9,7 @@ import {
   getDepositAddress,
   listDepositAddresses,
 } from "./deposit-addresses.js";
+import { getDeposit, listDeposits } from "./deposits.js";
 import {
   allowDestinationAsset,
   createDestination,
@@ -18,7 +19,9 @@ import {
   updateDestination,
 } from "./destinations.js";
 import { getHealth, getReadiness } from "./health.js";
+import { getJournalEntry, listBalances, listCustomerBalances, listJournalEntries } from "./ledger.js";
 import { getOrganization, listAssets } from "./organization.js";
+import { getOutflow, listOutflows } from "./outflows.js";
 import { getAuthContext } from "./whoami.js";
 
 export {
@@ -49,6 +52,14 @@ export {
   ROUTING_STRATEGIES,
 } from "./deposit-addresses.js";
 export {
+  DEPOSIT_STATUSES,
+  DepositListSchema,
+  DepositSchema,
+  EvidenceSchema,
+  getDeposit,
+  listDeposits,
+} from "./deposits.js";
+export {
   allowDestinationAsset,
   createDestination,
   DestinationListSchema,
@@ -60,6 +71,20 @@ export {
 } from "./destinations.js";
 export { getHealth, getReadiness, HealthSchema, ReadinessSchema } from "./health.js";
 export {
+  CustomerBalanceListSchema,
+  CustomerBalanceSchema,
+  DestinationBalanceListSchema,
+  DestinationBalanceSchema,
+  getJournalEntry,
+  JOURNAL_ENTRY_TYPES,
+  JournalEntryListSchema,
+  JournalEntrySchema,
+  LEDGER_ACCOUNT_TYPES,
+  listBalances,
+  listCustomerBalances,
+  listJournalEntries,
+} from "./ledger.js";
+export {
   AssetListSchema,
   AssetSchema,
   getOrganization,
@@ -67,6 +92,7 @@ export {
   NETWORKS,
   OrganizationSchema,
 } from "./organization.js";
+export { getOutflow, listOutflows, OutflowListSchema, OutflowSchema } from "./outflows.js";
 export { AuthContextSchema, getAuthContext } from "./whoami.js";
 
 export const ROUTES: readonly RouteContract[] = [
@@ -83,10 +109,18 @@ export const ROUTES: readonly RouteContract[] = [
   listCustomers,
   getCustomer,
   updateCustomer,
+  listCustomerBalances,
   createDepositAddress,
   listDepositAddresses,
   getDepositAddress,
   disableDepositAddress,
+  listDeposits,
+  getDeposit,
+  listOutflows,
+  getOutflow,
+  listBalances,
+  listJournalEntries,
+  getJournalEntry,
   createApiKey,
   listApiKeys,
   revokeApiKey,
@@ -114,6 +148,20 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
   {
     name: "Deposit addresses",
     description: "Addresses your customers pay to; each payment is attributed to the customer through the address.",
+  },
+  {
+    name: "Deposits",
+    description:
+      "Tokens that arrived at your destinations, recorded from the chain with their evidence and attribution. Read-only.",
+  },
+  {
+    name: "Outflows",
+    description: "Tokens that left your destinations. Centrava records them; it never moves funds. Read-only.",
+  },
+  {
+    name: "Ledger",
+    description:
+      "The double-entry ledger: journal entries with their postings, and balances summed from postings. Read-only; amounts are raw integer units as strings.",
   },
   {
     name: "API keys",

@@ -50,3 +50,77 @@ export function listOf<T extends z.ZodType>(item: T, id: string) {
     })
     .meta({ id, description: "A page of items, newest first." });
 }
+
+/** A token amount in raw integer units, as a decimal string (ADR-0012): never a JSON number. */
+export const rawAmount = z
+  .string()
+  .regex(/^[0-9]{1,39}$/)
+  .meta({ description: "Raw integer units of the asset, as a string.", examples: ["1250000000"] });
+
+/** A signed raw amount: positive for a debit, negative for a credit, or a balance that can go below zero. */
+export const signedRawAmount = z
+  .string()
+  .regex(/^-?[0-9]{1,39}$/)
+  .meta({ description: "Raw integer units of the asset, as a string; may be negative.", examples: ["-1250000000"] });
+
+/** The same amount for people: exact, using the asset's decimals, never rounded. */
+export const formattedAmount = z
+  .string()
+  .meta({ description: "The amount in whole units, exact (never rounded).", examples: ["125"] });
+
+/** The asset of an amount: enough to show and format it. */
+export const AssetRefSchema = z
+  .object({
+    id: publicId("ast"),
+    symbol: z.string().meta({ examples: ["USDC"] }),
+    contract_id: z.string().meta({ description: "The token contract (`C…`)." }),
+    decimals: z
+      .number()
+      .int()
+      .meta({ examples: [7] }),
+  })
+  .meta({ id: "AssetRef", description: "The asset of an amount." });
+
+/**
+ * A half-open range filter on list endpoints, as `name[gte]` (included) and `name[lt]` (excluded),
+ * e.g. `created[gte]=2026-12-01T00:00:00Z&created[lt]=2026-12-02T00:00:00Z`.
+ */
+export function createdRangeQuery() {
+  const bound = z.iso
+    .datetime({ offset: true })
+    .transform((value) => new Date(value))
+    .optional();
+  return {
+    "created[gte]": bound.meta({ description: "Only items created at or after this time (RFC 3339)." }),
+    "created[lt]": bound.meta({ description: "Only items created before this time (RFC 3339)." }),
+  };
+}
+
+/** A ledger sequence in a query string: 1 to 2³¹−1. */
+export const ledgerQuery = z
+  .string()
+  .regex(/^[0-9]{1,10}$/)
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(2_147_483_647));
+
+export function ledgerRangeQuery() {
+  return {
+    "ledger[gte]": ledgerQuery.optional().meta({ description: "Only items from this ledger on (included)." }),
+    "ledger[lt]": ledgerQuery.optional().meta({ description: "Only items before this ledger (excluded)." }),
+  };
+}
+
+/**
+ * `expand[]=…` (api-guidelines.md §6): related objects to include instead of their IDs. Repeat the
+ * parameter for several (`expand[]=customer&expand[]=evidence`).
+ */
+export function expandQuery<const T extends readonly [string, ...string[]]>(values: T) {
+  const value = z.enum(values);
+  return {
+    "expand[]": z
+      .union([value, z.array(value).max(values.length)])
+      .transform((v): T[number][] => (Array.isArray(v) ? v : [v]))
+      .optional()
+      .meta({ description: `Related objects to include: ${values.map((v) => `\`${v}\``).join(", ")}.` }),
+  };
+}

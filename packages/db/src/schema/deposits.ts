@@ -19,6 +19,7 @@ import {
   attributionStatus,
   chainStatus,
   outflowClassification,
+  outflowKind,
   postingStatus,
   reconciliationStatus,
   routingKind,
@@ -179,6 +180,8 @@ export const outflows = pgTable(
   "outflows",
   {
     ...movementColumns(),
+    /** Only a transfer names a receiver. */
+    kind: outflowKind("kind").notNull(),
     fromAddress: text("from_address").notNull(),
     /** Null when the tokens were burned or clawed back by the issuer. */
     toAddress: text("to_address"),
@@ -188,6 +191,7 @@ export const outflows = pgTable(
   },
   (t) => [
     ...movementConstraints("outflows", t),
+    check("outflows_kind_check", sql`(${t.kind} = 'transfer') = (${t.toAddress} IS NOT NULL)`),
     check("outflows_classified_check", sql`(${t.classificationStatus} = 'unclassified') = (${t.classifiedAt} IS NULL)`),
   ],
 );

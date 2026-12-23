@@ -2,7 +2,7 @@
 // as centrava_app: row-level security limits every statement to the principal's organization and
 // environment. Nothing is ever deleted: customers are archived, addresses disabled, and a routing
 // ID is never given out twice on a destination (UNIQUE (destination_id, routing_id)).
-import { and, desc, eq, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { customers, depositAddresses, destinations } from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
@@ -76,6 +76,16 @@ export async function findCustomer(
   const query = tx.select(CUSTOMER).from(customers).where(eq(customers.id, id)).limit(1);
   const [row] = options.lock === true ? await query.for("update") : await query;
   return row;
+}
+
+/** The tenant's customers with these IDs, by ID (unknown IDs are left out). One query for a page's `expand[]`. */
+export async function loadCustomers(tx: Tx, ids: string[]): Promise<Map<string, CustomerRecord>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select(CUSTOMER)
+    .from(customers)
+    .where(inArray(customers.id, [...new Set(ids)]));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /** Changes what centrava_app may change (never `external_ref`); returns the customer after. */

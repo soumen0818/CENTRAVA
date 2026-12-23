@@ -33,6 +33,7 @@ export {
   insertDepositAddress,
   listCustomers,
   listDepositAddresses,
+  loadCustomers,
   type NewCustomer,
   type NewDepositAddress,
   type RoutingStrategyColumn,
@@ -119,12 +120,41 @@ export {
 } from "./indexer/watches.js";
 export { balanceOf, loadJournalEntry, type PostedEntry, postJournalEntry } from "./ledger.js";
 export {
+  type CustomerBalanceRecord,
+  customerBalances,
+  type DestinationBalanceRecord,
+  destinationBalances,
+  findJournalEntry,
+  type JournalEntryFilters,
+  type JournalEntryRecord,
+  listJournalEntries,
+  loadJournalEntries,
+  type PostingRecord,
+} from "./ledger-reads.js";
+export {
   checkMigrationFolder,
   MIGRATIONS_FOLDER,
   MigrationError,
   type MigrationResult,
   runMigrations,
 } from "./migrate.js";
+export {
+  DEPOSIT_STATUSES,
+  type DepositFilters,
+  type DepositRecord,
+  type DepositStatus,
+  depositStatus,
+  findDeposit,
+  findOutflow,
+  listDeposits,
+  listOutflows,
+  loadMovementEvidence,
+  type MovementAsset,
+  type MovementEvidence,
+  type MovementFilters,
+  type OutflowFilters,
+  type OutflowRecord,
+} from "./movements.js";
 export type { PoolOptions } from "./pool.js";
 export {
   DEFAULT_MAX_ATTEMPTS,

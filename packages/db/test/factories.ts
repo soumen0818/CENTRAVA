@@ -145,6 +145,7 @@ export function outflowRow(
 ) {
   return {
     ...movementRow(tenant, event, context),
+    kind: "transfer",
     fromAddress: context.destination.address,
     toAddress: fakeAddress("G"),
     ...overrides,

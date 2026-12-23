@@ -41,7 +41,7 @@
 
 - Amounts are **decimal strings of raw integer units**: `"amount": "1250000000"`.
 - Responses also include `amount_formatted` (exact decimal string using the asset's decimals,
-  never rounded) and `asset.decimals`.
+  never rounded; trailing zeros are dropped: `"125"`, `"0.0000005"`) and `asset.decimals`.
 - Requests that take amounts (Beta: payouts) accept only raw-unit strings, validated against
   `^[0-9]{1,39}$` and range.
 - Routing IDs are strings (`"routing_id": "8371926450012345678"`).
@@ -67,12 +67,22 @@ GET /v1/deposits?limit=50&starting_after=dep_01jf…
 ## 6. Filtering and expansion
 
 - Filters as query params: `status=unmatched`, `customer=cus_…`, `asset=ast_…`,
-  `created[gte]=…`, `created[lt]=…`, `ledger[gte]=…`.
+  `created[gte]=…`, `created[lt]=…`, `ledger[gte]=…`, `ledger[lt]=…`. Ranges are half-open
+  (`gte` included, `lt` excluded) so consecutive windows never overlap. Timestamps are RFC 3339
+  with an offset (`Z` or `+02:00`; encode `+` as `%2B`). The query parser is Express's `simple`
+  one: `created[gte]` is a literal parameter name, never a nested object (V68).
 - Unknown query parameters and body fields → `400 unknown_parameter` (no silent ignoring). Request
   schemas are `z.strictObject`; a test walks every contract to enforce it.
 - Responses are serialized through the contract's response schema: a field the schema does not
   list is dropped, so an internal column cannot leak by accident.
-- `expand[]=customer` to inline related objects (whitelisted per endpoint, max depth 2).
+- `expand[]=customer` to inline related objects (whitelisted per endpoint, max depth 2). Repeat
+  the parameter for several. An expansion shows another resource, so it also needs that
+  resource's read permission (`customer` → `customers:read`, `journal_entry` → `ledger:read`),
+  else `403 permission_denied`. Expansions are loaded for the whole page in one query each, never
+  per item.
+- Lists page by keyset on the time-ordered ID (`id < cursor ORDER BY id DESC`): rows that arrive
+  while a client pages have newer IDs and land before its cursor, so a page never repeats or skips
+  a row that existed when the first page was read (tested under concurrent inserts, P5-T10).
 
 ## 7. Errors: RFC 9457 Problem Details
 

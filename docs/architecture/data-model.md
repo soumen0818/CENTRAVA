@@ -305,6 +305,7 @@ deposits
 
 outflows
   same shape minus routing/attribution
+  kind ('transfer'|'burn'|'clawback')  -- CHECK: only a transfer has a to_address (migration 0020)
   from_address text            -- the destination
   to_address text null         -- null when burned or clawed back
   classification_status ('unclassified'|'customer_withdrawal'|'treasury'|'refund')
@@ -330,6 +331,12 @@ IDs are time-ordered (UUIDv7) and lists page by ID, so the list indexes end in `
 (`indexer_streams`), status and result (`replay_requests`) and `reconciliation_status`
 (`deposits`, `outflows`). `centrava_app` only reads `deposits` and `outflows`; manual attribution
 and classification (Beta) will need new grants.
+
+`centrava_app` cannot read `chain_events`: the table holds every tenant's watched events, and
+would show which addresses other organizations watch. The API shows a movement's evidence through
+`movement_evidence(uuid[])` (migration 0021, `SECURITY DEFINER`), which returns only events that a
+deposit or outflow of the caller's tenant context points to. API reads of these tables (P5-T10)
+live in `packages/db/src/movements.ts` and `ledger-reads.ts`.
 
 ### 4.6 Ledger
 

@@ -23,8 +23,12 @@ import { HealthController } from "./health/health.controller.js";
 import { IdempotencyService } from "./http/idempotency.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
 import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
+import { LedgerController } from "./ledger/ledger.controller.js";
+import { LedgerService } from "./ledger/ledger.service.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
+import { MovementsController } from "./movements/movements.controller.js";
+import { MovementsService } from "./movements/movements.service.js";
 import { ApiReferenceController } from "./reference/api-reference.controller.js";
 import { WhoamiController } from "./whoami/whoami.controller.js";
 
@@ -69,6 +73,8 @@ export class AppModule {
         DestinationsController,
         CustomersController,
         DepositAddressesController,
+        MovementsController,
+        LedgerController,
         ApiKeysController,
       ],
       providers: [
@@ -83,6 +89,8 @@ export class AppModule {
         DestinationsService,
         CustomersService,
         DepositAddressesService,
+        MovementsService,
+        LedgerService,
       ],
     };
   }

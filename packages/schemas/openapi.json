@@ -37,6 +37,18 @@
       "description": "Addresses your customers pay to; each payment is attributed to the customer through the address."
     },
     {
+      "name": "Deposits",
+      "description": "Tokens that arrived at your destinations, recorded from the chain with their evidence and attribution. Read-only."
+    },
+    {
+      "name": "Outflows",
+      "description": "Tokens that left your destinations. Centrava records them; it never moves funds. Read-only."
+    },
+    {
+      "name": "Ledger",
+      "description": "The double-entry ledger: journal entries with their postings, and balances summed from postings. Read-only; amounts are raw integer units as strings."
+    },
+    {
       "name": "API keys",
       "description": "Keys for server-to-server calls. Managed from the dashboard (a signed-in member), never with another key."
     },
@@ -2434,6 +2446,176 @@
         }
       }
     },
+    "/v1/customers/{id}/balances": {
+      "get": {
+        "operationId": "listCustomerBalances",
+        "summary": "List a customer's balances",
+        "description": "One balance per asset the customer has ever been credited in, ordered by asset. Not paginated.",
+        "tags": [
+          "Ledger"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "balances:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^cus_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `cus_`.",
+              "examples": [
+                "cus_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `cus_`."
+          },
+          {
+            "in": "query",
+            "name": "as_of_ledger",
+            "schema": {
+              "description": "Count only postings up to and including this ledger.",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Count only postings up to and including this ledger."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer's balances.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/deposit-addresses": {
       "post": {
         "operationId": "createDepositAddress",
@@ -3181,6 +3363,1540 @@
           },
           "422": {
             "description": "`idempotency_key_reused`: Idempotency key reused with a different request",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deposits": {
+      "get": {
+        "operationId": "listDeposits",
+        "summary": "List deposits",
+        "description": "Newest first. Pages stay stable while new deposits arrive: a cursor never repeats or skips a deposit that existed when the first page was read. `expand[]=customer` also needs `customers:read`, and `expand[]=journal_entry` needs `ledger:read`.",
+        "tags": [
+          "Deposits"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "deposits:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only deposits with this status.",
+              "type": "string",
+              "enum": [
+                "credited",
+                "unmatched",
+                "failed"
+              ]
+            },
+            "description": "Only deposits with this status."
+          },
+          {
+            "in": "query",
+            "name": "customer",
+            "schema": {
+              "description": "Only this customer's deposits.",
+              "type": "string",
+              "pattern": "^cus_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "cus_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only this customer's deposits."
+          },
+          {
+            "in": "query",
+            "name": "deposit_address",
+            "schema": {
+              "description": "Only deposits to this address.",
+              "type": "string",
+              "pattern": "^addr_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "addr_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deposits to this address."
+          },
+          {
+            "in": "query",
+            "name": "destination",
+            "schema": {
+              "description": "Only deposits to this destination.",
+              "type": "string",
+              "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deposits to this destination."
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "schema": {
+              "description": "Only deposits of this asset.",
+              "type": "string",
+              "pattern": "^ast_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "ast_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deposits of this asset."
+          },
+          {
+            "in": "query",
+            "name": "transaction_hash",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "The transaction hash (64 lower-case hex characters)."
+            }
+          },
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Only items created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only items created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created before this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[gte]",
+            "schema": {
+              "description": "Only items from this ledger on (included).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items from this ledger on (included)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[lt]",
+            "schema": {
+              "description": "Only items before this ledger (excluded).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items before this ledger (excluded)."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `customer`, `journal_entry`, `evidence`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "customer",
+                    "journal_entry",
+                    "evidence"
+                  ]
+                },
+                {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "journal_entry",
+                      "evidence"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `customer`, `journal_entry`, `evidence`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of deposits.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deposits/{id}": {
+      "get": {
+        "operationId": "getDeposit",
+        "summary": "Get a deposit",
+        "description": "`expand[]=customer` also needs `customers:read`, and `expand[]=journal_entry` needs `ledger:read`.",
+        "tags": [
+          "Deposits"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "deposits:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `dep_`.",
+              "examples": [
+                "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `dep_`."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `customer`, `journal_entry`, `evidence`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "customer",
+                    "journal_entry",
+                    "evidence"
+                  ]
+                },
+                {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "journal_entry",
+                      "evidence"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `customer`, `journal_entry`, `evidence`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deposit.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deposit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/outflows": {
+      "get": {
+        "operationId": "listOutflows",
+        "summary": "List outflows",
+        "description": "Newest first, with the same stable pages as deposits. `expand[]=journal_entry` also needs `ledger:read`.",
+        "tags": [
+          "Outflows"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "outflows:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "destination",
+            "schema": {
+              "description": "Only outflows from this destination.",
+              "type": "string",
+              "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only outflows from this destination."
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "schema": {
+              "description": "Only outflows of this asset.",
+              "type": "string",
+              "pattern": "^ast_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "ast_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only outflows of this asset."
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "description": "Only outflows of this kind.",
+              "type": "string",
+              "enum": [
+                "transfer",
+                "burn",
+                "clawback"
+              ]
+            },
+            "description": "Only outflows of this kind."
+          },
+          {
+            "in": "query",
+            "name": "classification_status",
+            "schema": {
+              "description": "Only outflows with this classification.",
+              "type": "string",
+              "enum": [
+                "unclassified",
+                "customer_withdrawal",
+                "treasury",
+                "refund"
+              ]
+            },
+            "description": "Only outflows with this classification."
+          },
+          {
+            "in": "query",
+            "name": "transaction_hash",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "The transaction hash (64 lower-case hex characters)."
+            }
+          },
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Only items created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only items created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created before this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[gte]",
+            "schema": {
+              "description": "Only items from this ledger on (included).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items from this ledger on (included)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[lt]",
+            "schema": {
+              "description": "Only items before this ledger (excluded).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items before this ledger (excluded)."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `journal_entry`, `evidence`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "journal_entry",
+                    "evidence"
+                  ]
+                },
+                {
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "journal_entry",
+                      "evidence"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `journal_entry`, `evidence`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of outflows.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutflowList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/outflows/{id}": {
+      "get": {
+        "operationId": "getOutflow",
+        "summary": "Get an outflow",
+        "description": "`expand[]=journal_entry` also needs `ledger:read`.",
+        "tags": [
+          "Outflows"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "outflows:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `out_`.",
+              "examples": [
+                "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `out_`."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `journal_entry`, `evidence`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "journal_entry",
+                    "evidence"
+                  ]
+                },
+                {
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "journal_entry",
+                      "evidence"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `journal_entry`, `evidence`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The outflow.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outflow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/balances": {
+      "get": {
+        "operationId": "listBalances",
+        "summary": "List destination balances",
+        "description": "One item per destination and asset that has ledger accounts, ordered by destination. Not paginated: there is one item per allow-listed asset that has seen a movement.",
+        "tags": [
+          "Ledger"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "balances:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "destination",
+            "schema": {
+              "description": "Only this destination.",
+              "type": "string",
+              "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only this destination."
+          },
+          {
+            "in": "query",
+            "name": "asset",
+            "schema": {
+              "description": "Only this asset.",
+              "type": "string",
+              "pattern": "^ast_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "ast_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only this asset."
+          },
+          {
+            "in": "query",
+            "name": "as_of_ledger",
+            "schema": {
+              "description": "Count only postings up to and including this ledger.",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Count only postings up to and including this ledger."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The balances.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DestinationBalanceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ledger/entries": {
+      "get": {
+        "operationId": "listJournalEntries",
+        "summary": "List journal entries",
+        "description": "Newest first, each with its postings.",
+        "tags": [
+          "Ledger"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "ledger:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "Only entries of this type.",
+              "type": "string",
+              "enum": [
+                "deposit_credit",
+                "deposit_suspense",
+                "outflow_detected",
+                "internal_transfer",
+                "manual_attribution",
+                "outflow_classification",
+                "outflow_classification_treasury",
+                "reversal"
+              ]
+            },
+            "description": "Only entries of this type."
+          },
+          {
+            "in": "query",
+            "name": "deposit",
+            "schema": {
+              "description": "Only the entries of this deposit.",
+              "type": "string",
+              "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only the entries of this deposit."
+          },
+          {
+            "in": "query",
+            "name": "outflow",
+            "schema": {
+              "description": "Only the entries of this outflow.",
+              "type": "string",
+              "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only the entries of this outflow."
+          },
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Only items created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only items created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only items created before this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[gte]",
+            "schema": {
+              "description": "Only items from this ledger on (included).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items from this ledger on (included)."
+          },
+          {
+            "in": "query",
+            "name": "ledger[lt]",
+            "schema": {
+              "description": "Only items before this ledger (excluded).",
+              "type": "string",
+              "pattern": "^[0-9]{1,10}$"
+            },
+            "description": "Only items before this ledger (excluded)."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of journal entries.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ledger/entries/{id}": {
+      "get": {
+        "operationId": "getJournalEntry",
+        "summary": "Get a journal entry",
+        "tags": [
+          "Ledger"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "ledger:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `je_`.",
+              "examples": [
+                "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `je_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The journal entry with its postings.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -4668,6 +6384,121 @@
         ],
         "description": "A page of items, newest first."
       },
+      "BalanceList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Balance"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "description": "One balance per asset the customer has received."
+      },
+      "Balance": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "balance"
+          },
+          "customer": {
+            "type": "string",
+            "pattern": "^cus_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `cus_`.",
+            "examples": [
+              "cus_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]{1,39}$",
+            "description": "What you owe the customer in this asset according to the ledger (credited deposits).",
+            "examples": [
+              "-1250000000"
+            ]
+          },
+          "amount_formatted": {
+            "type": "string",
+            "description": "The amount in whole units, exact (never rounded).",
+            "examples": [
+              "125"
+            ]
+          },
+          "as_of_ledger": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `as_of_ledger` you asked for; null for the current balance."
+          }
+        },
+        "required": [
+          "object",
+          "customer",
+          "asset",
+          "amount",
+          "amount_formatted",
+          "as_of_ledger"
+        ],
+        "description": "A customer's ledger balance in one asset, summed from postings."
+      },
+      "AssetRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ast_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `ast_`.",
+            "examples": [
+              "ast_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "symbol": {
+            "type": "string",
+            "examples": [
+              "USDC"
+            ]
+          },
+          "contract_id": {
+            "type": "string",
+            "description": "The token contract (`C…`)."
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "examples": [
+              7
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "contract_id",
+          "decimals"
+        ],
+        "description": "The asset of an amount."
+      },
       "DepositAddress": {
         "type": "object",
         "properties": {
@@ -4840,6 +6671,1004 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DepositAddress"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "DepositList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "Deposit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `dep_`.",
+            "examples": [
+              "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "deposit"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "credited",
+              "unmatched",
+              "failed"
+            ],
+            "description": "`credited`: posted to the customer. `unmatched`: posted to suspense, an exception is open. `failed`: not posted."
+          },
+          "attribution_status": {
+            "type": "string",
+            "enum": [
+              "attributed",
+              "unmatched",
+              "manually_attributed"
+            ]
+          },
+          "unmatched_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_routing_id",
+                  "unknown_routing_id",
+                  "address_disabled",
+                  "unsupported_memo_type"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the deposit could not be attributed. Kept after a manual attribution."
+          },
+          "reconciliation_status": {
+            "type": "string",
+            "enum": [
+              "unreconciled",
+              "reconciled",
+              "discrepancy"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^cus_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                    "description": "ID starting with `cus_`.",
+                    "examples": [
+                      "cus_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The customer credited (`expand[]=customer` for the object); null when unmatched."
+          },
+          "deposit_address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^addr_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                "description": "ID starting with `addr_`.",
+                "examples": [
+                  "addr_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address paid. Also set when it was disabled (the deposit is then unmatched)."
+          },
+          "destination": {
+            "type": "string",
+            "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `dst_`.",
+            "examples": [
+              "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,39}$",
+            "description": "Raw integer units of the asset, as a string.",
+            "examples": [
+              "1250000000"
+            ]
+          },
+          "amount_formatted": {
+            "type": "string",
+            "description": "The amount in whole units, exact (never rounded).",
+            "examples": [
+              "125"
+            ]
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "stellar:local",
+              "stellar:testnet",
+              "stellar:mainnet"
+            ]
+          },
+          "transaction_hash": {
+            "type": "string"
+          },
+          "operation_index": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "event_index": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ledger": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ledger_closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "from": {
+            "description": "The sender; null when the issuer minted the tokens.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "description": "The destination's address."
+          },
+          "routing_kind": {
+            "type": "string",
+            "enum": [
+              "u64",
+              "text",
+              "bytes",
+              "none"
+            ],
+            "description": "What the payment carried to name its customer."
+          },
+          "routing_value": {
+            "description": "Exactly what it carried (a u64 as a decimal string); null for `none`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "journal_entry": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                    "description": "ID starting with `je_`.",
+                    "examples": [
+                      "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/JournalEntry"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entry that posted it (`expand[]=journal_entry` for the object); null if failed."
+          },
+          "evidence": {
+            "description": "Only with `expand[]=evidence`.",
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "status",
+          "attribution_status",
+          "unmatched_reason",
+          "reconciliation_status",
+          "customer",
+          "deposit_address",
+          "destination",
+          "asset",
+          "amount",
+          "amount_formatted",
+          "network",
+          "transaction_hash",
+          "operation_index",
+          "event_index",
+          "ledger",
+          "ledger_closed_at",
+          "from",
+          "to",
+          "routing_kind",
+          "routing_value",
+          "journal_entry",
+          "created_at"
+        ],
+        "description": "Tokens that arrived at one of your destinations, and whose they are."
+      },
+      "JournalEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `je_`.",
+            "examples": [
+              "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "journal_entry"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "deposit_credit",
+              "deposit_suspense",
+              "outflow_detected",
+              "internal_transfer",
+              "manual_attribution",
+              "outflow_classification",
+              "outflow_classification_treasury",
+              "reversal"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "deposit",
+                  "outflow"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "examples": [
+                  "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "description": "What caused the entry."
+          },
+          "ledger": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The chain ledger of the event behind the entry."
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "user",
+                  "api_key"
+                ]
+              },
+              "id": {
+                "description": "`usr_…` or `key_…`; null for the system.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "description": "Who posted it. Entries from chain events are always posted by the system."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reverses": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                "description": "ID starting with `je_`.",
+                "examples": [
+                  "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entry this one reverses."
+          },
+          "postings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Posting"
+            },
+            "description": "At least two; they sum to zero per asset."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "type",
+          "source",
+          "ledger",
+          "actor",
+          "reason",
+          "reverses",
+          "postings",
+          "created_at"
+        ],
+        "description": "One business event in the double-entry ledger. Immutable: corrections are new entries."
+      },
+      "Posting": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^acct_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                "description": "ID starting with `acct_`.",
+                "examples": [
+                  "acct_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "vault_holdings",
+                  "customer_liability",
+                  "suspense",
+                  "unclassified_outflow",
+                  "treasury_out",
+                  "adjustments"
+                ]
+              },
+              "destination": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                    "description": "ID starting with `dst_`.",
+                    "examples": [
+                      "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set for a destination's accounts."
+              },
+              "customer": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^cus_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                    "description": "ID starting with `cus_`.",
+                    "examples": [
+                      "cus_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set for a customer's liability account."
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "destination",
+              "customer"
+            ]
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]{1,39}$",
+            "description": "Positive: debit. Negative: credit.",
+            "examples": [
+              "-1250000000"
+            ]
+          },
+          "amount_formatted": {
+            "type": "string",
+            "description": "The amount in whole units, exact (never rounded).",
+            "examples": [
+              "125"
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "asset",
+          "amount",
+          "amount_formatted"
+        ],
+        "description": "One side of a journal entry."
+      },
+      "Evidence": {
+        "type": "object",
+        "properties": {
+          "chain_event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^cev_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                "description": "ID starting with `cev_`.",
+                "examples": [
+                  "cev_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              },
+              "event_id": {
+                "type": "string",
+                "description": "The RPC event ID.",
+                "examples": [
+                  "0005299987857436672-0000000001"
+                ]
+              },
+              "contract_id": {
+                "type": "string",
+                "description": "The token contract that emitted the event."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "contract",
+                  "system"
+                ]
+              },
+              "topics_xdr": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The event topics, base64 XDR, exactly as received."
+              },
+              "value_xdr": {
+                "type": "string",
+                "description": "The event value, base64 XDR, exactly as received."
+              },
+              "decoder_version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The decoder version that read the event."
+              }
+            },
+            "required": [
+              "id",
+              "event_id",
+              "contract_id",
+              "type",
+              "topics_xdr",
+              "value_xdr",
+              "decoder_version"
+            ]
+          },
+          "explorer_url": {
+            "description": "The transaction in a public block explorer; null on a local network.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "chain_event",
+          "explorer_url"
+        ],
+        "description": "The on-chain event behind the object, to check it independently."
+      },
+      "OutflowList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Outflow"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "Outflow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `out_`.",
+            "examples": [
+              "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "outflow"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transfer",
+              "burn",
+              "clawback"
+            ],
+            "description": "`transfer`: sent to `to`. `burn`: destroyed by the destination. `clawback`: taken back by the asset's issuer (an exception is opened)."
+          },
+          "destination": {
+            "type": "string",
+            "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "The destination the tokens left.",
+            "examples": [
+              "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "internal_transfer_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                "description": "ID starting with `dst_`.",
+                "examples": [
+                  "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the tokens went to another of your destinations (an internal transfer)."
+          },
+          "classification_status": {
+            "type": "string",
+            "enum": [
+              "unclassified",
+              "customer_withdrawal",
+              "treasury",
+              "refund"
+            ],
+            "description": "What the outflow was for. Classifying arrives in Beta; until then `unclassified`."
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,39}$",
+            "description": "Raw integer units of the asset, as a string.",
+            "examples": [
+              "1250000000"
+            ]
+          },
+          "amount_formatted": {
+            "type": "string",
+            "description": "The amount in whole units, exact (never rounded).",
+            "examples": [
+              "125"
+            ]
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "stellar:local",
+              "stellar:testnet",
+              "stellar:mainnet"
+            ]
+          },
+          "transaction_hash": {
+            "type": "string"
+          },
+          "operation_index": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "event_index": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ledger": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ledger_closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "The destination's address."
+          },
+          "to": {
+            "description": "The receiver; null for a burn or clawback.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciliation_status": {
+            "type": "string",
+            "enum": [
+              "unreconciled",
+              "reconciled",
+              "discrepancy"
+            ]
+          },
+          "journal_entry": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^je_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+                    "description": "ID starting with `je_`.",
+                    "examples": [
+                      "je_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/JournalEntry"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entry that posted it (`expand[]=journal_entry` for the object); null if failed."
+          },
+          "evidence": {
+            "description": "Only with `expand[]=evidence`.",
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "kind",
+          "destination",
+          "internal_transfer_to",
+          "classification_status",
+          "asset",
+          "amount",
+          "amount_formatted",
+          "network",
+          "transaction_hash",
+          "operation_index",
+          "event_index",
+          "ledger",
+          "ledger_closed_at",
+          "from",
+          "to",
+          "reconciliation_status",
+          "journal_entry",
+          "created_at"
+        ],
+        "description": "Tokens that left one of your destinations. Centrava only records them."
+      },
+      "DestinationBalanceList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DestinationBalance"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "description": "Every destination and asset with ledger activity."
+      },
+      "DestinationBalance": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "destination_balance"
+          },
+          "destination": {
+            "type": "string",
+            "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `dst_`.",
+            "examples": [
+              "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "holdings": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?[0-9]{1,39}$",
+                "description": "Raw integer units of the asset, as a string; may be negative.",
+                "examples": [
+                  "-1250000000"
+                ]
+              },
+              "amount_formatted": {
+                "type": "string",
+                "description": "The amount in whole units, exact (never rounded).",
+                "examples": [
+                  "125"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "amount_formatted"
+            ],
+            "description": "What the destination holds according to the ledger: deposits in, minus outflows."
+          },
+          "suspense": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?[0-9]{1,39}$",
+                "description": "Raw integer units of the asset, as a string; may be negative.",
+                "examples": [
+                  "-1250000000"
+                ]
+              },
+              "amount_formatted": {
+                "type": "string",
+                "description": "The amount in whole units, exact (never rounded).",
+                "examples": [
+                  "125"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "amount_formatted"
+            ],
+            "description": "Deposits that could not be attributed to a customer yet."
+          },
+          "unclassified_outflow": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?[0-9]{1,39}$",
+                "description": "Raw integer units of the asset, as a string; may be negative.",
+                "examples": [
+                  "-1250000000"
+                ]
+              },
+              "amount_formatted": {
+                "type": "string",
+                "description": "The amount in whole units, exact (never rounded).",
+                "examples": [
+                  "125"
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "amount_formatted"
+            ],
+            "description": "Outflows you have not explained yet."
+          },
+          "as_of_ledger": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `as_of_ledger` you asked for; null for the current balance."
+          }
+        },
+        "required": [
+          "object",
+          "destination",
+          "asset",
+          "holdings",
+          "suspense",
+          "unclassified_outflow",
+          "as_of_ledger"
+        ],
+        "description": "Ledger balances of one destination and asset, summed from postings. Compare `holdings` with the chain through a reconciliation run."
+      },
+      "JournalEntryList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
             }
           },
           "has_more": {

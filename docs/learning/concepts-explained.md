@@ -143,6 +143,17 @@ exactly the same answer, status included.
 **Why:** an integration usually calls this when a user opens the "Deposit" page. It must be safe
 to call again and again.
 
+### Cursor pagination that stays stable (keyset pages)
+**What:** a list comes back in pages of up to 100 items, newest first. The answer ends with
+`next_cursor`, the ID of the last item; you pass it back as `starting_after` to get the next page.
+The server then asks the database for "items with an ID smaller than this one". It never says
+"skip the first 50", as offset pages do.
+**Why:** deposits keep arriving while someone pages through them. With "skip 50", a new deposit
+pushes every item down by one: the next page repeats an item, or an item is skipped. Our IDs grow
+with time (UUIDv7), so a new deposit always gets a larger ID and lands *before* your cursor. It
+never moves the items you have not read yet. A test adds deposits while it reads page after page,
+and checks that nothing was repeated or skipped.
+
 ### Idempotency-Key (API retries)
 **What:** a random value the client sends with a `POST`. If the network drops the answer and the
 client sends the same request again with the same key, Centrava returns the first answer instead
@@ -290,6 +301,20 @@ ck_test_AbCd from 203.0.113.7 at 10:42". Rows can be added but never changed or 
 **Why:** when something goes wrong (a leaked key, a surprising role change), owners can see exactly
 what happened. We write the record in the same database transaction as the change itself, so
 there is never a change without its record.
+
+### Reading balances and journal entries (`/v1/balances`, `/v1/ledger/entries`)
+**What:** a *journal entry* is one event in the books, for example "100 USDC arrived for Alice".
+It has two or more *postings*: +100 to the vault's holdings (a debit) and −100 to what we owe
+Alice (a credit). Together they always add up to zero. A *balance* is the sum of an account's
+postings, worked out at the moment you ask; no running total is stored that could drift.
+Accounts that record money owed (a customer's balance, suspense) are shown as positive numbers,
+because "we owe Alice 100" reads better than "−100".
+**As of a ledger:** `as_of_ledger=1234600` counts only postings up to that chain ledger, so you
+can see a balance as it was at an earlier point. Reconciliation uses this too.
+**`expand[]`:** a deposit names its customer by ID. With `expand[]=customer` the whole customer
+object comes back instead, which saves a second request. Showing the customer also needs
+permission to read customers, so a key that may only read deposits cannot use expansion to see
+more than it is allowed to.
 
 ### Append-only / immutable ledger
 **What:** we never edit or delete past entries. To fix a mistake, we add a new correcting entry.

@@ -46,6 +46,7 @@ export {
   network,
   normalBalance,
   outflowClassification,
+  outflowKind,
   postingStatus,
   reconciliationItemStatus,
   reconciliationRunStatus,

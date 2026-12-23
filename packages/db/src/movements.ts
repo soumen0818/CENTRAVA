@@ -1,0 +1,282 @@
+// Deposits and outflows for the API (P5-T10, data-model.md §4.5), read inside `tenantTx` as
+// centrava_app: row-level security limits every statement to the principal's organization and
+// environment. Only the processor writes these rows (TX2), so everything here is read-only.
+//
+// Pages are keyset pages on the UUIDv7 primary key, newest first: `id < cursor ORDER BY id DESC`.
+// Rows inserted while a client pages through have newer IDs and land before its cursor, so a page
+// never repeats or skips a row that existed when the first page was read.
+import { and, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { assets, deposits, journalEntries, ledgerAccounts, ledgerPostings, outflows } from "./schema/index.js";
+import type { Environment, Tx } from "./tenant.js";
+
+/** The asset fields a deposit, outflow, posting or balance shows. */
+export interface MovementAsset {
+  id: string;
+  displaySymbol: string;
+  contractId: string;
+  decimals: number;
+}
+
+const ASSET = {
+  id: assets.id,
+  displaySymbol: assets.displaySymbol,
+  contractId: assets.contractId,
+  decimals: assets.decimals,
+};
+
+/**
+ * The API's single deposit status (indexer-and-processing.md §4.2), in priority order:
+ * `failed` (not posted) > `unmatched` (posted to suspense) > `credited` (posted to a customer).
+ */
+export const DEPOSIT_STATUSES = ["credited", "unmatched", "failed"] as const;
+export type DepositStatus = (typeof DEPOSIT_STATUSES)[number];
+
+type DepositRow = typeof deposits.$inferSelect;
+
+export function depositStatus(deposit: Pick<DepositRow, "postingStatus" | "attributionStatus">): DepositStatus {
+  if (deposit.postingStatus === "failed") return "failed";
+  return deposit.attributionStatus === "unmatched" ? "unmatched" : "credited";
+}
+
+function depositStatusCondition(status: DepositStatus): SQL | undefined {
+  switch (status) {
+    case "failed":
+      return eq(deposits.postingStatus, "failed");
+    case "unmatched":
+      return and(eq(deposits.postingStatus, "posted"), eq(deposits.attributionStatus, "unmatched"));
+    case "credited":
+      return and(
+        eq(deposits.postingStatus, "posted"),
+        inArray(deposits.attributionStatus, ["attributed", "manually_attributed"]),
+      );
+  }
+}
+
+/** What deposits and outflows share: the token movement and where it is on chain. */
+interface MovementRecord {
+  id: string;
+  environment: Environment;
+  network: DepositRow["network"];
+  destinationId: string;
+  asset: MovementAsset;
+  amount: bigint;
+  txHash: string;
+  operationIndex: number;
+  eventIndex: number;
+  ledgerSeq: number;
+  ledgerClosedAt: Date;
+  reconciliationStatus: DepositRow["reconciliationStatus"];
+  journalEntryId: string | null;
+  chainEventId: string;
+  decoderVersion: number;
+  createdAt: Date;
+}
+
+export interface DepositRecord extends MovementRecord {
+  depositAddressId: string | null;
+  customerId: string | null;
+  fromAddress: string | null;
+  toAddress: string;
+  routingKind: DepositRow["routingKind"];
+  routingValue: string | null;
+  attributionStatus: DepositRow["attributionStatus"];
+  unmatchedReason: DepositRow["unmatchedReason"];
+  postingStatus: DepositRow["postingStatus"];
+}
+
+type OutflowRow = typeof outflows.$inferSelect;
+
+export interface OutflowRecord extends MovementRecord {
+  kind: OutflowRow["kind"];
+  fromAddress: string;
+  toAddress: string | null;
+  classificationStatus: OutflowRow["classificationStatus"];
+  /** The organization's own destination that received the tokens (an internal transfer). */
+  internalTransferTo: string | null;
+}
+
+/** Filters both lists accept. Ranges are half-open: `gte` included, `lt` excluded. */
+export interface MovementFilters {
+  limit: number;
+  startingAfter?: string | undefined;
+  destinationId?: string | undefined;
+  assetId?: string | undefined;
+  txHash?: string | undefined;
+  createdGte?: Date | undefined;
+  createdLt?: Date | undefined;
+  ledgerGte?: number | undefined;
+  ledgerLt?: number | undefined;
+}
+
+type MovementTable = typeof deposits | typeof outflows;
+
+function movementConditions(table: MovementTable, filters: MovementFilters): SQL[] {
+  const conditions: (SQL | undefined)[] = [
+    filters.startingAfter === undefined ? undefined : lt(table.id, filters.startingAfter),
+    filters.destinationId === undefined ? undefined : eq(table.destinationId, filters.destinationId),
+    filters.assetId === undefined ? undefined : eq(table.assetId, filters.assetId),
+    filters.txHash === undefined ? undefined : eq(table.txHash, filters.txHash),
+    filters.createdGte === undefined ? undefined : gte(table.createdAt, filters.createdGte),
+    filters.createdLt === undefined ? undefined : lt(table.createdAt, filters.createdLt),
+    filters.ledgerGte === undefined ? undefined : gte(table.ledgerSeq, filters.ledgerGte),
+    filters.ledgerLt === undefined ? undefined : lt(table.ledgerSeq, filters.ledgerLt),
+  ];
+  return conditions.filter((condition): condition is SQL => condition !== undefined);
+}
+
+const movementColumns = (table: MovementTable) => ({
+  id: table.id,
+  environment: table.environment,
+  network: table.network,
+  destinationId: table.destinationId,
+  asset: ASSET,
+  amount: table.amount,
+  txHash: table.txHash,
+  operationIndex: table.operationIndex,
+  eventIndex: table.eventIndex,
+  ledgerSeq: table.ledgerSeq,
+  ledgerClosedAt: table.ledgerClosedAt,
+  reconciliationStatus: table.reconciliationStatus,
+  journalEntryId: table.journalEntryId,
+  chainEventId: table.chainEventId,
+  decoderVersion: table.decoderVersion,
+  createdAt: table.createdAt,
+});
+
+const DEPOSIT = {
+  ...movementColumns(deposits),
+  depositAddressId: deposits.depositAddressId,
+  customerId: deposits.customerId,
+  fromAddress: deposits.fromAddress,
+  toAddress: deposits.toAddress,
+  routingKind: deposits.routingKind,
+  routingValue: deposits.routingValue,
+  attributionStatus: deposits.attributionStatus,
+  unmatchedReason: deposits.unmatchedReason,
+  postingStatus: deposits.postingStatus,
+};
+
+const selectDeposits = (tx: Tx) => tx.select(DEPOSIT).from(deposits).innerJoin(assets, eq(assets.id, deposits.assetId));
+
+export interface DepositFilters extends MovementFilters {
+  status?: DepositStatus | undefined;
+  customerId?: string | undefined;
+  depositAddressId?: string | undefined;
+}
+
+/** A page of the tenant's deposits, newest first. */
+export async function listDeposits(
+  tx: Tx,
+  filters: DepositFilters,
+): Promise<{ deposits: DepositRecord[]; hasMore: boolean }> {
+  const conditions = movementConditions(deposits, filters);
+  if (filters.status !== undefined) conditions.push(depositStatusCondition(filters.status) as SQL);
+  if (filters.customerId !== undefined) conditions.push(eq(deposits.customerId, filters.customerId));
+  if (filters.depositAddressId !== undefined) conditions.push(eq(deposits.depositAddressId, filters.depositAddressId));
+  const rows = await selectDeposits(tx)
+    .where(and(...conditions))
+    .orderBy(desc(deposits.id))
+    .limit(filters.limit + 1);
+  return { deposits: rows.slice(0, filters.limit), hasMore: rows.length > filters.limit };
+}
+
+export async function findDeposit(tx: Tx, id: string): Promise<DepositRecord | undefined> {
+  const [row] = await selectDeposits(tx).where(eq(deposits.id, id)).limit(1);
+  return row;
+}
+
+/**
+ * For an internal transfer, the receiving destination: the vault_holdings account the entry
+ * debits (ledger-and-reconciliation.md §3). Null for every other outflow.
+ */
+const internalTransferTo = sql<string | null>`(
+  SELECT ${ledgerAccounts.destinationId}
+    FROM ${journalEntries}
+    JOIN ${ledgerPostings} ON ${ledgerPostings.journalEntryId} = ${journalEntries.id}
+    JOIN ${ledgerAccounts} ON ${ledgerAccounts.id} = ${ledgerPostings.accountId}
+   WHERE ${journalEntries.id} = ${outflows.journalEntryId}
+     AND ${journalEntries.type} = 'internal_transfer'
+     AND ${ledgerAccounts.type} = 'vault_holdings'
+     AND ${ledgerPostings.amount} > 0
+   LIMIT 1
+)`;
+
+const OUTFLOW = {
+  ...movementColumns(outflows),
+  kind: outflows.kind,
+  fromAddress: outflows.fromAddress,
+  toAddress: outflows.toAddress,
+  classificationStatus: outflows.classificationStatus,
+  internalTransferTo,
+};
+
+const selectOutflows = (tx: Tx) => tx.select(OUTFLOW).from(outflows).innerJoin(assets, eq(assets.id, outflows.assetId));
+
+export interface OutflowFilters extends MovementFilters {
+  kind?: OutflowRow["kind"] | undefined;
+  classificationStatus?: OutflowRow["classificationStatus"] | undefined;
+}
+
+/** A page of the tenant's outflows, newest first. */
+export async function listOutflows(
+  tx: Tx,
+  filters: OutflowFilters,
+): Promise<{ outflows: OutflowRecord[]; hasMore: boolean }> {
+  const conditions = movementConditions(outflows, filters);
+  if (filters.kind !== undefined) conditions.push(eq(outflows.kind, filters.kind));
+  if (filters.classificationStatus !== undefined) {
+    conditions.push(eq(outflows.classificationStatus, filters.classificationStatus));
+  }
+  const rows = await selectOutflows(tx)
+    .where(and(...conditions))
+    .orderBy(desc(outflows.id))
+    .limit(filters.limit + 1);
+  return { outflows: rows.slice(0, filters.limit), hasMore: rows.length > filters.limit };
+}
+
+export async function findOutflow(tx: Tx, id: string): Promise<OutflowRecord | undefined> {
+  const [row] = await selectOutflows(tx).where(eq(outflows.id, id)).limit(1);
+  return row;
+}
+
+/** The stored chain event behind a deposit or outflow: what the processor decoded. */
+export interface MovementEvidence {
+  chainEventId: string;
+  /** RPC event ID. */
+  eventId: string;
+  contractId: string;
+  eventType: "contract" | "system";
+  /** Base64 XDR. */
+  topicsXdr: string[];
+  valueXdr: string;
+}
+
+/**
+ * The evidence of the tenant's own deposits and outflows, by chain event ID. Runs through
+ * `movement_evidence()` (migration 0021), because centrava_app may not read chain_events; IDs that
+ * no movement of the tenant points to are left out.
+ */
+export async function loadMovementEvidence(tx: Tx, chainEventIds: string[]): Promise<Map<string, MovementEvidence>> {
+  if (chainEventIds.length === 0) return new Map();
+  const result = await tx.execute<{
+    chain_event_id: string;
+    event_id: string;
+    contract_id: string;
+    event_type: MovementEvidence["eventType"];
+    topics_xdr: string[];
+    value_xdr: string;
+  }>(sql`SELECT * FROM public.movement_evidence(${`{${[...new Set(chainEventIds)].join(",")}}`}::uuid[])`);
+  return new Map(
+    result.rows.map((row) => [
+      row.chain_event_id,
+      {
+        chainEventId: row.chain_event_id,
+        eventId: row.event_id,
+        contractId: row.contract_id,
+        eventType: row.event_type,
+        topicsXdr: row.topics_xdr,
+        valueXdr: row.value_xdr,
+      },
+    ]),
+  );
+}

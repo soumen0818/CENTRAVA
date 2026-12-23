@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09) done; read endpoints for deposits and the ledger follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10) done; exceptions, events and indexer status follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -84,6 +84,15 @@ the object, and the request interceptor answers the contract's `response.existin
 instead of 201 (`src/http/response-status.ts`); the idempotency layer stores that status, so a
 retry repeats it. Routing IDs come from `allocateRoutingId` (@centrava/stellar): random, redrawn
 when the database reports the ID taken.
+
+Deposits, outflows and the ledger (`src/movements`, `src/ledger`), read-only: `GET /v1/deposits`,
+`/v1/deposits/{id}`, `/v1/outflows`, `/v1/outflows/{id}`, `/v1/balances`,
+`/v1/customers/{id}/balances`, `/v1/ledger/entries` and `/v1/ledger/entries/{id}`. Filters are
+plain query parameters, ranges are `name[gte]` / `name[lt]`. `expand[]` replaces an ID with the
+object (`customer`, `journal_entry`) or adds `evidence`; expansions are checked against the
+principal's permissions first and loaded for the whole page in one query each
+(`movement-responses.ts`). Deposit and outflow objects are exactly the webhook snapshots the
+processor writes (an integration test compares them).
 
 Audit (`src/audit`): `AuditService` writes every entry. Mark a route `@Audited({ action, target,
 metadata })` and its entry is written in the request's transaction (no entry, no change); call

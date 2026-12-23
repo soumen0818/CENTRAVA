@@ -67,6 +67,9 @@ export const unmatchedReason = pgEnum("unmatched_reason", [
 export const postingStatus = pgEnum("posting_status", ["posted", "failed"]);
 export const reconciliationStatus = pgEnum("reconciliation_status", ["unreconciled", "reconciled", "discrepancy"]);
 
+/** How tokens left a destination: sent on, burned by the holder, or clawed back by the issuer. */
+export const outflowKind = pgEnum("outflow_kind", ["transfer", "burn", "clawback"]);
+
 export const outflowClassification = pgEnum("outflow_classification", [
   "unclassified",
   "customer_withdrawal",

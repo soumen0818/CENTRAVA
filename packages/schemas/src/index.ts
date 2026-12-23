@@ -12,6 +12,7 @@ export {
   type Role,
 } from "./access/permissions.js";
 export {
+  AssetRefSchema,
   DEFAULT_PAGE_SIZE,
   listOf,
   MAX_PAGE_SIZE,

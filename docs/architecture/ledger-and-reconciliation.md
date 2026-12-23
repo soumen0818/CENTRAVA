@@ -107,6 +107,10 @@ Persistence lives in `packages/db` (`postJournalEntry`, `balanceOf`): see its
   background job (balance at ledger L) + a SUM over the tail since L. We avoid updating a
   running-balance row inside TX2, because the shared `vault_holdings` row would become a lock
   hot-spot.
+- The API (P5-T10) reads balances the same way, at request time: `GET /v1/balances` per destination
+  and asset (holdings, suspense, unclassified outflow) and `GET /v1/customers/{id}/balances`, both
+  with an optional `as_of_ledger`; credit-normal accounts are shown as positive amounts owed.
+  `GET /v1/ledger/entries` lists entries with their postings (`packages/db/src/ledger-reads.ts`).
 - Every posting carries `ledger_seq`. For chain-derived entries this is the event's ledger. For
   manual entries it is the latest processed ledger at the time of posting. This makes
   "as of ledger L" well-defined for reconciliation.
