@@ -351,6 +351,10 @@ opened by the indexer and worker; the API can change only `status` and the resol
 
 Platform-level exceptions (indexer gap or reset, which affect all tenants on a network) are
 stored with `org_id = <platform org>` and fanned out as notices to the affected organizations.
+The platform organization is created by migration 0012 with the fixed ID
+`01900000-0000-7000-8000-000000000001` (slug `centrava-platform`, exported as
+`PLATFORM_ORGANIZATION_ID`). It has no members, and row-level security keeps it invisible to
+tenants. Fan-out of notices comes with the exception workflows (P8).
 
 ### 4.8 Reconciliation
 

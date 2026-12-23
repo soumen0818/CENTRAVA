@@ -1,7 +1,21 @@
-import type { PageToStore, StorePageResult, StreamKey, StreamRow } from "@centrava/db";
+import type {
+  HaltRequest,
+  HaltResult,
+  PageEvent,
+  PageToStore,
+  StorePageResult,
+  StreamKey,
+  StreamRow,
+} from "@centrava/db";
 import { FakeChain, FakeChainSource, fakeTransferEvent } from "@centrava/stellar/testing";
 import { describe, expect, it } from "vitest";
-import { abortableSleep, createIngestWorker, type IngestStore, StaleStreamError } from "./ingest-worker.js";
+import {
+  abortableSleep,
+  createIngestWorker,
+  type HaltReport,
+  type IngestStore,
+  StaleStreamError,
+} from "./ingest-worker.js";
 
 const VAULT = "CBUXN53FQBBVWURDW7A6CS5ZM4664IHN3OLXMF2VEL2TSWGFQUMFJ23S";
 const OTHER = "CDE3MVSNSRQ42J2MKPVKDK7U2N7BNLDGUB5CKHVPQNGDZDGLRW72QFLE";
@@ -28,7 +42,8 @@ const deposit = (ledger: number, tx = 1, to = VAULT) =>
  * the commit of the next store.
  */
 class MemoryStore implements IngestStore {
-  events = new Map<string, string>(); // event ID → stream
+  events = new Map<string, PageEvent>(); // event ID → event
+  halts: HaltRequest[] = [];
   cursor: string | null = null;
   status = "running";
   watched: string[] = [VAULT];
@@ -49,8 +64,8 @@ class MemoryStore implements IngestStore {
     if (this.cursor !== expected) return { status: "cursor_moved", cursor: this.cursor };
     let inserted = 0;
     for (const event of page.events) {
-      if (!this.events.has(event.eventId)) {
-        this.events.set(event.eventId, stream.id);
+      if (!this.events.has(event.eventId) && stream.id === STREAM.id) {
+        this.events.set(event.eventId, event);
         inserted++;
       }
     }
@@ -64,6 +79,27 @@ class MemoryStore implements IngestStore {
 
   async watchedDestinations() {
     return this.watched;
+  }
+
+  /** Same rule as haltStream: only a running stream still at the expected cursor is halted. */
+  async halt(_stream: StreamKey, expected: string | null, request: HaltRequest): Promise<HaltResult> {
+    if (this.status !== "running" || this.cursor !== expected) return { halted: false };
+    this.status = request.reason;
+    this.halts.push(request);
+    return { halted: true, exceptionId: `exc-${this.halts.length}`, newException: true };
+  }
+
+  async latestEvent() {
+    const last = [...this.events.values()].sort((a, b) => (a.eventId < b.eventId ? -1 : 1)).at(-1);
+    if (last === undefined) return null;
+    return {
+      eventId: last.eventId,
+      ledger: last.ledger,
+      txHash: last.txHash,
+      contractId: last.contractId,
+      eventType: last.type as "contract" | "system",
+      topicsXdr: last.topicsXdr,
+    };
   }
 }
 
@@ -268,6 +304,139 @@ describe("ingest worker", () => {
       () => false,
     );
     expect(result.error).toMatchObject({ kind: "rejected" });
+  });
+});
+
+describe("gaps and resets: halt, never skip (P4-T03)", () => {
+  /** A store that has already read the chain up to its tip, as a previous run would leave it. */
+  async function caughtUp(chain: FakeChain): Promise<MemoryStore> {
+    const store = new MemoryStore();
+    const pages: boolean[] = [];
+    const worker = createIngestWorker({
+      source: new FakeChainSource(chain),
+      store,
+      ...quickSleep,
+      onPage: (p) => pages.push(p.caughtUp),
+    });
+    await runUntil(worker, () => pages.includes(true));
+    return store;
+  }
+
+  it("retention gap: halts with the missing ledgers, moves nothing, stores nothing more", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(deposit(500));
+    const store = await caughtUp(chain);
+    const cursorBefore = store.cursor;
+    chain.addEvents(deposit(1_200)).closeLedgers(500).pruneBefore(1_400); // the indexer was down too long
+    const halts: HaltReport[] = [];
+    const result = await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep, onHalt: (h) => halts.push(h) }),
+      () => false,
+    );
+    expect(result.error).toBeUndefined(); // the worker ends; the supervisor skips halted streams
+    expect(store.status).toBe("halted_gap");
+    expect(store.halts[0]?.details).toMatchObject({ neededLedger: 1_001, oldestLedger: 1_400, latestLedger: 1_500 });
+    expect(store.halts[0]?.title).toContain("1001–1399");
+    expect(store.cursor).toBe(cursorBefore);
+    expect(store.events.size).toBe(1); // the event at 1,200 was not skipped over: it waits for an operator
+    expect(halts).toEqual([expect.objectContaining({ reason: "halted_gap", halted: true })]);
+  });
+
+  it("reset while running: the network falls far behind the cursor → halted_reset", async () => {
+    const chain = new FakeChain({ latestLedger: 5_000 }).addEvents(deposit(4_000));
+    const store = new MemoryStore();
+    const pages: boolean[] = [];
+    const worker = createIngestWorker({
+      source: new FakeChainSource(chain),
+      store,
+      ...quickSleep,
+      onPage: (p) => {
+        pages.push(p.caughtUp);
+        if (p.caughtUp) chain.resetNetwork(20); // testnet resets while the worker is running
+      },
+    });
+    await runUntil(worker, () => store.status !== "running");
+    expect(store.status).toBe("halted_reset");
+    expect(store.halts[0]?.details).toMatchObject({ requestedLedger: 5_001, latestLedger: 20 });
+  });
+
+  it("a node a little behind is lag, not a reset: the worker fails and is retried, the stream keeps running", async () => {
+    const chain = new FakeChain({ latestLedger: 2_000 });
+    const store = await caughtUp(chain);
+    chain.lagBy(50);
+    const result = await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => false,
+    );
+    expect(result.error).toMatchObject({ kind: "ahead_of_node" });
+    expect(store.status).toBe("running");
+    expect(store.halts).toEqual([]);
+  });
+
+  it("reset while down: the new chain grew past the cursor, the stored event has another transaction → halted_reset", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(deposit(100), deposit(200));
+    const store = await caughtUp(chain);
+    chain.resetNetwork(10);
+    // The new chain has an event with the same position but another transaction, and is past the old cursor.
+    chain.addEvents({ ...deposit(200), txHash: "ab".repeat(32) }, deposit(1_005)).closeLedgers(1_000);
+    await runUntil(createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }), () => false);
+    expect(store.status).toBe("halted_reset");
+    expect(store.halts[0]?.details).toMatchObject({ storedTxHash: deposit(200).txHash, foundTxHash: "ab".repeat(32) });
+    expect(store.events.size).toBe(2); // nothing from the new chain was mixed in
+  });
+
+  it("reset while down, and the stored event is simply gone → halted_reset", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(deposit(300));
+    const store = await caughtUp(chain);
+    chain.resetNetwork(10).closeLedgers(2_000);
+    await runUntil(createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }), () => false);
+    expect(store.status).toBe("halted_reset");
+    expect(store.halts[0]?.details).toMatchObject({ foundTxHash: null, ledger: 300 });
+  });
+
+  it("a normal restart on the same chain passes the check and carries on", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(deposit(300));
+    const store = await caughtUp(chain);
+    chain.addEvents(deposit(1_002)).closeLedgers(3);
+    await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => store.events.size === 2,
+    );
+    expect(store.status).toBe("running");
+  });
+
+  it("a brand-new stream is never halted for a gap: the oldest ledger just moved; it asks again", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(deposit(900));
+    const source = new FakeChainSource(chain);
+    let first = true;
+    const racing = {
+      network: source.network,
+      health: async () => {
+        const health = await source.health();
+        if (first) {
+          first = false;
+          chain.pruneBefore(health.oldestLedger + 5); // retention moves on right after the health check
+        }
+        return health;
+      },
+      fetchEvents: (request: Parameters<typeof source.fetchEvents>[0]) => source.fetchEvents(request),
+    };
+    const store = new MemoryStore();
+    await runUntil(createIngestWorker({ source: racing, store, ...quickSleep }), () => store.events.size === 1);
+    expect(store.status).toBe("running");
+  });
+
+  it("when another instance moved the stream first, the halt changes nothing and the worker just stops", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 });
+    const store = await caughtUp(chain);
+    chain.closeLedgers(500).pruneBefore(1_400);
+    store.halt = async () => ({ halted: false });
+    const halts: HaltReport[] = [];
+    const result = await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep, onHalt: (h) => halts.push(h) }),
+      () => false,
+    );
+    expect(result.error).toBeUndefined();
+    expect(halts).toEqual([expect.objectContaining({ halted: false })]);
   });
 });
 

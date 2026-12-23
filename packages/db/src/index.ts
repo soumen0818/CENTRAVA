@@ -1,4 +1,12 @@
 export {
+  type HaltReason,
+  type HaltRequest,
+  type HaltResult,
+  haltStream,
+  latestStoredEvent,
+  PLATFORM_ORGANIZATION_ID,
+} from "./indexer/halt.js";
+export {
   CHAIN_EVENTS_CHANNEL,
   loadWatchedDestinations,
   type PageEvent,

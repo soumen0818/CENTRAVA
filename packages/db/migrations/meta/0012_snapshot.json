@@ -1,0 +1,5048 @@
+{
+  "id": "caba2411-4178-48ce-a6e1-0fdfa9a7374e",
+  "prevId": "5d4a1bdc-bf78-47d0-b4cb-801e060de7ff",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.api_keys": {
+      "name": "api_keys",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prefix": {
+          "name": "prefix",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_hash": {
+          "name": "secret_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pepper_version": {
+          "name": "pepper_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last4": {
+          "name": "last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permissions": {
+          "name": "permissions",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "api_keys_org_fk": {
+          "name": "api_keys_org_fk",
+          "tableFrom": "api_keys",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "api_keys_prefix_unique": {
+          "name": "api_keys_prefix_unique",
+          "columns": [
+            "prefix"
+          ],
+          "nullsNotDistinct": false
+        },
+        "api_keys_tenant_id_unique": {
+          "name": "api_keys_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "api_keys_name_check": {
+          "name": "api_keys_name_check",
+          "value": "char_length(\"api_keys\".\"name\") BETWEEN 1 AND 100 AND \"api_keys\".\"name\" ~ '[^[:space:]]'"
+        },
+        "api_keys_prefix_check": {
+          "name": "api_keys_prefix_check",
+          "value": "\"api_keys\".\"prefix\" ~ '^ck_(test|live)_[0-9A-Za-z]{8}$'\n        AND (\"api_keys\".\"prefix\" LIKE 'ck\\_live\\_%') = (\"api_keys\".\"environment\" = 'mainnet')"
+        },
+        "api_keys_secret_hash_check": {
+          "name": "api_keys_secret_hash_check",
+          "value": "octet_length(\"api_keys\".\"secret_hash\") = 32"
+        },
+        "api_keys_pepper_version_check": {
+          "name": "api_keys_pepper_version_check",
+          "value": "\"api_keys\".\"pepper_version\" >= 1"
+        },
+        "api_keys_last4_check": {
+          "name": "api_keys_last4_check",
+          "value": "char_length(\"api_keys\".\"last4\") = 4"
+        },
+        "api_keys_permissions_check": {
+          "name": "api_keys_permissions_check",
+          "value": "cardinality(\"api_keys\".\"permissions\") >= 1"
+        },
+        "api_keys_expires_check": {
+          "name": "api_keys_expires_check",
+          "value": "\"api_keys\".\"expires_at\" IS NULL OR \"api_keys\".\"expires_at\" > \"api_keys\".\"created_at\""
+        },
+        "api_keys_revoked_check": {
+          "name": "api_keys_revoked_check",
+          "value": "(\"api_keys\".\"revoked_at\" IS NULL) = (\"api_keys\".\"revoked_by\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assets": {
+      "name": "assets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "contract_id": {
+          "name": "contract_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "asset_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_symbol": {
+          "name": "display_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified": {
+          "name": "verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "assets_network_contract_unique": {
+          "name": "assets_network_contract_unique",
+          "columns": [
+            "network",
+            "network_epoch",
+            "contract_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "assets_id_network_verified_unique": {
+          "name": "assets_id_network_verified_unique",
+          "columns": [
+            "id",
+            "network",
+            "network_epoch",
+            "verified"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "assets_network_epoch_check": {
+          "name": "assets_network_epoch_check",
+          "value": "\"assets\".\"network_epoch\" >= 1"
+        },
+        "assets_contract_id_check": {
+          "name": "assets_contract_id_check",
+          "value": "\"assets\".\"contract_id\" ~ '^C[A-Z2-7]{55}$'"
+        },
+        "assets_decimals_check": {
+          "name": "assets_decimals_check",
+          "value": "\"assets\".\"decimals\" BETWEEN 0 AND 38"
+        },
+        "assets_kind_check": {
+          "name": "assets_kind_check",
+          "value": "CASE \"assets\".\"kind\"\n        WHEN 'sac_native' THEN \"assets\".\"code\" = 'XLM' AND \"assets\".\"issuer\" IS NULL AND \"assets\".\"decimals\" = 7\n        WHEN 'sac_classic' THEN \"assets\".\"code\" ~ '^[A-Za-z0-9]{1,12}$' AND \"assets\".\"issuer\" IS NOT NULL\n          AND \"assets\".\"issuer\" ~ '^G[A-Z2-7]{55}$' AND \"assets\".\"decimals\" = 7\n        WHEN 'sep41' THEN \"assets\".\"issuer\" IS NULL AND NOT \"assets\".\"verified\"\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.audit_logs": {
+      "name": "audit_logs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_type": {
+          "name": "actor_type",
+          "type": "actor_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_label": {
+          "name": "actor_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_logs_org_idx": {
+          "name": "audit_logs_org_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "audit_logs_org_fk": {
+          "name": "audit_logs_org_fk",
+          "tableFrom": "audit_logs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "audit_logs_actor_check": {
+          "name": "audit_logs_actor_check",
+          "value": "(\"audit_logs\".\"actor_type\" = 'system') = (\"audit_logs\".\"actor_id\" IS NULL)"
+        },
+        "audit_logs_actor_label_check": {
+          "name": "audit_logs_actor_label_check",
+          "value": "char_length(\"audit_logs\".\"actor_label\") BETWEEN 1 AND 255"
+        },
+        "audit_logs_action_check": {
+          "name": "audit_logs_action_check",
+          "value": "\"audit_logs\".\"action\" ~ '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$'"
+        },
+        "audit_logs_target_check": {
+          "name": "audit_logs_target_check",
+          "value": "\"audit_logs\".\"target_id\" IS NULL OR \"audit_logs\".\"target_type\" IS NOT NULL"
+        },
+        "audit_logs_user_agent_check": {
+          "name": "audit_logs_user_agent_check",
+          "value": "\"audit_logs\".\"user_agent\" IS NULL OR char_length(\"audit_logs\".\"user_agent\") <= 1024"
+        },
+        "audit_logs_metadata_check": {
+          "name": "audit_logs_metadata_check",
+          "value": "jsonb_typeof(\"audit_logs\".\"metadata\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.chain_events": {
+      "name": "chain_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "stream_id": {
+          "name": "stream_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger": {
+          "name": "ledger",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_closed_at": {
+          "name": "ledger_closed_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tx_hash": {
+          "name": "tx_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_index": {
+          "name": "operation_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_index": {
+          "name": "event_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contract_id": {
+          "name": "contract_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "chain_event_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topics_xdr": {
+          "name": "topics_xdr",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_xdr": {
+          "name": "value_xdr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "processing_status": {
+          "name": "processing_status",
+          "type": "chain_event_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decoder_version": {
+          "name": "decoder_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ingested_at": {
+          "name": "ingested_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "chain_events_pending_idx": {
+          "name": "chain_events_pending_idx",
+          "columns": [
+            {
+              "expression": "network",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "network_epoch",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ledger",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"chain_events\".\"processing_status\" = 'pending'",
+          "concurrently": false
+        },
+        "chain_events_ledger_idx": {
+          "name": "chain_events_ledger_idx",
+          "columns": [
+            {
+              "expression": "network",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "network_epoch",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ledger",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "chain_events_stream_fk": {
+          "name": "chain_events_stream_fk",
+          "tableFrom": "chain_events",
+          "columnsFrom": [
+            "stream_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "indexer_streams",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "chain_events_event_id_unique": {
+          "name": "chain_events_event_id_unique",
+          "columns": [
+            "network",
+            "network_epoch",
+            "event_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "chain_events_id_network_unique": {
+          "name": "chain_events_id_network_unique",
+          "columns": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chain_events_network_epoch_check": {
+          "name": "chain_events_network_epoch_check",
+          "value": "\"chain_events\".\"network_epoch\" >= 1"
+        },
+        "chain_events_event_id_check": {
+          "name": "chain_events_event_id_check",
+          "value": "\"chain_events\".\"event_id\" ~ '^[0-9]{19}-[0-9]{10}$'"
+        },
+        "chain_events_tx_hash_check": {
+          "name": "chain_events_tx_hash_check",
+          "value": "\"chain_events\".\"tx_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "chain_events_position_check": {
+          "name": "chain_events_position_check",
+          "value": "\"chain_events\".\"ledger\" >= 1 AND \"chain_events\".\"operation_index\" >= 0 AND \"chain_events\".\"event_index\" >= 0 AND \"chain_events\".\"attempts\" >= 0"
+        },
+        "chain_events_processed_check": {
+          "name": "chain_events_processed_check",
+          "value": "\"chain_events\".\"processing_status\" IN ('pending', 'failed')\n        OR (\"chain_events\".\"processed_at\" IS NOT NULL AND \"chain_events\".\"decoder_version\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.customers": {
+      "name": "customers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_ref": {
+          "name": "external_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "status": {
+          "name": "status",
+          "type": "customer_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "customers_org_fk": {
+          "name": "customers_org_fk",
+          "tableFrom": "customers",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "customers_external_ref_unique": {
+          "name": "customers_external_ref_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "external_ref"
+          ],
+          "nullsNotDistinct": false
+        },
+        "customers_tenant_id_unique": {
+          "name": "customers_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "customers_external_ref_check": {
+          "name": "customers_external_ref_check",
+          "value": "char_length(\"customers\".\"external_ref\") BETWEEN 1 AND 255"
+        },
+        "customers_metadata_check": {
+          "name": "customers_metadata_check",
+          "value": "jsonb_typeof(\"customers\".\"metadata\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.deposit_addresses": {
+      "name": "deposit_addresses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strategy": {
+          "name": "strategy",
+          "type": "routing_strategy",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routing_id": {
+          "name": "routing_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encoded_address": {
+          "name": "encoded_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "memo_type": {
+          "name": "memo_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "memo_value": {
+          "name": "memo_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encoding_version": {
+          "name": "encoding_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "deposit_address_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disabled_by": {
+          "name": "disabled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "deposit_addresses_active_unique": {
+          "name": "deposit_addresses_active_unique",
+          "columns": [
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "strategy",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"deposit_addresses\".\"status\" = 'active'",
+          "concurrently": false
+        },
+        "deposit_addresses_customer_idx": {
+          "name": "deposit_addresses_customer_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "deposit_addresses_customer_fk": {
+          "name": "deposit_addresses_customer_fk",
+          "tableFrom": "deposit_addresses",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "customer_id"
+          ],
+          "tableTo": "customers",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposit_addresses_destination_fk": {
+          "name": "deposit_addresses_destination_fk",
+          "tableFrom": "deposit_addresses",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "deposit_addresses_routing_unique": {
+          "name": "deposit_addresses_routing_unique",
+          "columns": [
+            "destination_id",
+            "routing_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposit_addresses_tenant_id_unique": {
+          "name": "deposit_addresses_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposit_addresses_id_destination_unique": {
+          "name": "deposit_addresses_id_destination_unique",
+          "columns": [
+            "id",
+            "destination_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposit_addresses_id_customer_unique": {
+          "name": "deposit_addresses_id_customer_unique",
+          "columns": [
+            "id",
+            "customer_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "deposit_addresses_routing_id_check": {
+          "name": "deposit_addresses_routing_id_check",
+          "value": "\"deposit_addresses\".\"routing_id\" BETWEEN 1 AND 9223372036854775807"
+        },
+        "deposit_addresses_encoding_version_check": {
+          "name": "deposit_addresses_encoding_version_check",
+          "value": "\"deposit_addresses\".\"encoding_version\" >= 1"
+        },
+        "deposit_addresses_strategy_check": {
+          "name": "deposit_addresses_strategy_check",
+          "value": "CASE \"deposit_addresses\".\"strategy\"\n        WHEN 'stellar.muxed_contract' THEN \"deposit_addresses\".\"encoded_address\" ~ '^W[A-Z2-7]{68}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NULL AND \"deposit_addresses\".\"memo_value\" IS NULL\n        WHEN 'stellar.muxed_account' THEN \"deposit_addresses\".\"encoded_address\" ~ '^M[A-Z2-7]{68}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NULL AND \"deposit_addresses\".\"memo_value\" IS NULL\n        WHEN 'stellar.memo_id' THEN \"deposit_addresses\".\"encoded_address\" ~ '^G[A-Z2-7]{55}$'\n          AND \"deposit_addresses\".\"memo_type\" IS NOT NULL AND \"deposit_addresses\".\"memo_type\" = 'id'\n          AND \"deposit_addresses\".\"memo_value\" IS NOT NULL AND \"deposit_addresses\".\"memo_value\" = \"deposit_addresses\".\"routing_id\"::text\n        ELSE false\n      END"
+        },
+        "deposit_addresses_disabled_check": {
+          "name": "deposit_addresses_disabled_check",
+          "value": "(\"deposit_addresses\".\"status\" = 'disabled') = (\"deposit_addresses\".\"disabled_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.deposits": {
+      "name": "deposits",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_event_id": {
+          "name": "chain_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tx_hash": {
+          "name": "tx_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_index": {
+          "name": "operation_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_index": {
+          "name": "event_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_seq": {
+          "name": "ledger_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_closed_at": {
+          "name": "ledger_closed_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_status": {
+          "name": "chain_status",
+          "type": "chain_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posting_status": {
+          "name": "posting_status",
+          "type": "posting_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reconciliation_status": {
+          "name": "reconciliation_status",
+          "type": "reconciliation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unreconciled'"
+        },
+        "journal_entry_id": {
+          "name": "journal_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decoder_version": {
+          "name": "decoder_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deposit_address_id": {
+          "name": "deposit_address_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_address": {
+          "name": "from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_address": {
+          "name": "to_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routing_kind": {
+          "name": "routing_kind",
+          "type": "routing_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "routing_value": {
+          "name": "routing_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attribution_status": {
+          "name": "attribution_status",
+          "type": "attribution_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unmatched_reason": {
+          "name": "unmatched_reason",
+          "type": "unmatched_reason",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "deposits_reconciliation_idx": {
+          "name": "deposits_reconciliation_idx",
+          "columns": [
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ledger_seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "deposits_customer_idx": {
+          "name": "deposits_customer_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "deposits_address_idx": {
+          "name": "deposits_address_idx",
+          "columns": [
+            {
+              "expression": "deposit_address_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "deposits_unmatched_idx": {
+          "name": "deposits_unmatched_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"deposits\".\"attribution_status\" = 'unmatched'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "deposits_destination_fk": {
+          "name": "deposits_destination_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_destination_network_fk": {
+          "name": "deposits_destination_network_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "destination_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_allowed_asset_fk": {
+          "name": "deposits_allowed_asset_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "destination_id",
+            "asset_id"
+          ],
+          "tableTo": "destination_assets",
+          "columnsTo": [
+            "destination_id",
+            "asset_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_chain_event_fk": {
+          "name": "deposits_chain_event_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "chain_event_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "chain_events",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_journal_entry_fk": {
+          "name": "deposits_journal_entry_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "journal_entry_id"
+          ],
+          "tableTo": "journal_entries",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_customer_fk": {
+          "name": "deposits_customer_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "customer_id"
+          ],
+          "tableTo": "customers",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_address_fk": {
+          "name": "deposits_address_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "deposit_address_id",
+            "destination_id"
+          ],
+          "tableTo": "deposit_addresses",
+          "columnsTo": [
+            "id",
+            "destination_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "deposits_address_owner_fk": {
+          "name": "deposits_address_owner_fk",
+          "tableFrom": "deposits",
+          "columnsFrom": [
+            "deposit_address_id",
+            "customer_id"
+          ],
+          "tableTo": "deposit_addresses",
+          "columnsTo": [
+            "id",
+            "customer_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "deposits_event_unique": {
+          "name": "deposits_event_unique",
+          "columns": [
+            "network",
+            "network_epoch",
+            "tx_hash",
+            "operation_index",
+            "event_index",
+            "destination_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposits_chain_event_unique": {
+          "name": "deposits_chain_event_unique",
+          "columns": [
+            "chain_event_id",
+            "destination_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposits_tenant_id_unique": {
+          "name": "deposits_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "deposits_amount_check": {
+          "name": "deposits_amount_check",
+          "value": "\"deposits\".\"amount\" BETWEEN 1 AND 170141183460469231731687303715884105727"
+        },
+        "deposits_position_check": {
+          "name": "deposits_position_check",
+          "value": "\"deposits\".\"ledger_seq\" >= 1 AND \"deposits\".\"operation_index\" >= 0 AND \"deposits\".\"event_index\" >= 0 AND \"deposits\".\"decoder_version\" >= 1"
+        },
+        "deposits_posted_check": {
+          "name": "deposits_posted_check",
+          "value": "(\"deposits\".\"posting_status\" = 'posted') = (\"deposits\".\"journal_entry_id\" IS NOT NULL)"
+        },
+        "deposits_routing_check": {
+          "name": "deposits_routing_check",
+          "value": "(\"deposits\".\"routing_kind\" = 'none') = (\"deposits\".\"routing_value\" IS NULL)"
+        },
+        "deposits_attribution_check": {
+          "name": "deposits_attribution_check",
+          "value": "CASE \"deposits\".\"attribution_status\"\n        WHEN 'attributed' THEN \"deposits\".\"customer_id\" IS NOT NULL AND \"deposits\".\"deposit_address_id\" IS NOT NULL\n          AND \"deposits\".\"routing_kind\" = 'u64' AND \"deposits\".\"unmatched_reason\" IS NULL\n        WHEN 'unmatched' THEN \"deposits\".\"customer_id\" IS NULL AND \"deposits\".\"unmatched_reason\" IS NOT NULL\n        WHEN 'manually_attributed' THEN \"deposits\".\"customer_id\" IS NOT NULL AND \"deposits\".\"unmatched_reason\" IS NOT NULL\n        ELSE false\n      END"
+        },
+        "deposits_unmatched_reason_check": {
+          "name": "deposits_unmatched_reason_check",
+          "value": "\"deposits\".\"unmatched_reason\" IS NULL OR CASE \"deposits\".\"unmatched_reason\"\n        WHEN 'no_routing_id' THEN \"deposits\".\"routing_kind\" = 'none' AND \"deposits\".\"deposit_address_id\" IS NULL\n        WHEN 'unknown_routing_id' THEN \"deposits\".\"routing_kind\" = 'u64' AND \"deposits\".\"deposit_address_id\" IS NULL\n        WHEN 'address_disabled' THEN \"deposits\".\"routing_kind\" = 'u64' AND \"deposits\".\"deposit_address_id\" IS NOT NULL\n        WHEN 'unsupported_memo_type' THEN \"deposits\".\"routing_kind\" IN ('text', 'bytes') AND \"deposits\".\"deposit_address_id\" IS NULL\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.destination_assets": {
+      "name": "destination_assets",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "asset_verified": {
+          "name": "asset_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "added_at": {
+          "name": "added_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "destination_assets_tenant_idx": {
+          "name": "destination_assets_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "destination_assets_asset_idx": {
+          "name": "destination_assets_asset_idx",
+          "columns": [
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "destination_assets_destination_fk": {
+          "name": "destination_assets_destination_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "destination_assets_destination_network_fk": {
+          "name": "destination_assets_destination_network_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": [
+            "destination_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "destination_assets_asset_fk": {
+          "name": "destination_assets_asset_fk",
+          "tableFrom": "destination_assets",
+          "columnsFrom": [
+            "asset_id",
+            "network",
+            "network_epoch",
+            "asset_verified"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch",
+            "verified"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "destination_assets_pk": {
+          "name": "destination_assets_pk",
+          "columns": [
+            "destination_id",
+            "asset_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "destination_assets_verified_check": {
+          "name": "destination_assets_verified_check",
+          "value": "\"destination_assets\".\"asset_verified\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.destinations": {
+      "name": "destinations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "kind": {
+          "name": "kind",
+          "type": "destination_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "destination_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "destinations_org_fk": {
+          "name": "destinations_org_fk",
+          "tableFrom": "destinations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "destinations_network_address_unique": {
+          "name": "destinations_network_address_unique",
+          "columns": [
+            "network",
+            "network_epoch",
+            "address"
+          ],
+          "nullsNotDistinct": false
+        },
+        "destinations_tenant_id_unique": {
+          "name": "destinations_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "destinations_id_network_unique": {
+          "name": "destinations_id_network_unique",
+          "columns": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "destinations_network_epoch_check": {
+          "name": "destinations_network_epoch_check",
+          "value": "\"destinations\".\"network_epoch\" >= 1"
+        },
+        "destinations_environment_network_check": {
+          "name": "destinations_environment_network_check",
+          "value": "(\"destinations\".\"environment\" = 'mainnet') = (\"destinations\".\"network\" = 'stellar:mainnet')"
+        },
+        "destinations_address_check": {
+          "name": "destinations_address_check",
+          "value": "CASE \"destinations\".\"kind\"\n        WHEN 'vault_contract' THEN \"destinations\".\"address\" ~ '^C[A-Z2-7]{55}$'\n        WHEN 'stellar_account' THEN \"destinations\".\"address\" ~ '^G[A-Z2-7]{55}$'\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.exception_events": {
+      "name": "exception_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exception_id": {
+          "name": "exception_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_type": {
+          "name": "actor_type",
+          "type": "actor_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "exception_action",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "exception_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "exception_events_exception_idx": {
+          "name": "exception_events_exception_idx",
+          "columns": [
+            {
+              "expression": "exception_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "exception_events_exception_fk": {
+          "name": "exception_events_exception_fk",
+          "tableFrom": "exception_events",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "exception_id"
+          ],
+          "tableTo": "exceptions",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "exception_events_actor_check": {
+          "name": "exception_events_actor_check",
+          "value": "(\"exception_events\".\"actor_type\" = 'system') = (\"exception_events\".\"actor_id\" IS NULL)"
+        },
+        "exception_events_status_check": {
+          "name": "exception_events_status_check",
+          "value": "(\"exception_events\".\"action\" = 'status_changed') = (\"exception_events\".\"status\" IS NOT NULL)"
+        },
+        "exception_events_note_check": {
+          "name": "exception_events_note_check",
+          "value": "\"exception_events\".\"action\" <> 'commented' OR (\"exception_events\".\"note\" IS NOT NULL AND \"exception_events\".\"note\" ~ '[^[:space:]]')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.exceptions": {
+      "name": "exceptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "exception_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "severity": {
+          "name": "severity",
+          "type": "exception_severity",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "exception_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_by": {
+          "name": "resolved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolution_note": {
+          "name": "resolution_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "exceptions_dedupe_unique": {
+          "name": "exceptions_dedupe_unique",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"exceptions\".\"status\" IN ('open', 'investigating')",
+          "concurrently": false
+        },
+        "exceptions_open_idx": {
+          "name": "exceptions_open_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"exceptions\".\"status\" IN ('open', 'investigating')",
+          "concurrently": false
+        },
+        "exceptions_subject_idx": {
+          "name": "exceptions_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "exceptions_org_fk": {
+          "name": "exceptions_org_fk",
+          "tableFrom": "exceptions",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "exceptions_tenant_id_unique": {
+          "name": "exceptions_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "exceptions_subject_check": {
+          "name": "exceptions_subject_check",
+          "value": "(\"exceptions\".\"subject_type\" IS NULL) = (\"exceptions\".\"subject_id\" IS NULL)"
+        },
+        "exceptions_title_check": {
+          "name": "exceptions_title_check",
+          "value": "\"exceptions\".\"title\" ~ '[^[:space:]]'"
+        },
+        "exceptions_dedupe_key_check": {
+          "name": "exceptions_dedupe_key_check",
+          "value": "char_length(\"exceptions\".\"dedupe_key\") BETWEEN 1 AND 255"
+        },
+        "exceptions_details_check": {
+          "name": "exceptions_details_check",
+          "value": "jsonb_typeof(\"exceptions\".\"details\") = 'object'"
+        },
+        "exceptions_resolution_check": {
+          "name": "exceptions_resolution_check",
+          "value": "(\"exceptions\".\"status\" IN ('resolved', 'dismissed')) = (\"exceptions\".\"resolved_at\" IS NOT NULL)\n        AND (\"exceptions\".\"resolved_at\" IS NULL OR coalesce(\"exceptions\".\"resolution_note\", '') ~ '[^[:space:]]')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.idempotency_keys": {
+      "name": "idempotency_keys",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_fingerprint": {
+          "name": "request_fingerprint",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "idempotency_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'in_progress'"
+        },
+        "response_status": {
+          "name": "response_status",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body": {
+          "name": "response_body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now() + interval '24 hours'"
+        }
+      },
+      "indexes": {
+        "idempotency_keys_expires_idx": {
+          "name": "idempotency_keys_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "idempotency_keys_org_fk": {
+          "name": "idempotency_keys_org_fk",
+          "tableFrom": "idempotency_keys",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idempotency_keys_pk": {
+          "name": "idempotency_keys_pk",
+          "columns": [
+            "org_id",
+            "environment",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "idempotency_keys_key_check": {
+          "name": "idempotency_keys_key_check",
+          "value": "char_length(\"idempotency_keys\".\"key\") BETWEEN 1 AND 255"
+        },
+        "idempotency_keys_fingerprint_check": {
+          "name": "idempotency_keys_fingerprint_check",
+          "value": "octet_length(\"idempotency_keys\".\"request_fingerprint\") = 32"
+        },
+        "idempotency_keys_method_check": {
+          "name": "idempotency_keys_method_check",
+          "value": "\"idempotency_keys\".\"method\" IN ('POST', 'PUT', 'PATCH', 'DELETE')"
+        },
+        "idempotency_keys_path_check": {
+          "name": "idempotency_keys_path_check",
+          "value": "\"idempotency_keys\".\"path\" ~ '^/'"
+        },
+        "idempotency_keys_completed_check": {
+          "name": "idempotency_keys_completed_check",
+          "value": "(\"idempotency_keys\".\"status\" = 'completed') = (\"idempotency_keys\".\"response_status\" IS NOT NULL AND \"idempotency_keys\".\"response_body\" IS NOT NULL)\n        AND (\"idempotency_keys\".\"response_status\" IS NULL OR \"idempotency_keys\".\"response_status\" BETWEEN 100 AND 599)"
+        },
+        "idempotency_keys_expires_check": {
+          "name": "idempotency_keys_expires_check",
+          "value": "\"idempotency_keys\".\"expires_at\" > \"idempotency_keys\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.indexer_streams": {
+      "name": "indexer_streams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "source": {
+          "name": "source",
+          "type": "stream_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_group": {
+          "name": "destination_group",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cursor_ledger": {
+          "name": "cursor_ledger",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "stream_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "range_start": {
+          "name": "range_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "range_end": {
+          "name": "range_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "indexer_streams_live_unique": {
+          "name": "indexer_streams_live_unique",
+          "columns": [
+            {
+              "expression": "network",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "network_epoch",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "destination_group",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"indexer_streams\".\"range_start\" IS NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "indexer_streams_id_network_unique": {
+          "name": "indexer_streams_id_network_unique",
+          "columns": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "indexer_streams_network_epoch_check": {
+          "name": "indexer_streams_network_epoch_check",
+          "value": "\"indexer_streams\".\"network_epoch\" >= 1"
+        },
+        "indexer_streams_group_check": {
+          "name": "indexer_streams_group_check",
+          "value": "\"indexer_streams\".\"destination_group\" >= 0"
+        },
+        "indexer_streams_cursor_check": {
+          "name": "indexer_streams_cursor_check",
+          "value": "(\"indexer_streams\".\"cursor\" IS NULL) = (\"indexer_streams\".\"cursor_ledger\" IS NULL)"
+        },
+        "indexer_streams_range_check": {
+          "name": "indexer_streams_range_check",
+          "value": "(\"indexer_streams\".\"range_start\" IS NULL AND \"indexer_streams\".\"range_end\" IS NULL)\n        OR (\"indexer_streams\".\"range_start\" IS NOT NULL AND \"indexer_streams\".\"range_end\" IS NOT NULL AND \"indexer_streams\".\"range_start\" BETWEEN 1 AND \"indexer_streams\".\"range_end\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.journal_entries": {
+      "name": "journal_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "journal_entry_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_seq": {
+          "name": "ledger_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posting_count": {
+          "name": "posting_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_type": {
+          "name": "actor_type",
+          "type": "actor_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverses_entry_id": {
+          "name": "reverses_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "journal_entries_source_unique": {
+          "name": "journal_entries_source_unique",
+          "columns": [
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"journal_entries\".\"type\" IN ('deposit_credit', 'deposit_suspense', 'outflow_detected', 'internal_transfer')",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "journal_entries_org_fk": {
+          "name": "journal_entries_org_fk",
+          "tableFrom": "journal_entries",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "journal_entries_reverses_fk": {
+          "name": "journal_entries_reverses_fk",
+          "tableFrom": "journal_entries",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "reverses_entry_id"
+          ],
+          "tableTo": "journal_entries",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "journal_entries_reverses_unique": {
+          "name": "journal_entries_reverses_unique",
+          "columns": [
+            "reverses_entry_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "journal_entries_tenant_id_unique": {
+          "name": "journal_entries_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "journal_entries_tenant_id_ledger_unique": {
+          "name": "journal_entries_tenant_id_ledger_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id",
+            "ledger_seq"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "journal_entries_ledger_seq_check": {
+          "name": "journal_entries_ledger_seq_check",
+          "value": "\"journal_entries\".\"ledger_seq\" >= 1"
+        },
+        "journal_entries_posting_count_check": {
+          "name": "journal_entries_posting_count_check",
+          "value": "\"journal_entries\".\"posting_count\" >= 2"
+        },
+        "journal_entries_source_check": {
+          "name": "journal_entries_source_check",
+          "value": "CASE \"journal_entries\".\"type\"\n        WHEN 'deposit_credit' THEN \"journal_entries\".\"source_type\" = 'deposit'\n        WHEN 'deposit_suspense' THEN \"journal_entries\".\"source_type\" = 'deposit'\n        WHEN 'outflow_detected' THEN \"journal_entries\".\"source_type\" = 'outflow'\n        ELSE \"journal_entries\".\"source_type\" <> ''\n      END"
+        },
+        "journal_entries_actor_check": {
+          "name": "journal_entries_actor_check",
+          "value": "(\"journal_entries\".\"actor_type\" = 'system') = (\"journal_entries\".\"actor_id\" IS NULL)"
+        },
+        "journal_entries_chain_derived_check": {
+          "name": "journal_entries_chain_derived_check",
+          "value": "NOT (\"journal_entries\".\"type\" IN ('deposit_credit', 'deposit_suspense', 'outflow_detected', 'internal_transfer')) OR (\"journal_entries\".\"actor_type\" = 'system' AND \"journal_entries\".\"approved_by\" IS NULL)"
+        },
+        "journal_entries_reversal_check": {
+          "name": "journal_entries_reversal_check",
+          "value": "(\"journal_entries\".\"type\" = 'reversal') = (\"journal_entries\".\"reverses_entry_id\" IS NOT NULL)"
+        },
+        "journal_entries_reason_check": {
+          "name": "journal_entries_reason_check",
+          "value": "\"journal_entries\".\"type\" NOT IN ('manual_attribution', 'reversal')\n        OR (\"journal_entries\".\"reason\" IS NOT NULL AND \"journal_entries\".\"reason\" ~ '[^[:space:]]')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ledger_accounts": {
+      "name": "ledger_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "ledger_account_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "normal_balance": {
+          "name": "normal_balance",
+          "type": "normal_balance",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ledger_accounts_org_fk": {
+          "name": "ledger_accounts_org_fk",
+          "tableFrom": "ledger_accounts",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "ledger_accounts_asset_fk": {
+          "name": "ledger_accounts_asset_fk",
+          "tableFrom": "ledger_accounts",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "ledger_accounts_destination_fk": {
+          "name": "ledger_accounts_destination_fk",
+          "tableFrom": "ledger_accounts",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "ledger_accounts_allowed_asset_fk": {
+          "name": "ledger_accounts_allowed_asset_fk",
+          "tableFrom": "ledger_accounts",
+          "columnsFrom": [
+            "destination_id",
+            "asset_id"
+          ],
+          "tableTo": "destination_assets",
+          "columnsTo": [
+            "destination_id",
+            "asset_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "ledger_accounts_customer_fk": {
+          "name": "ledger_accounts_customer_fk",
+          "tableFrom": "ledger_accounts",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "customer_id"
+          ],
+          "tableTo": "customers",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ledger_accounts_scope_unique": {
+          "name": "ledger_accounts_scope_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "asset_id",
+            "type",
+            "destination_id",
+            "customer_id"
+          ],
+          "nullsNotDistinct": true
+        },
+        "ledger_accounts_tenant_id_asset_unique": {
+          "name": "ledger_accounts_tenant_id_asset_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id",
+            "asset_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ledger_accounts_type_check": {
+          "name": "ledger_accounts_type_check",
+          "value": "CASE \"ledger_accounts\".\"type\"\n        WHEN 'vault_holdings' THEN \"ledger_accounts\".\"destination_id\" IS NOT NULL AND \"ledger_accounts\".\"customer_id\" IS NULL AND \"ledger_accounts\".\"normal_balance\" = 'debit'\n        WHEN 'customer_liability' THEN \"ledger_accounts\".\"destination_id\" IS NULL AND \"ledger_accounts\".\"customer_id\" IS NOT NULL AND \"ledger_accounts\".\"normal_balance\" = 'credit'\n        WHEN 'suspense' THEN \"ledger_accounts\".\"destination_id\" IS NOT NULL AND \"ledger_accounts\".\"customer_id\" IS NULL AND \"ledger_accounts\".\"normal_balance\" = 'credit'\n        WHEN 'unclassified_outflow' THEN \"ledger_accounts\".\"destination_id\" IS NOT NULL AND \"ledger_accounts\".\"customer_id\" IS NULL AND \"ledger_accounts\".\"normal_balance\" = 'debit'\n        WHEN 'treasury_out' THEN \"ledger_accounts\".\"destination_id\" IS NULL AND \"ledger_accounts\".\"customer_id\" IS NULL AND \"ledger_accounts\".\"normal_balance\" = 'debit'\n        WHEN 'adjustments' THEN \"ledger_accounts\".\"destination_id\" IS NULL AND \"ledger_accounts\".\"customer_id\" IS NULL\n        ELSE false\n      END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ledger_postings": {
+      "name": "ledger_postings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "journal_entry_id": {
+          "name": "journal_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_seq": {
+          "name": "ledger_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ledger_postings_balance_idx": {
+          "name": "ledger_postings_balance_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ledger_seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "ledger_postings_entry_idx": {
+          "name": "ledger_postings_entry_idx",
+          "columns": [
+            {
+              "expression": "journal_entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "ledger_postings_tenant_idx": {
+          "name": "ledger_postings_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "ledger_postings_entry_fk": {
+          "name": "ledger_postings_entry_fk",
+          "tableFrom": "ledger_postings",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "journal_entry_id",
+            "ledger_seq"
+          ],
+          "tableTo": "journal_entries",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id",
+            "ledger_seq"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "ledger_postings_account_fk": {
+          "name": "ledger_postings_account_fk",
+          "tableFrom": "ledger_postings",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "account_id",
+            "asset_id"
+          ],
+          "tableTo": "ledger_accounts",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id",
+            "asset_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ledger_postings_amount_check": {
+          "name": "ledger_postings_amount_check",
+          "value": "\"ledger_postings\".\"amount\" <> 0\n        AND \"ledger_postings\".\"amount\" BETWEEN -170141183460469231731687303715884105728 AND 170141183460469231731687303715884105727"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.organizations": {
+      "name": "organizations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "logo": {
+          "name": "logo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mainnet_enabled": {
+          "name": "mainnet_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "require_2fa": {
+          "name": "require_2fa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "organizations_slug_unique": {
+          "name": "organizations_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.outbox_events": {
+      "name": "outbox_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_key": {
+          "name": "event_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_version": {
+          "name": "api_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "outbox_events_org_fk": {
+          "name": "outbox_events_org_fk",
+          "tableFrom": "outbox_events",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "outbox_events_event_key_unique": {
+          "name": "outbox_events_event_key_unique",
+          "columns": [
+            "event_key"
+          ],
+          "nullsNotDistinct": false
+        },
+        "outbox_events_tenant_id_unique": {
+          "name": "outbox_events_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "outbox_events_type_check": {
+          "name": "outbox_events_type_check",
+          "value": "\"outbox_events\".\"type\" ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*$'"
+        },
+        "outbox_events_event_key_check": {
+          "name": "outbox_events_event_key_check",
+          "value": "char_length(\"outbox_events\".\"event_key\") BETWEEN 1 AND 255"
+        },
+        "outbox_events_api_version_check": {
+          "name": "outbox_events_api_version_check",
+          "value": "\"outbox_events\".\"api_version\" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'"
+        },
+        "outbox_events_payload_check": {
+          "name": "outbox_events_payload_check",
+          "value": "jsonb_typeof(\"outbox_events\".\"payload\") = 'object' AND octet_length(\"outbox_events\".\"payload\"::text) <= 65536"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.outflows": {
+      "name": "outflows",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_event_id": {
+          "name": "chain_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tx_hash": {
+          "name": "tx_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_index": {
+          "name": "operation_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_index": {
+          "name": "event_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_seq": {
+          "name": "ledger_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_closed_at": {
+          "name": "ledger_closed_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_status": {
+          "name": "chain_status",
+          "type": "chain_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posting_status": {
+          "name": "posting_status",
+          "type": "posting_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reconciliation_status": {
+          "name": "reconciliation_status",
+          "type": "reconciliation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unreconciled'"
+        },
+        "journal_entry_id": {
+          "name": "journal_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decoder_version": {
+          "name": "decoder_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "from_address": {
+          "name": "from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_address": {
+          "name": "to_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "classification_status": {
+          "name": "classification_status",
+          "type": "outflow_classification",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unclassified'"
+        },
+        "classified_by": {
+          "name": "classified_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "classified_at": {
+          "name": "classified_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outflows_reconciliation_idx": {
+          "name": "outflows_reconciliation_idx",
+          "columns": [
+            {
+              "expression": "destination_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ledger_seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "outflows_destination_fk": {
+          "name": "outflows_destination_fk",
+          "tableFrom": "outflows",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "outflows_destination_network_fk": {
+          "name": "outflows_destination_network_fk",
+          "tableFrom": "outflows",
+          "columnsFrom": [
+            "destination_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "outflows_allowed_asset_fk": {
+          "name": "outflows_allowed_asset_fk",
+          "tableFrom": "outflows",
+          "columnsFrom": [
+            "destination_id",
+            "asset_id"
+          ],
+          "tableTo": "destination_assets",
+          "columnsTo": [
+            "destination_id",
+            "asset_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "outflows_chain_event_fk": {
+          "name": "outflows_chain_event_fk",
+          "tableFrom": "outflows",
+          "columnsFrom": [
+            "chain_event_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "chain_events",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "outflows_journal_entry_fk": {
+          "name": "outflows_journal_entry_fk",
+          "tableFrom": "outflows",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "journal_entry_id"
+          ],
+          "tableTo": "journal_entries",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "outflows_event_unique": {
+          "name": "outflows_event_unique",
+          "columns": [
+            "network",
+            "network_epoch",
+            "tx_hash",
+            "operation_index",
+            "event_index",
+            "destination_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "outflows_chain_event_unique": {
+          "name": "outflows_chain_event_unique",
+          "columns": [
+            "chain_event_id",
+            "destination_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "outflows_tenant_id_unique": {
+          "name": "outflows_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "outflows_amount_check": {
+          "name": "outflows_amount_check",
+          "value": "\"outflows\".\"amount\" BETWEEN 1 AND 170141183460469231731687303715884105727"
+        },
+        "outflows_position_check": {
+          "name": "outflows_position_check",
+          "value": "\"outflows\".\"ledger_seq\" >= 1 AND \"outflows\".\"operation_index\" >= 0 AND \"outflows\".\"event_index\" >= 0 AND \"outflows\".\"decoder_version\" >= 1"
+        },
+        "outflows_posted_check": {
+          "name": "outflows_posted_check",
+          "value": "(\"outflows\".\"posting_status\" = 'posted') = (\"outflows\".\"journal_entry_id\" IS NOT NULL)"
+        },
+        "outflows_classified_check": {
+          "name": "outflows_classified_check",
+          "value": "(\"outflows\".\"classification_status\" = 'unclassified') = (\"outflows\".\"classified_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reconciliation_asset_checks": {
+      "name": "reconciliation_asset_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot_ledger": {
+          "name": "snapshot_ledger",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vault_holdings_total": {
+          "name": "vault_holdings_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_liability_total": {
+          "name": "customer_liability_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "suspense_total": {
+          "name": "suspense_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unclassified_outflow_total": {
+          "name": "unclassified_outflow_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "treasury_out_total": {
+          "name": "treasury_out_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adjustments_total": {
+          "name": "adjustments_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "identity_imbalance": {
+          "name": "identity_imbalance",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "type": "stored",
+            "as": "vault_holdings_total + customer_liability_total + suspense_total + unclassified_outflow_total\n          + treasury_out_total + adjustments_total"
+          }
+        },
+        "identity_ok": {
+          "name": "identity_ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "type": "stored",
+            "as": "vault_holdings_total + customer_liability_total + suspense_total + unclassified_outflow_total\n          + treasury_out_total + adjustments_total = 0"
+          }
+        },
+        "sanity_flags": {
+          "name": "sanity_flags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reconciliation_asset_checks_tenant_idx": {
+          "name": "reconciliation_asset_checks_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "reconciliation_asset_checks_run_fk": {
+          "name": "reconciliation_asset_checks_run_fk",
+          "tableFrom": "reconciliation_asset_checks",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "run_id"
+          ],
+          "tableTo": "reconciliation_runs",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "reconciliation_asset_checks_asset_fk": {
+          "name": "reconciliation_asset_checks_asset_fk",
+          "tableFrom": "reconciliation_asset_checks",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "tableTo": "assets",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reconciliation_asset_checks_scope_unique": {
+          "name": "reconciliation_asset_checks_scope_unique",
+          "columns": [
+            "run_id",
+            "asset_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "reconciliation_asset_checks_snapshot_check": {
+          "name": "reconciliation_asset_checks_snapshot_check",
+          "value": "\"reconciliation_asset_checks\".\"snapshot_ledger\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reconciliation_items": {
+      "name": "reconciliation_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot_ledger": {
+          "name": "snapshot_ledger",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "onchain_balance": {
+          "name": "onchain_balance",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_vault_balance": {
+          "name": "ledger_vault_balance",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "diff": {
+          "name": "diff",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "type": "stored",
+            "as": "onchain_balance - ledger_vault_balance"
+          }
+        },
+        "suspense_total": {
+          "name": "suspense_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unclassified_outflow_total": {
+          "name": "unclassified_outflow_total",
+          "type": "numeric(39, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sanity_flags": {
+          "name": "sanity_flags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "status": {
+          "name": "status",
+          "type": "reconciliation_item_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "type": "stored",
+            "as": "CASE WHEN onchain_balance = ledger_vault_balance\n          THEN 'matched'::public.reconciliation_item_status\n          ELSE 'discrepancy'::public.reconciliation_item_status END"
+          }
+        }
+      },
+      "indexes": {
+        "reconciliation_items_tenant_idx": {
+          "name": "reconciliation_items_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "reconciliation_items_run_fk": {
+          "name": "reconciliation_items_run_fk",
+          "tableFrom": "reconciliation_items",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "run_id"
+          ],
+          "tableTo": "reconciliation_runs",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "reconciliation_items_destination_fk": {
+          "name": "reconciliation_items_destination_fk",
+          "tableFrom": "reconciliation_items",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "destination_id"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "reconciliation_items_allowed_asset_fk": {
+          "name": "reconciliation_items_allowed_asset_fk",
+          "tableFrom": "reconciliation_items",
+          "columnsFrom": [
+            "destination_id",
+            "asset_id"
+          ],
+          "tableTo": "destination_assets",
+          "columnsTo": [
+            "destination_id",
+            "asset_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reconciliation_items_scope_unique": {
+          "name": "reconciliation_items_scope_unique",
+          "columns": [
+            "run_id",
+            "destination_id",
+            "asset_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "reconciliation_items_snapshot_check": {
+          "name": "reconciliation_items_snapshot_check",
+          "value": "\"reconciliation_items\".\"snapshot_ledger\" >= 1"
+        },
+        "reconciliation_items_onchain_check": {
+          "name": "reconciliation_items_onchain_check",
+          "value": "\"reconciliation_items\".\"onchain_balance\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reconciliation_runs": {
+      "name": "reconciliation_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by_type": {
+          "name": "requested_by_type",
+          "type": "actor_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "snapshot_ledger": {
+          "name": "snapshot_ledger",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "reconciliation_run_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "reconciliation_runs_org_fk": {
+          "name": "reconciliation_runs_org_fk",
+          "tableFrom": "reconciliation_runs",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reconciliation_runs_tenant_id_unique": {
+          "name": "reconciliation_runs_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "reconciliation_runs_requested_by_check": {
+          "name": "reconciliation_runs_requested_by_check",
+          "value": "(\"reconciliation_runs\".\"requested_by_type\" = 'system') = (\"reconciliation_runs\".\"requested_by\" IS NULL)"
+        },
+        "reconciliation_runs_scope_check": {
+          "name": "reconciliation_runs_scope_check",
+          "value": "jsonb_typeof(\"reconciliation_runs\".\"scope\") = 'object'"
+        },
+        "reconciliation_runs_snapshot_check": {
+          "name": "reconciliation_runs_snapshot_check",
+          "value": "\"reconciliation_runs\".\"snapshot_ledger\" IS NULL OR \"reconciliation_runs\".\"snapshot_ledger\" >= 1"
+        },
+        "reconciliation_runs_finished_check": {
+          "name": "reconciliation_runs_finished_check",
+          "value": "(\"reconciliation_runs\".\"status\" = 'running') = (\"reconciliation_runs\".\"finished_at\" IS NULL)\n        AND (\"reconciliation_runs\".\"status\" IN ('running', 'failed', 'incomplete') OR \"reconciliation_runs\".\"snapshot_ledger\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.replay_requests": {
+      "name": "replay_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "network": {
+          "name": "network",
+          "type": "network",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "network_epoch": {
+          "name": "network_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "ledger_from": {
+          "name": "ledger_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ledger_to": {
+          "name": "ledger_to",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination_id": {
+          "name": "destination_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "replay_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "affected_count": {
+          "name": "affected_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "replay_requests_destination_fk": {
+          "name": "replay_requests_destination_fk",
+          "tableFrom": "replay_requests",
+          "columnsFrom": [
+            "destination_id",
+            "network",
+            "network_epoch"
+          ],
+          "tableTo": "destinations",
+          "columnsTo": [
+            "id",
+            "network",
+            "network_epoch"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "replay_requests_network_epoch_check": {
+          "name": "replay_requests_network_epoch_check",
+          "value": "\"replay_requests\".\"network_epoch\" >= 1"
+        },
+        "replay_requests_range_check": {
+          "name": "replay_requests_range_check",
+          "value": "\"replay_requests\".\"ledger_from\" BETWEEN 1 AND \"replay_requests\".\"ledger_to\""
+        },
+        "replay_requests_reason_check": {
+          "name": "replay_requests_reason_check",
+          "value": "\"replay_requests\".\"reason\" ~ '[^[:space:]]'"
+        },
+        "replay_requests_completed_check": {
+          "name": "replay_requests_completed_check",
+          "value": "(\"replay_requests\".\"status\" IN ('completed', 'failed')) = (\"replay_requests\".\"completed_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.webhook_attempts": {
+      "name": "webhook_attempts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery_id": {
+          "name": "delivery_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_number": {
+          "name": "attempt_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_status": {
+          "name": "response_status",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body_excerpt": {
+          "name": "response_body_excerpt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "webhook_attempts_tenant_idx": {
+          "name": "webhook_attempts_tenant_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "webhook_attempts_delivery_fk": {
+          "name": "webhook_attempts_delivery_fk",
+          "tableFrom": "webhook_attempts",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "delivery_id"
+          ],
+          "tableTo": "webhook_deliveries",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "webhook_attempts_number_unique": {
+          "name": "webhook_attempts_number_unique",
+          "columns": [
+            "delivery_id",
+            "attempt_number"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "webhook_attempts_number_check": {
+          "name": "webhook_attempts_number_check",
+          "value": "\"webhook_attempts\".\"attempt_number\" >= 1 AND \"webhook_attempts\".\"duration_ms\" >= 0"
+        },
+        "webhook_attempts_result_check": {
+          "name": "webhook_attempts_result_check",
+          "value": "(\"webhook_attempts\".\"response_status\" IS NOT NULL OR \"webhook_attempts\".\"error_code\" IS NOT NULL)\n        AND (\"webhook_attempts\".\"response_status\" IS NULL OR \"webhook_attempts\".\"response_status\" BETWEEN 100 AND 599)"
+        },
+        "webhook_attempts_excerpt_check": {
+          "name": "webhook_attempts_excerpt_check",
+          "value": "\"webhook_attempts\".\"response_body_excerpt\" IS NULL OR octet_length(\"webhook_attempts\".\"response_body_excerpt\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.webhook_deliveries": {
+      "name": "webhook_deliveries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint_id": {
+          "name": "endpoint_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "webhook_delivery_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_attempt_at": {
+          "name": "last_attempt_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "webhook_deliveries_endpoint_idx": {
+          "name": "webhook_deliveries_endpoint_idx",
+          "columns": [
+            {
+              "expression": "endpoint_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "webhook_deliveries_due_idx": {
+          "name": "webhook_deliveries_due_idx",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"webhook_deliveries\".\"status\" IN ('pending', 'failed_retrying')",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "webhook_deliveries_event_fk": {
+          "name": "webhook_deliveries_event_fk",
+          "tableFrom": "webhook_deliveries",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "event_id"
+          ],
+          "tableTo": "outbox_events",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "webhook_deliveries_endpoint_fk": {
+          "name": "webhook_deliveries_endpoint_fk",
+          "tableFrom": "webhook_deliveries",
+          "columnsFrom": [
+            "org_id",
+            "environment",
+            "endpoint_id"
+          ],
+          "tableTo": "webhook_endpoints",
+          "columnsTo": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "webhook_deliveries_event_endpoint_unique": {
+          "name": "webhook_deliveries_event_endpoint_unique",
+          "columns": [
+            "event_id",
+            "endpoint_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "webhook_deliveries_tenant_id_unique": {
+          "name": "webhook_deliveries_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "webhook_deliveries_attempt_count_check": {
+          "name": "webhook_deliveries_attempt_count_check",
+          "value": "\"webhook_deliveries\".\"attempt_count\" >= 0"
+        },
+        "webhook_deliveries_schedule_check": {
+          "name": "webhook_deliveries_schedule_check",
+          "value": "(\"webhook_deliveries\".\"status\" IN ('pending', 'failed_retrying')) = (\"webhook_deliveries\".\"next_attempt_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.webhook_endpoints": {
+      "name": "webhook_endpoints",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_types": {
+          "name": "event_types",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "status": {
+          "name": "status",
+          "type": "webhook_endpoint_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'enabled'"
+        },
+        "secret_ciphertext": {
+          "name": "secret_ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_secret_ciphertext": {
+          "name": "previous_secret_ciphertext",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "previous_secret_expires_at": {
+          "name": "previous_secret_expires_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "webhook_endpoints_org_fk": {
+          "name": "webhook_endpoints_org_fk",
+          "tableFrom": "webhook_endpoints",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "tableTo": "organizations",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "webhook_endpoints_tenant_id_unique": {
+          "name": "webhook_endpoints_tenant_id_unique",
+          "columns": [
+            "org_id",
+            "environment",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "webhook_endpoints_url_check": {
+          "name": "webhook_endpoints_url_check",
+          "value": "char_length(\"webhook_endpoints\".\"url\") <= 2048\n        AND (\"webhook_endpoints\".\"url\" ~ '^https://[^[:space:]]+$' OR (\"webhook_endpoints\".\"environment\" = 'testnet' AND \"webhook_endpoints\".\"url\" ~ '^http://[^[:space:]]+$'))"
+        },
+        "webhook_endpoints_previous_secret_check": {
+          "name": "webhook_endpoints_previous_secret_check",
+          "value": "(\"webhook_endpoints\".\"previous_secret_ciphertext\" IS NULL) = (\"webhook_endpoints\".\"previous_secret_expires_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.actor_type": {
+      "name": "actor_type",
+      "schema": "public",
+      "values": [
+        "system",
+        "user",
+        "api_key"
+      ]
+    },
+    "public.asset_kind": {
+      "name": "asset_kind",
+      "schema": "public",
+      "values": [
+        "sac_native",
+        "sac_classic",
+        "sep41"
+      ]
+    },
+    "public.attribution_status": {
+      "name": "attribution_status",
+      "schema": "public",
+      "values": [
+        "attributed",
+        "unmatched",
+        "manually_attributed"
+      ]
+    },
+    "public.chain_event_status": {
+      "name": "chain_event_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "processed",
+        "ignored",
+        "failed"
+      ]
+    },
+    "public.chain_event_type": {
+      "name": "chain_event_type",
+      "schema": "public",
+      "values": [
+        "contract",
+        "system"
+      ]
+    },
+    "public.chain_status": {
+      "name": "chain_status",
+      "schema": "public",
+      "values": [
+        "observed",
+        "confirmed"
+      ]
+    },
+    "public.customer_status": {
+      "name": "customer_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "archived"
+      ]
+    },
+    "public.deposit_address_status": {
+      "name": "deposit_address_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "disabled"
+      ]
+    },
+    "public.destination_kind": {
+      "name": "destination_kind",
+      "schema": "public",
+      "values": [
+        "vault_contract",
+        "stellar_account"
+      ]
+    },
+    "public.destination_status": {
+      "name": "destination_status",
+      "schema": "public",
+      "values": [
+        "active",
+        "allocation_paused",
+        "archived"
+      ]
+    },
+    "public.environment": {
+      "name": "environment",
+      "schema": "public",
+      "values": [
+        "testnet",
+        "mainnet"
+      ]
+    },
+    "public.exception_action": {
+      "name": "exception_action",
+      "schema": "public",
+      "values": [
+        "opened",
+        "commented",
+        "status_changed",
+        "linked"
+      ]
+    },
+    "public.exception_severity": {
+      "name": "exception_severity",
+      "schema": "public",
+      "values": [
+        "info",
+        "warning",
+        "critical"
+      ]
+    },
+    "public.exception_status": {
+      "name": "exception_status",
+      "schema": "public",
+      "values": [
+        "open",
+        "investigating",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "public.exception_type": {
+      "name": "exception_type",
+      "schema": "public",
+      "values": [
+        "unmatched_deposit",
+        "unsupported_asset",
+        "decode_failed",
+        "indexer_gap",
+        "indexer_reset",
+        "reconciliation_discrepancy",
+        "posting_failed",
+        "webhook_dead_letter",
+        "replay_divergence",
+        "clawback"
+      ]
+    },
+    "public.idempotency_status": {
+      "name": "idempotency_status",
+      "schema": "public",
+      "values": [
+        "in_progress",
+        "completed"
+      ]
+    },
+    "public.journal_entry_type": {
+      "name": "journal_entry_type",
+      "schema": "public",
+      "values": [
+        "deposit_credit",
+        "deposit_suspense",
+        "outflow_detected",
+        "internal_transfer",
+        "manual_attribution",
+        "outflow_classification",
+        "outflow_classification_treasury",
+        "reversal"
+      ]
+    },
+    "public.ledger_account_type": {
+      "name": "ledger_account_type",
+      "schema": "public",
+      "values": [
+        "vault_holdings",
+        "customer_liability",
+        "suspense",
+        "unclassified_outflow",
+        "treasury_out",
+        "adjustments"
+      ]
+    },
+    "public.network": {
+      "name": "network",
+      "schema": "public",
+      "values": [
+        "stellar:local",
+        "stellar:testnet",
+        "stellar:mainnet"
+      ]
+    },
+    "public.normal_balance": {
+      "name": "normal_balance",
+      "schema": "public",
+      "values": [
+        "debit",
+        "credit"
+      ]
+    },
+    "public.outflow_classification": {
+      "name": "outflow_classification",
+      "schema": "public",
+      "values": [
+        "unclassified",
+        "customer_withdrawal",
+        "treasury",
+        "refund"
+      ]
+    },
+    "public.posting_status": {
+      "name": "posting_status",
+      "schema": "public",
+      "values": [
+        "posted",
+        "failed"
+      ]
+    },
+    "public.reconciliation_item_status": {
+      "name": "reconciliation_item_status",
+      "schema": "public",
+      "values": [
+        "matched",
+        "discrepancy"
+      ]
+    },
+    "public.reconciliation_run_status": {
+      "name": "reconciliation_run_status",
+      "schema": "public",
+      "values": [
+        "running",
+        "matched",
+        "discrepancy",
+        "incomplete",
+        "failed"
+      ]
+    },
+    "public.reconciliation_status": {
+      "name": "reconciliation_status",
+      "schema": "public",
+      "values": [
+        "unreconciled",
+        "reconciled",
+        "discrepancy"
+      ]
+    },
+    "public.replay_status": {
+      "name": "replay_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "running",
+        "completed",
+        "failed"
+      ]
+    },
+    "public.routing_kind": {
+      "name": "routing_kind",
+      "schema": "public",
+      "values": [
+        "u64",
+        "text",
+        "bytes",
+        "none"
+      ]
+    },
+    "public.routing_strategy": {
+      "name": "routing_strategy",
+      "schema": "public",
+      "values": [
+        "stellar.muxed_contract",
+        "stellar.muxed_account",
+        "stellar.memo_id"
+      ]
+    },
+    "public.stream_source": {
+      "name": "stream_source",
+      "schema": "public",
+      "values": [
+        "rpc_events",
+        "ledger_meta"
+      ]
+    },
+    "public.stream_status": {
+      "name": "stream_status",
+      "schema": "public",
+      "values": [
+        "running",
+        "halted_gap",
+        "halted_reset",
+        "halted_error",
+        "paused"
+      ]
+    },
+    "public.unmatched_reason": {
+      "name": "unmatched_reason",
+      "schema": "public",
+      "values": [
+        "no_routing_id",
+        "unknown_routing_id",
+        "address_disabled",
+        "unsupported_memo_type"
+      ]
+    },
+    "public.webhook_delivery_status": {
+      "name": "webhook_delivery_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "succeeded",
+        "failed_retrying",
+        "failed",
+        "dead"
+      ]
+    },
+    "public.webhook_endpoint_status": {
+      "name": "webhook_endpoint_status",
+      "schema": "public",
+      "values": [
+        "enabled",
+        "disabled",
+        "auto_disabled",
+        "archived"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

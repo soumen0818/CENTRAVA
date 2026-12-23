@@ -5,7 +5,7 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02). Next: gap and reset detection (P4-T03) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03). Next: destination watch set (P4-T04) ([plan](../../docs/plan/implementation-plan.md)) |
 | **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 
@@ -29,6 +29,14 @@ watched destinations (`RpcEventSource`), then store events and cursor together i
 still keeps. A crash before the commit means the page is fetched again; after it, nothing is
 lost; repeated events never create duplicates. At startup the indexer checks that every RPC is on
 the configured network and protocol, and refuses to start otherwise.
+
+## Gaps and resets: halt, never skip
+
+If the RPC no longer keeps the ledgers a stream needs, or the network was reset, the worker sets
+the stream to `halted_gap` / `halted_reset` and opens a critical platform exception; the stream
+then waits for an operator ([runbook](../../docs/architecture/indexer-and-processing.md#71-gaps-and-resets-implemented-in-p4-t03)).
+Every time a worker starts it also checks that the stream's newest stored event is still on chain
+with the same transaction, so an old and a new chain are never mixed.
 
 ## Scripts
 

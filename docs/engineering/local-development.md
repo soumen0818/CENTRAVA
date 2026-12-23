@@ -169,6 +169,7 @@ CI runs the same checks, so skipping hooks (`LEFTHOOK=0`) only delays the failur
 
 | Problem | Fix |
 |---|---|
+| Indexer logs `stream halted` with `halted_reset` after the local Stellar container was recreated | Expected: the local chain started again from ledger 1, and the indexer refuses to mix the new chain with the old data (indexer-and-processing §7.1). Run `pnpm dev:reset` (deletes the local database), then `pnpm db:migrate` and `pnpm db:seed`. A plain `docker compose restart` keeps the chain. |
 | `pnpm dev:infra` fails: port 5432 already allocated | Another Postgres is running. Set `POSTGRES_HOST_PORT=5433` in `.env` **and** change `:5432` to `:5433` in the three `DATABASE_URL_*` values, then run `pnpm dev:infra` again. |
 | Port 4000/3000/… in use | `ss -ltnp \| grep :4000` (Linux) or `lsof -i :4000` (macOS) shows the process. |
 | `POSTGRES_PASSWORD … run pnpm env:init` | `.env` is missing: run `pnpm env:init`. |

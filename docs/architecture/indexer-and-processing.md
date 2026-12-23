@@ -214,6 +214,37 @@ For ranges older than RPC retention:
 | Stream-fatal | retention gap, network passphrase mismatch, testnet reset | halt stream, critical exception, page an operator; never auto-skip |
 | Bug | invariant violation in ledger (unbalanced entry) | the transaction rolls back automatically (DB constraint); event `failed`; critical exception |
 
+### 7.1 Gaps and resets (implemented in P4-T03)
+
+The ingest worker never skips ledgers. It halts the stream and opens a **critical platform
+exception**, in one transaction (`haltStream` in `@centrava/db`), when:
+
+| Condition | Detected by | Stream status | Exception |
+|---|---|---|---|
+| Retention gap: the RPC no longer keeps the ledgers the cursor needs | a `retention_gap` answer to the fetch (the RPC's own range) | `halted_gap` | `indexer_gap` |
+| Reset while running: the network is far behind the cursor | `ahead_of_node` (after the source's retries) with a shortfall over 100 ledgers; smaller shortfalls are a lagging node and are retried | `halted_reset` | `indexer_reset` |
+| Reset while the indexer was down, and the new chain already grew past the cursor | on every worker start, the stream's newest stored event is looked up with an exact filter (its contract and topics, from its ledger): gone or another transaction hash | `halted_reset` | `indexer_reset` |
+
+Details carry the evidence (ledgers, cursor, RPC origin). Exceptions belong to the platform
+organization (`PLATFORM_ORGANIZATION_ID`, migration 0012) in the network's environment, one open
+exception per stream and reason (repeats update it). The halt only applies while the stream is
+still running at the expected cursor, so a stale instance cannot halt a stream another instance
+moved on. A halted stream is never leased again until an operator changes its status. A brand-new
+stream (no cursor) is never halted for a gap: if the oldest ledger moves between the health check
+and the fetch, it asks again.
+
+Limits: the same-chain check needs at least one stored event that is still inside the RPC's
+retention window. A stream that never stored an event cannot tell a reset whose new chain already
+passed its cursor while the indexer was down; on testnet that takes months, on the local network
+about an hour and a half (recreate the local database too; see local-development).
+
+**Operator runbook (until the exception workflows of P8):**
+- `halted_gap`: fetch the missing ledgers from an archive-capable source (backfill, Beta), or,
+  for testnet only, accept the loss in writing on the exception; then set the stream back to
+  `running`. Never move the cursor past ledgers that were not read.
+- `halted_reset`: confirm the reset (`getHealth` on several RPCs). Testnet: start a new network
+  epoch per stellar-integration §9 (tooling arrives with that runbook). Local network: run
+  `pnpm dev:reset` (deletes the local database) and seed again.
 ## 8. Metrics (Prometheus names)
 
 | Metric | Type | Alert |

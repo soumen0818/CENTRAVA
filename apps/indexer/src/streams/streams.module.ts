@@ -1,5 +1,7 @@
 import {
   createSystemDatabase,
+  haltStream,
+  latestStoredEvent,
   loadWatchedDestinations,
   readStreamPosition,
   StreamSupervisor,
@@ -78,7 +80,11 @@ export class StreamsModule {
                   position: (streamId) => readStreamPosition(database, streamId),
                   storePage: (stream, expected, page) => storePage(database, stream, expected, page),
                   watchedDestinations: (stream) => loadWatchedDestinations(database, stream),
+                  halt: (stream, expected, request) => haltStream(database, stream, expected, request),
+                  latestEvent: (stream) => latestStoredEvent(database, stream),
                 },
+                onHalt: (report) =>
+                  logger.error({ msg: "stream halted: an operator must act (never skipped)", ...report }),
                 onPage: (report) => {
                   if (report.inserted > 0 || !report.caughtUp) logger.log({ msg: "page stored", ...report });
                 },

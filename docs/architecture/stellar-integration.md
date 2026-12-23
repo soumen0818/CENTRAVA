@@ -404,7 +404,11 @@ Testnet is periodically reset to genesis. All contracts, accounts and balances d
 ledger sequence numbers restart.
 
 - Detection: `latestLedger` < our stored cursor ledger, or the RPC's `oldestLedger` jumps
-  backwards → the stream becomes `halted_reset`.
+  backwards → the stream becomes `halted_reset`. Implemented (P4-T03,
+  indexer-and-processing §7.1): the network more than 100 ledgers behind the cursor, or, on every
+  worker start, the stream's newest stored event no longer on chain with the same transaction hash
+  (a reset whose new chain grew past the cursor while the indexer was down). `oldestLedger` moving
+  backwards is not used on its own: RPC nodes with different retention would trip it on failover.
 - Response (runbook): an operator confirms → Centrava archives that environment's testnet
   destinations, deposits and ledger state under a `testnet_epoch` number, notifies affected orgs,
   and starts a fresh epoch. Ledger history is kept, never deleted, and the UI marks it as a

@@ -104,6 +104,11 @@ keep the `observed` and `confirmed` states in our model for future chains. We al
 **Analogy:** a security camera that overwrites footage after a week.
 **Why it matters:** if our indexer is down longer than that, we must fetch the missing history
 from an archive. So we alert early, and never skip silently.
+**What the indexer does:** if the history it needs is gone (a "gap"), or the network was reset
+(testnet starts again from ledger 1), it stops that stream and opens a critical alert for an
+operator. It never jumps ahead: a skipped ledger could hold a customer's payment. On every restart
+it also checks that the last payment it saved is still on the chain with the same transaction,
+so it can never mix an old chain with a new one.
 
 ### State archival / TTL (Soroban)
 **What:** smart-contract data on Stellar has a "time to live" (TTL), counted in ledgers. When it

@@ -85,6 +85,13 @@
       "when": 1797919890328,
       "tag": "0011_reconciliation-asset-rules",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797996411375,
+      "tag": "0012_platform-organization",
+      "breakpoints": true
     }
   ]
 }
