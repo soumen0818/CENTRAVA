@@ -146,6 +146,11 @@ until the bookmark reaches the newest ledger.
 **Analogy:** a bank transfer that either moves money out of A *and* into B, or does nothing.
 Never half.
 **Where:** TX1 (raw events + cursor) and TX2 (deposit + ledger entry + webhook event).
+**How we prove it (crash injection):** a test counts every step inside these transactions (202 of
+them in our test workload). Then, for each step, it runs the work again on a fresh copy of the
+database, makes it fail exactly there, throws the process away and starts a new one, the way a
+server that crashed would restart. Every one of those runs must end with exactly the same books
+as a run that never crashed. If a change ever splits a transaction in two, these runs catch it.
 
 ### Transactional outbox
 **What:** instead of sending a webhook directly, we *write* "send this event" into an `outbox`

@@ -111,6 +111,33 @@ P3-T06) and DB fault injection:
 | Webhook endpoint timeout / 4xx / 5xx / 410 | retry schedule / failed / retry / auto-disable |
 | Reconciliation with injected mismatch | discrepancy detected with correct diff |
 
+**Worker killed at each step boundary: implemented in P4-T10**
+(`packages/db/test/integration/crash-injection.test.ts`, real Postgres, no hooks in production
+code). A template database gets fault triggers BEFORE and AFTER every INSERT, UPDATE and DELETE
+statement on every table, plus deferred triggers that fire at COMMIT; each trigger takes a number
+from a sequence (sequences ignore rollbacks), so every boundary has a stable number. A fixed
+workload (three pages with re-read duplicates, processing between them, an operator replay while
+page 2 is still pending; ten events covering attributed and unmatched deposits, an outflow, an
+internal and a cross-organization transfer, a fake token, a decode error, a non-payment, a
+disabled address and a text memo) passes **202 boundaries** across TX1, TX2, replays and audit
+writes. For each boundary and two modes, a fresh copy of the template (`CREATE DATABASE …
+TEMPLATE`) runs the workload with a fault there, the process is thrown away, a new one runs the
+workload from the start (ingest resumes from the stored cursor, the replay is requested once),
+and the final state must equal the clean run: stream cursor, event statuses, deposits, outflows,
+journal entries with their postings, balances, accounts, outbox, exceptions and their history,
+replay requests and audit rows (generated IDs and timestamps left out).
+- **crash** (SQLSTATE 57P01, what a killed connection looks like): nothing may be counted against
+  the event, and the error must reach the caller.
+- **error** (SQLSTATE P0001): the processor counts an attempt and retries; everything except
+  `attempts` and `last_error` must match.
+
+404 faulted runs in about 110 s. A replay's `affected_count` is left out on purpose: after a
+restart the processor drains first, so the replay resets more events, with the same outcome.
+`CRASH_DEBUG=<mode>:<boundary> CRASH_DEBUG_FILE=<path>` writes both final states of one run for
+diffing. Sabotages caught: TX1 committing the cursor before the events (32 failing runs), the
+replay request and its audit row in two transactions (6), and a dropped connection counted against
+the event.
+
 ## 3. Test data and fixtures
 
 - `packages/db/test/factories.ts`: typed row factories (destination, customer, deposit address,
