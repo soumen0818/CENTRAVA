@@ -4,16 +4,22 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { DestinationStream } from "pino";
 import { AppModule } from "../app.module.js";
+import type { EmailSender } from "../auth/email/email-sender.js";
 import { APP_OPTIONS, configureApp } from "../bootstrap.js";
 import type { ApiEnv } from "../config/env.js";
 import { testApiEnv } from "./env.js";
 
 /** The real application (same module and HTTP setup as main.ts), optionally with test controllers. */
 export async function createTestApp(
-  options: { env?: ApiEnv; controllers?: Type[]; logDestination?: DestinationStream } = {},
+  options: { env?: ApiEnv; controllers?: Type[]; logDestination?: DestinationStream; emailSender?: EmailSender } = {},
 ): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.register(options.env ?? testApiEnv(), { logDestination: options.logDestination })],
+    imports: [
+      AppModule.register(options.env ?? testApiEnv(), {
+        logDestination: options.logDestination,
+        emailSender: options.emailSender,
+      }),
+    ],
     controllers: options.controllers ?? [],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);

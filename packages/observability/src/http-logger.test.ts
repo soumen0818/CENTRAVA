@@ -3,14 +3,15 @@ import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import { pinoHttp } from "pino-http";
 import { afterEach, describe, expect, it } from "vitest";
-import { httpLoggerOptions } from "./http-logger.js";
+import { httpLoggerOptions, loggableUrl } from "./http-logger.js";
 
 interface LogLine {
   level: string;
   msg: string;
   requestId?: string;
   clientRequestId?: string;
-  req?: { headers: Record<string, string | undefined> };
+  res?: { headers: Record<string, string | undefined> };
+  req?: { url: string; headers: Record<string, string | undefined>; query?: unknown; params?: unknown };
 }
 
 const servers: ReturnType<typeof createServer>[] = [];
@@ -28,11 +29,15 @@ async function logRequest(path: string, headers: Record<string, string> = {}): P
       done();
     },
   });
-  const httpLogger = pinoHttp(httpLoggerOptions({ service: "test", level: "info" }), sink);
+  const httpLogger = pinoHttp(
+    httpLoggerOptions({ service: "test", level: "info", secretPathPrefixes: ["/reset/"] }),
+    sink,
+  );
   const server = createServer((req, res) => {
     httpLogger(req, res);
     req.log.info("inside handler");
     res.statusCode = path === "/missing" ? 404 : 200;
+    if (path.startsWith("/redirect")) res.setHeader("location", "https://app.example/next?token=redirected-secret");
     res.end("ok");
   });
   servers.push(server);
@@ -70,5 +75,31 @@ describe("httpLoggerOptions", () => {
     expect(missing.find((line) => line.msg === "request completed")?.level).toBe("warn");
     const probe = await logRequest("/healthz");
     expect(probe.some((line) => line.msg === "request completed")).toBe(false);
+  });
+
+  it("never logs query values or secret path segments", async () => {
+    const logs = await logRequest("/verify?token=one-time-secret&callbackURL=%2F");
+    const completed = logs.find((line) => line.msg === "request completed");
+    expect(completed?.req?.url).toBe("/verify?token=[REDACTED]&callbackURL=[REDACTED]");
+    expect(completed?.req).not.toHaveProperty("query");
+    const reset = await logRequest("/reset/path-secret-token");
+    expect(reset.find((line) => line.msg === "request completed")?.req?.url).toBe("/reset/[REDACTED]");
+    const redirect = await logRequest("/redirect");
+    expect(redirect.find((line) => line.msg === "request completed")?.res?.headers["location"]).toBe(
+      "https://app.example/next?token=[REDACTED]",
+    );
+    expect(JSON.stringify([...logs, ...reset, ...redirect])).not.toMatch(
+      /one-time-secret|path-secret-token|redirected-secret/,
+    );
+  });
+});
+
+describe("loggableUrl", () => {
+  it("keeps paths and query keys, and drops everything secret", () => {
+    expect(loggableUrl("/v1/things")).toBe("/v1/things");
+    expect(loggableUrl("/v1/things?")).toBe("/v1/things");
+    expect(loggableUrl("/v1/things?limit=10&a%20b=x")).toBe("/v1/things?limit=[REDACTED]&a%20b=[REDACTED]");
+    expect(loggableUrl("/r/abc?x=1", ["/r/"])).toBe("/r/[REDACTED]?x=[REDACTED]");
+    expect(loggableUrl("/r/", ["/r/"])).toBe("/r/");
   });
 });

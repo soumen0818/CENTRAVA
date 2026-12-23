@@ -1,0 +1,150 @@
+// Better Auth configuration (ADR-0009, security-architecture.md §1.1). Better Auth handles
+// identity: accounts, passwords, email verification, sessions, 2FA and organizations with their
+// members. Authorization (permissions, tenant scope, RLS) stays in our own code (P5-T03).
+//
+// Every option below that differs from Better Auth's default is deliberate; the reasons are in the
+// comments and in the verification log (V59).
+import { newUuid } from "@centrava/core";
+import { type AuthDatabase, schema } from "@centrava/db";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAccessControl } from "better-auth/plugins/access";
+import { organization } from "better-auth/plugins/organization";
+import { twoFactor } from "better-auth/plugins/two-factor";
+import type { ApiEnv } from "../config/env.js";
+import type { EmailSender } from "./email/email-sender.js";
+import { passwordResetEmail, verificationEmail } from "./email/templates.js";
+import { createRateLimitStore } from "./rate-limit-store.js";
+
+export const AUTH_BASE_PATH = "/v1/auth";
+
+/** Our route handler copies the real client address into this header (never the client's own). */
+export const CLIENT_IP_HEADER = "x-centrava-client-ip";
+
+const DAY = 24 * 60 * 60;
+
+/**
+ * What Better Auth's organization endpoints allow per role. Only owners and admins manage the
+ * organization, its members and invitations (security-architecture.md §2.3: `org:write`,
+ * `members:write`); our own permission guard covers everything else.
+ */
+const statements = {
+  organization: ["update", "delete"],
+  member: ["create", "update", "delete"],
+  invitation: ["create", "cancel"],
+} as const;
+const accessControl = createAccessControl(statements);
+const manage = {
+  organization: ["update"],
+  member: ["create", "update", "delete"],
+  invitation: ["create", "cancel"],
+} as const;
+export const ORGANIZATION_ROLES = {
+  owner: accessControl.newRole(manage),
+  admin: accessControl.newRole(manage),
+  developer: accessControl.newRole({}),
+  operator: accessControl.newRole({}),
+  viewer: accessControl.newRole({}),
+};
+
+export interface AuthDependencies {
+  env: ApiEnv;
+  /** Drizzle on the centrava_auth pool. */
+  database: AuthDatabase["drizzle"];
+  email: EmailSender;
+}
+
+export function createAuth({ env, database, email }: AuthDependencies) {
+  return betterAuth({
+    appName: "Centrava",
+    baseURL: env.BETTER_AUTH_URL,
+    basePath: AUTH_BASE_PATH,
+    secret: env.BETTER_AUTH_SECRET,
+    // The dashboard (same-origin proxy) is the only browser origin allowed to use the session
+    // cookie, and the only place callback and redirect URLs may point to.
+    trustedOrigins: [env.APP_URL],
+    telemetry: { enabled: false },
+    database: drizzleAdapter(database, {
+      provider: "pg",
+      transaction: true,
+      schema: {
+        user: schema.users,
+        session: schema.sessions,
+        account: schema.accounts,
+        verification: schema.verifications,
+        organization: schema.organizations,
+        member: schema.members,
+        invitation: schema.invitations,
+        twoFactor: schema.twoFactors,
+      },
+    }),
+    emailAndPassword: {
+      enabled: true,
+      // No session (and no organization) before the email address is verified.
+      requireEmailVerification: true,
+      autoSignIn: false,
+      // ASVS 4 V2.1.1–2.1.2: at least 12 characters, long passphrases allowed.
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
+      revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      sendResetPassword: async ({ user, url }) => {
+        await email.send(passwordResetEmail(user.email, url));
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: false,
+      expiresIn: 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        await email.send(verificationEmail(user.email, url));
+      },
+    },
+    session: {
+      // 7 days idle (refreshed at most once a day while used); migration 0016 caps every session
+      // at 30 days after it was created.
+      expiresIn: 7 * DAY,
+      updateAge: DAY,
+      // "Fresh" for Better Auth's own sensitive endpoints; our fresh-auth rule (10 minutes) for
+      // keys, roles and mainnet is enforced by our endpoints.
+      freshAge: 10 * 60,
+    },
+    // Better Auth's stricter built-in rules still apply to sign-in, sign-up and email sending.
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 100,
+      customStorage: createRateLimitStore(),
+    },
+    advanced: {
+      cookiePrefix: "centrava",
+      useSecureCookies: env.BETTER_AUTH_URL.startsWith("https://"),
+      defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      database: {
+        // UUIDv7 like every other table (ADR-0017).
+        generateId: () => newUuid(),
+      },
+    },
+    plugins: [
+      organization({
+        ac: accessControl,
+        roles: ORGANIZATION_ROLES,
+        creatorRole: "owner",
+        allowUserToCreateOrganization: (user) => user.emailVerified === true,
+        // Ledger and evidence rows reference the organization: it is never deleted.
+        disableOrganizationDeletion: true,
+        requireEmailVerificationOnInvitation: true,
+      }),
+      twoFactor({
+        issuer: env.STELLAR_NETWORK === "mainnet" ? "Centrava" : "Centrava (testnet)",
+        // Better Auth's default stores backup codes in plain text.
+        backupCodeOptions: { storeBackupCodes: "encrypted" },
+        accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
+      }),
+    ],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

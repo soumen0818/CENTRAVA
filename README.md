@@ -166,7 +166,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
 | **P4** | Indexer | ✅ Done |
-| **P5** | API | 🚧 In progress (P5-T01 done) |
+| **P5** | API | 🚧 In progress (P5-T01 HTTP foundation, P5-T02 authentication done) |
 | **P6** | Webhooks and event log | Planned |
 | **P7** | Dashboard | Planned |
 | **P8** | Reconciliation and exception workflows | Planned |
@@ -286,7 +286,7 @@ Port 5432 already used by another Postgres? See
 
 ```bash
 pnpm build && pnpm check    # lint (Biome, module boundaries, unused code) + typecheck + tests
-pnpm test:integration       # database tests against a throw-away PostgreSQL (needs Docker)
+pnpm test:integration       # database and API auth tests against a throw-away PostgreSQL (needs Docker)
 ```
 
 Ports, environment variables, networks, Docker images and troubleshooting:

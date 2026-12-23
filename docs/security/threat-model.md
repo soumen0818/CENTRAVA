@@ -50,7 +50,7 @@ flowchart LR
 
 | # | Threat | Component | Mitigation | Status |
 |---|---|---|---|---|
-| S1 | Credential stuffing or phishing of dashboard users | auth | Better Auth rate limits, breached-password check (HIBP k-anonymity) *(verify plugin)*, TOTP 2FA, org-enforced 2FA, session revocation, login notifications (Beta) | planned P5 |
+| S1 | Credential stuffing or phishing of dashboard users | auth | Better Auth rate limits per client address (sign-in 3 per 10 s), 12-character minimum, required email verification, TOTP 2FA with encrypted backup codes and lockout, session revocation, 30-day absolute session cap (P5-T02, V59). Still open: org-enforced 2FA (P5-T03), per-account and cross-replica limits (P5-T06), breached-password check (HIBP k-anonymity: sends a 5-character hash prefix to a third party, needs a decision), login notifications (Beta) | partly done P5-T02 |
 | S2 | Stolen API key used from attacker infrastructure | api | prefixed keys + GitHub secret scanning partner program (post-launch), last-used display, instant revoke, scoped permissions, optional IP allow-list (Beta), expiry | planned P5 |
 | S3 | **Forged deposit via fake token events** (malicious contract emits `transfer` to our vault with a victim's routing ID) | indexer | only allow-listed contract IDs count; classic-asset contract IDs are derived deterministically from code + issuer + passphrase; reconciliation R1 backstop | **critical**, P3/P4 |
 | S4 | Forged webhooks to merchants | merchant side | Standard Webhooks HMAC signatures, timestamp tolerance, SDK verification helper, docs warn to verify raw body | P6 |
@@ -60,7 +60,7 @@ flowchart LR
 | T3 | Replay or double-processing causing double credit | indexer | DB unique constraints (three levels), idempotent processing, property tests | P4 |
 | R1 | Operator denies a manual attribution or key revocation | api | append-only audit log with actor, IP, request ID; exception trails | P5 |
 | I1 | **Cross-tenant data leak** (IDOR) | api / db | service-layer scoping + RLS with `FORCE`; 404 for foreign IDs; automated cross-tenant test suite over every endpoint | **critical**, P5 |
-| I2 | Secrets in logs or error reports | all | Pino redaction paths (`authorization`, `*secret*`, `cookie`, `idempotency-key`?); no request-body logging on auth routes; Sentry/OTel scrubbing | P1 |
+| I2 | Secrets in logs or error reports | all | Pino redaction paths (`authorization`, `*secret*`, `cookie`, `set-cookie`); request bodies are never logged; query values, the password-reset token path and redirect `Location` values are redacted in request logs (P5-T02); Sentry/OTel scrubbing | P1 / P5 |
 | I3 | Webhook secret disclosure from DB dump | db | AES-256-GCM envelope encryption with KEK outside DB (KMS / env) | P6 |
 | I4 | Enumeration of customers via routing IDs | api / chain | random 63-bit routing IDs; addresses only returned to authorised callers. On-chain events are public by nature; we document that business volume is publicly observable on Stellar. | P3 |
 | D1 | API flooding / expensive queries | api | rate limits, pagination caps, query timeouts (`statement_timeout`), indexes | P5 |
@@ -102,3 +102,6 @@ flowchart LR
 - No independent penetration test or contract audit yet. Must be completed before the mainnet
   gate.
 - On-chain privacy: deposit amounts and destinations are public on Stellar by design.
+- Session tokens are stored as Better Auth issues them (not hashed). Only the `centrava_auth`
+  database role can read the `sessions` table, and a session lasts at most 30 days; a database
+  dump would still expose live sessions, so backups must be treated as secret.

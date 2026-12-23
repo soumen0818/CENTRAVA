@@ -23,6 +23,12 @@
   same-origin proxy. Mutating requests require a CSRF token (double-submit) or `Origin` check.
 - Unauthenticated → `401`. Authenticated but not permitted → `403`. A resource in another tenant
   → **`404`** (never confirm existence).
+- Sign-up, sign-in, sessions, 2FA and creating an organization live under **`/v1/auth`** and
+  follow **Better Auth's own protocol** (ADR-0009), which the dashboard uses through Better Auth's
+  client: its request and response shapes and its error bodies (`{ "code", "message" }`), not our
+  problem documents. They are not in the OpenAPI document. Only allow-listed endpoints are served
+  (`apps/api/src/auth/auth-endpoints.ts`); any other path under `/v1/auth` answers our usual 404
+  problem document. Security headers, request IDs and logging are the same as everywhere else.
 
 ## 3. Money and big numbers
 

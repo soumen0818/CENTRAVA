@@ -1,3 +1,4 @@
+export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {
   type ExceptionSeverity,
   type ExceptionToOpen,

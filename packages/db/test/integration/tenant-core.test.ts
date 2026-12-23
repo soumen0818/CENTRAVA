@@ -71,7 +71,19 @@ afterAll(async () => {
 
 describe("every table is protected", () => {
   /** Tables without tenant data. Adding one here is a deliberate decision, visible in review. */
-  const GLOBAL_TABLES = ["assets", "chain_events", "indexer_streams", "replay_requests", "stream_watches"];
+  const GLOBAL_TABLES = [
+    "assets",
+    "chain_events",
+    "indexer_streams",
+    "replay_requests",
+    "stream_watches",
+    // Identity tables (migration 0016): they belong to a person, and only centrava_auth reaches them.
+    "accounts",
+    "sessions",
+    "two_factors",
+    "users",
+    "verifications",
+  ];
 
   it("has row-level security enabled, forced and with a policy, unless listed as global", async () => {
     const { rows } = await asOwner(
@@ -94,17 +106,24 @@ describe("every table is protected", () => {
     }
   });
 
-  it("no service role can delete or truncate anything, except expired idempotency keys", async () => {
+  it("no service role can delete or truncate anything, except short-lived rows", async () => {
     const { rows } = await asOwner(
       database,
       `
       select r.role, c.relname from pg_class c
-      cross join (values ('centrava_app'), ('centrava_system'), ('centrava_readonly')) r (role)
+      cross join (values ('centrava_app'), ('centrava_system'), ('centrava_auth'), ('centrava_readonly')) r (role)
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
-        and has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')`,
+        and has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')
+      order by r.role, c.relname`,
     );
-    // The one deliberate exception (migration 0009): temporary keys, removed after 24 hours.
-    expect(rows).toEqual([{ role: "centrava_system", relname: "idempotency_keys" }]);
+    expect(rows).toEqual([
+      // Migration 0016: signing out, used verification tokens and turning 2FA off delete rows.
+      { role: "centrava_auth", relname: "sessions" },
+      { role: "centrava_auth", relname: "two_factors" },
+      { role: "centrava_auth", relname: "verifications" },
+      // Migration 0009: temporary keys, removed after 24 hours.
+      { role: "centrava_system", relname: "idempotency_keys" },
+    ]);
   });
 
   it("the system and readonly roles can read the tenant core tables but not write them", async () => {

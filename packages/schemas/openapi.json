@@ -83,7 +83,7 @@
       "get": {
         "operationId": "getReadiness",
         "summary": "Readiness probe",
-        "description": "Returns 200 when the process can serve traffic. Use it to decide where to route requests.",
+        "description": "Returns 200 when the process can serve traffic (its database answers). Use it to decide where to route requests.",
         "tags": [
           "Health"
         ],
@@ -120,6 +120,21 @@
           },
           "500": {
             "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`service_unavailable`: Service unavailable",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

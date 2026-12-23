@@ -30,6 +30,8 @@ export const getReadiness = defineRoute({
   path: "/readyz",
   tag: "Health",
   summary: "Readiness probe",
-  description: "Returns 200 when the process can serve traffic. Use it to decide where to route requests.",
+  description:
+    "Returns 200 when the process can serve traffic (its database answers). Use it to decide where to route requests.",
   response: { status: 200, description: "The process can serve traffic.", schema: ReadinessSchema },
+  errors: ["service_unavailable"],
 });

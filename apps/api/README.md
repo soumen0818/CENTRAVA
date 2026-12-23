@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation done (P5-T01); authentication, API keys and resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01) and authentication (P5-T02) done; permissions, API keys and resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -24,6 +24,33 @@ port (9464).
    document with a catalogue `code`; unexpected errors are `internal_error` with the stack in the
    log only.
 
+## Authentication (`src/auth`)
+
+Better Auth 1.7.31 is served under **`/v1/auth`** by `AuthController`, inside Nest, so these
+requests get the same headers, request IDs, logging and body limit as every other route. Its
+responses follow Better Auth's protocol (used by its client in the dashboard), not our problem
+documents ([security architecture §1.1](../../docs/security/security-architecture.md)).
+
+| File | What it holds |
+|---|---|
+| `better-auth.ts` | every Better Auth option, with the reason for each non-default choice |
+| `auth-endpoints.ts` | the allow-list: any other path under `/v1/auth` answers 404 |
+| `auth.controller.ts` | forwards allow-listed requests; sets the client address from the connection; forces "sign out other sessions" on password change |
+| `rate-limit-store.ts` | Better Auth's rate-limit counters, one bounded store per instance |
+| `email/` | `EmailSender`: SMTP when `SMTP_URL` is set (required in production), otherwise the log |
+| `auth.module.ts` | wiring; Better Auth gets its own pool as `centrava_auth` (identity tables only) |
+
+The flow from sign-up to creating an organization:
+
+1. `POST /v1/auth/sign-up/email` `{ email, password, name }`: creates the user and sends the
+   verification email (no session yet).
+2. `GET /v1/auth/verify-email?token=…` (the link in the email): marks the address verified.
+3. `POST /v1/auth/sign-in/email` `{ email, password }`: sets the `centrava.session_token` cookie
+   (or asks for a TOTP code when 2FA is on).
+4. `POST /v1/auth/organization/create` `{ name, slug }`: the creator becomes its `owner`.
+
+`/readyz` checks the database through the auth pool (503 `service_unavailable` when it is down).
+
 A route-table test checks that every handler has a contract (or a stated reason not to, like the
 HTML reference page) and that every contract in `ROUTES` is mounted once.
 
@@ -34,3 +61,4 @@ HTML reference page) and that every contract in `ROUTES` is mounted once.
 | `pnpm dev` | watch mode with the root `.env` |
 | `pnpm build` / `pnpm start` | compile to `dist/` / run it |
 | `pnpm test` | unit and HTTP tests (Supertest against the real app setup) |
+| `pnpm test:integration` | the real API with Better Auth against a throw-away PostgreSQL in Docker: sign-up → verify → sign-in → organization, sessions, password reset and change, 2FA, roles, log redaction |

@@ -86,6 +86,7 @@ describe("database roles", () => {
     );
     expect(roles).toEqual([
       { rolname: "centrava_app", rolsuper: false, rolbypassrls: false, rolcanlogin: true },
+      { rolname: "centrava_auth", rolsuper: false, rolbypassrls: true, rolcanlogin: true },
       { rolname: "centrava_owner", rolsuper: false, rolbypassrls: false, rolcanlogin: true },
       { rolname: "centrava_readonly", rolsuper: false, rolbypassrls: false, rolcanlogin: false },
       { rolname: "centrava_system", rolsuper: false, rolbypassrls: true, rolcanlogin: true },
@@ -103,5 +104,28 @@ describe("database roles", () => {
 
   it("the system role cannot create objects either", async () => {
     await expect(query(database.urls.system, "create table sneaky (id int)")).rejects.toThrow(/permission denied/);
+  });
+
+  it("the auth role reaches only the identity tables, and cannot create objects or become another role", async () => {
+    await expect(query(database.urls.auth, "create table sneaky (id int)")).rejects.toThrow(/permission denied/);
+    await expect(query(database.urls.auth, "set role centrava_owner")).rejects.toThrow(/permission denied/);
+    const tables = await query<{ relname: string }>(
+      database.urls.superuser,
+      `select c.relname from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+         and (has_table_privilege('centrava_auth', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+           or has_any_column_privilege('centrava_auth', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES'))
+       order by c.relname`,
+    );
+    expect(tables.map((t) => t.relname)).toEqual([
+      "accounts",
+      "invitations",
+      "members",
+      "organizations",
+      "sessions",
+      "two_factors",
+      "users",
+      "verifications",
+    ]);
   });
 });

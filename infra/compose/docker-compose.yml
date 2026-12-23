@@ -19,6 +19,7 @@ services:
       DATABASE_URL_MIGRATE: "${DATABASE_URL_MIGRATE:?run pnpm env:init}"
       DATABASE_URL_APP: "${DATABASE_URL_APP:?run pnpm env:init}"
       DATABASE_URL_SYSTEM: "${DATABASE_URL_SYSTEM:?run pnpm env:init}"
+      DATABASE_URL_AUTH: "${DATABASE_URL_AUTH:?run pnpm env:init}"
     ports:
       # Change POSTGRES_HOST_PORT (and the port in DATABASE_URL_*) if 5432 is already taken.
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"

@@ -1,0 +1,57 @@
+import { type AuthDatabase, createAuthDatabase } from "@centrava/db";
+import { type DynamicModule, Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
+import type { ApiEnv } from "../config/env.js";
+import { AuthController } from "./auth.controller.js";
+import { createAuth } from "./better-auth.js";
+import { EMAIL_SENDER, type EmailSender, LogEmailSender, SmtpEmailSender } from "./email/email-sender.js";
+import { AUTH, AUTH_DATABASE } from "./tokens.js";
+
+@Injectable()
+class AuthResources implements OnApplicationShutdown {
+  constructor(
+    @Inject(AUTH_DATABASE) private readonly database: AuthDatabase,
+    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+  ) {}
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.email.close?.();
+    await this.database.close();
+  }
+}
+
+export interface AuthModuleOptions {
+  /** Replaces the email sender (tests capture messages instead of sending them). */
+  emailSender?: EmailSender | undefined;
+}
+
+@Module({})
+export class AuthModule {
+  static register(env: ApiEnv, options: AuthModuleOptions = {}): DynamicModule {
+    return {
+      module: AuthModule,
+      controllers: [AuthController],
+      providers: [
+        {
+          provide: AUTH_DATABASE,
+          // Connections open lazily, on the first query.
+          useFactory: () =>
+            createAuthDatabase({ url: env.DATABASE_URL_AUTH, applicationName: "centrava-api-auth", max: 5 }),
+        },
+        {
+          provide: EMAIL_SENDER,
+          useFactory: (): EmailSender =>
+            options.emailSender ??
+            (env.SMTP_URL === undefined ? new LogEmailSender() : new SmtpEmailSender(env.SMTP_URL, env.EMAIL_FROM)),
+        },
+        {
+          provide: AUTH,
+          inject: [AUTH_DATABASE, EMAIL_SENDER],
+          useFactory: (database: AuthDatabase, email: EmailSender) =>
+            createAuth({ env, database: database.drizzle, email }),
+        },
+        AuthResources,
+      ],
+      exports: [AUTH, AUTH_DATABASE],
+    };
+  }
+}

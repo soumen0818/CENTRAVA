@@ -312,6 +312,40 @@ which ones it has run.
 this and refuses to continue if an old file changed, and a lock stops two servers migrating at
 once.
 
+### Sessions and cookies
+**What:** after you sign in, the server gives your browser a long random "ticket" (the session
+token) in a cookie. The browser sends it back with every request, so you stay signed in. Our
+cookie is `HttpOnly` (page scripts cannot read it, so an injected script cannot steal it),
+`SameSite=Lax` (other websites cannot make your browser send it with their forms) and `Secure` on
+HTTPS. A session ends after 7 days without use, and after 30 days in any case: the database itself
+enforces that limit, so no code path can forget it.
+**Why:** a stolen password is not enough to stay in forever, and signing out, resetting the
+password or changing it ends the other sessions.
+
+### Password hashing (scrypt) and email verification
+**What:** we never store passwords. We store the result of *scrypt*, a hash that is deliberately
+slow and memory-hungry, with a random salt per user. Checking one guess is fast enough for a
+sign-in, but trying billions of guesses from a leaked database is very expensive. Before the first
+sign-in, the user must click a link we email, which proves they own the address.
+**Why:** human passwords are guessable (unlike our API keys), so they need a slow hash; email
+verification stops people signing up with someone else's address.
+
+### Two-factor authentication (TOTP)
+**What:** an authenticator app and our server share a secret. Both compute a 6-digit code from
+that secret and the current time (it changes every 30 seconds). After the password, we ask for the
+code. Backup codes are one-time spare codes for a lost phone. We store the secret and the backup
+codes encrypted, and lock the check for 15 minutes after 5 wrong codes.
+**Why:** a stolen password alone no longer opens the account.
+
+### A narrow role that bypasses RLS (`centrava_auth`)
+**What:** signing up, signing in and creating an organization happen *before* we know which
+tenant someone belongs to, so row-level security (which needs a tenant) cannot apply there. Better
+Auth therefore uses its own database user that skips RLS, but that user is given access to the
+identity tables only (users, sessions, organizations, members, …), never to deposits, the ledger
+or keys. And no other service can read passwords, sessions or 2FA secrets.
+**Why:** each part of the system can touch only what it really needs, so a bug in one part cannot
+read another part's data.
+
 ### API key hashing
 **What:** we store a *fingerprint* (HMAC hash) of each API key, never the key itself. The full key
 is shown once.

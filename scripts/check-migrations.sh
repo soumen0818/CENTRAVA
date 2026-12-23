@@ -40,10 +40,11 @@ node -e '
 # The database CLIs also read the repository's .env; exported values win (node --env-file never
 # overrides), so they reach this check's database, never the development one.
 env_value() { grep -E "^$1=" "$env_file" | cut -d= -f2-; }
-export DATABASE_URL_MIGRATE DATABASE_URL_APP DATABASE_URL_SYSTEM NODE_ENV=development
+export DATABASE_URL_MIGRATE DATABASE_URL_APP DATABASE_URL_SYSTEM DATABASE_URL_AUTH NODE_ENV=development
 DATABASE_URL_MIGRATE="$(env_value DATABASE_URL_MIGRATE)"
 DATABASE_URL_APP="$(env_value DATABASE_URL_APP)"
 DATABASE_URL_SYSTEM="$(env_value DATABASE_URL_SYSTEM)"
+DATABASE_URL_AUTH="$(env_value DATABASE_URL_AUTH)"
 
 compose() { docker compose --project-name "$project" --env-file "$env_file" -f "$root/infra/compose/docker-compose.yml" "$@"; }
 

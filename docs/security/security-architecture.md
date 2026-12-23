@@ -8,16 +8,44 @@
 
 ### 1.1 Dashboard users (Better Auth, ADR-0009)
 
-- Email + password (Argon2id or scrypt hashing per Better Auth defaults *(verify)*), email
-  verification required before org creation.
-- TOTP 2FA with recovery codes; org setting `require_2fa` forces enrolment at next sign-in.
-- Sessions: HTTP-only, `Secure`, `SameSite=Lax` cookie; 7-day idle timeout, 30-day absolute
-  timeout; list and revoke sessions; all sessions revoked on password change.
+Implemented in `apps/api/src/auth` (P5-T02) with Better Auth 1.7.31 under `/v1/auth`; the
+verified behaviour behind each choice is in the verification log (V59).
+
+- Email + password: 12–128 characters, hashed with **scrypt** (Better Auth's default). The email
+  address must be verified before the first session, and before creating an organization.
+  Verification and password-reset links are valid for 1 hour. Sign-up answers the same way
+  whether or not the address is already registered.
+- TOTP 2FA (issuer "Centrava (testnet)" outside mainnet) with backup codes. The TOTP secret and
+  the backup codes are stored **encrypted** with `BETTER_AUTH_SECRET` (Better Auth stores backup
+  codes in plain text by default). 5 wrong codes lock 2FA verification for 15 minutes. The org
+  setting `require_2fa` (forced enrolment at next sign-in) arrives with principal resolution
+  (P5-T03) and the security settings page (P7-T07).
+- Sessions: HTTP-only, `SameSite=Lax` cookie (`centrava.session_token`), `Secure` whenever the
+  API runs on HTTPS; 7-day idle timeout (extended at most once a day), and a **30-day absolute
+  timeout enforced by a database trigger** (`sessions_cap_lifetime`, migration 0016), because
+  Better Auth has none. Sessions can be listed and revoked; a password reset revokes all sessions
+  and a password change revokes all others (forced by our route handler, whatever the client
+  sends).
+- Only the dashboard origin (`APP_URL`) may use the cookie on state-changing requests, and
+  redirect/callback URLs must point to it (Better Auth's `trustedOrigins`).
+- Only the Better Auth endpoints we need are served; every other path under `/v1/auth` answers
+  404 (`apps/api/src/auth/auth-endpoints.ts`, checked against the installed version by a test).
+  Email change, account deletion, organization deletion and social sign-in are off.
+- Better Auth uses its own database role, `centrava_auth`, which can reach only the identity
+  tables (data-model §4.1). No other service can read password hashes, session tokens or 2FA
+  secrets.
 - Sensitive actions require **fresh authentication** (password or 2FA within the last 10 min):
   role changes, API key creation, webhook secret reveal/rotation, enabling mainnet, ownership
-  transfer.
-- Brute-force protection: rate limit per IP and per account. Generic error messages ("invalid
-  email or password").
+  transfer. Better Auth applies the same 10-minute rule to its own sensitive endpoints.
+- Brute-force protection: Better Auth's rate limits per client address (sign-in and sign-up 3 per
+  10 s; password reset and verification emails 3 per minute; other auth endpoints 100 per
+  minute), counted per API process. The client address is taken from the connection (Express
+  `req.ip`), never from a header the client can set. Shared limits across replicas and per
+  account come with P5-T06. Generic error messages ("invalid email or password").
+- Tokens in URLs never reach the logs: request logs keep query keys but not their values, and
+  the reset link's token path and redirect `Location` are redacted (`@centrava/observability`).
+- Email: SMTP (`SMTP_URL`) in production, required there; in development the message, with its
+  link, is written to the API log instead.
 - Later: passkeys (WebAuthn), SSO/SAML for enterprise.
 
 ### 1.2 API keys (server-to-server)

@@ -80,18 +80,32 @@ NODE_ENV, LOG_LEVEL
 API_PORT, API_METRICS_PORT, INDEXER_PORT, WORKER_PORT
 APP_URL, API_URL, DOCS_URL
 POSTGRES_PASSWORD, POSTGRES_HOST_PORT
-DATABASE_URL_MIGRATE, DATABASE_URL_APP, DATABASE_URL_SYSTEM
+DATABASE_URL_MIGRATE, DATABASE_URL_APP, DATABASE_URL_SYSTEM, DATABASE_URL_AUTH
 BETTER_AUTH_SECRET, BETTER_AUTH_URL, API_KEY_PEPPER_V1, WEBHOOK_SECRET_KEK
 STELLAR_NETWORK, STELLAR_RPC_URLS, STELLAR_NETWORK_PASSPHRASE, FEATURE_MAINNET
 ALLOW_HTTP_WEBHOOKS, OTEL_EXPORTER_OTLP_ENDPOINT (optional), SENTRY_DSN (optional)
+EMAIL_FROM, SMTP_URL (optional in development, required in production)
 ```
 
-**Database roles.** On its first start the Postgres container creates three login roles from the
-`DATABASE_URL_*` values: `centrava_owner` (migrations), `centrava_app` (API, row-level security)
-and `centrava_system` (indexer and worker, `BYPASSRLS`), plus the `centrava_readonly` group role.
+**Database roles.** On its first start the Postgres container creates four login roles from the
+`DATABASE_URL_*` values: `centrava_owner` (migrations), `centrava_app` (API, row-level security),
+`centrava_system` (indexer and worker, `BYPASSRLS`) and `centrava_auth` (Better Auth inside the
+API, identity tables only), plus the `centrava_readonly` group role.
 See [infra/README.md](../../infra/README.md). If your database volume was created before P2-T02
 (no `centrava_readonly` role), `pnpm db:migrate` fails: run `pnpm dev:reset` once (it deletes
 the local database and starts it again), then `pnpm db:migrate`.
+
+If your `.env` or database is from before P5-T02 (no `DATABASE_URL_AUTH`, no `centrava_auth`
+role), `pnpm db:migrate` fails with `role "centrava_auth" does not exist`. Either start over
+(`pnpm env:init --force`, then `pnpm dev:reset` and `pnpm db:migrate`), or keep your data: add a
+`DATABASE_URL_AUTH` line like the one in `.env.example` with a password of your choice, create the
+role with that password (`docker compose --env-file .env -f infra/compose/docker-compose.yml exec postgres psql
+-U postgres -d centrava -c "CREATE ROLE centrava_auth LOGIN NOINHERIT BYPASSRLS PASSWORD '…'; GRANT
+CONNECT ON DATABASE centrava TO centrava_auth"`), then run `pnpm db:migrate`.
+
+**Email in development.** Without `SMTP_URL`, the API does not send email: it writes each message
+(verification and password-reset links included) to its log, so you can open the link from the
+terminal. Set `SMTP_URL` (for example a local Mailpit at `smtp://localhost:1025`) to send for real.
 
 ## 5. Networks in development
 
@@ -146,7 +160,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
 | Pack the publishable `@centrava/stellar` | `pnpm stellar:pack` (tsdown build, `pnpm pack`, then checks the tarball by installing it into an empty project; publishes nothing) |
 | Chain integration test | `pnpm test:chain` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain: builds the vault, deploys it on the local network, pays W addresses, fetches and decodes the events; then the indexer end-to-end test: a throwaway Postgres in Docker, the built indexer as a real process, W payments credited and a withdrawal recorded; about 1 minute) |
-| DB integration tests | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
+| Integration tests (database, API auth flow) | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
 | Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
 | E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
 | Apply migrations | `pnpm db:migrate` |
@@ -172,7 +186,7 @@ CI runs the same checks, so skipping hooks (`LEFTHOOK=0`) only delays the failur
 | Problem | Fix |
 |---|---|
 | Indexer logs `stream halted` with `halted_reset` after the local Stellar container was recreated | Expected: the local chain started again from ledger 1, and the indexer refuses to mix the new chain with the old data (indexer-and-processing §7.1). Run `pnpm dev:reset` (deletes the local database), then `pnpm db:migrate` and `pnpm db:seed`. A plain `docker compose restart` keeps the chain. |
-| `pnpm dev:infra` fails: port 5432 already allocated | Another Postgres is running. Set `POSTGRES_HOST_PORT=5433` in `.env` **and** change `:5432` to `:5433` in the three `DATABASE_URL_*` values, then run `pnpm dev:infra` again. |
+| `pnpm dev:infra` fails: port 5432 already allocated | Another Postgres is running. Set `POSTGRES_HOST_PORT=5433` in `.env` **and** change `:5432` to `:5433` in the four `DATABASE_URL_*` values, then run `pnpm dev:infra` again. |
 | Port 4000/3000/… in use | `ss -ltnp \| grep :4000` (Linux) or `lsof -i :4000` (macOS) shows the process. |
 | `POSTGRES_PASSWORD … run pnpm env:init` | `.env` is missing: run `pnpm env:init`. |
 | Database login fails after `env:init --force` | The roles still have the old passwords: `pnpm dev:reset`. |

@@ -21,7 +21,7 @@ pnpm dev:reset         # stop, delete the database volume, start fresh
 
 | Service | Address (host) | Notes |
 |---|---|---|
-| PostgreSQL 18 | `localhost:5432` | Bound to 127.0.0.1. Port taken? Set `POSTGRES_HOST_PORT` **and** the port in the three `DATABASE_URL_*` values in `.env`. |
+| PostgreSQL 18 | `localhost:5432` | Bound to 127.0.0.1. Port taken? Set `POSTGRES_HOST_PORT` **and** the port in the four `DATABASE_URL_*` values in `.env`. |
 | Stellar RPC | `http://localhost:8000/rpc` | Private network, Protocol 30, passphrase `Standalone Network ; February 2017` |
 | Friendbot | `http://localhost:8000/friendbot?addr=G…` | Funds any account with test lumens |
 
@@ -33,6 +33,7 @@ truth):
 | `centrava_owner` | migrations | owns the `centrava` database |
 | `centrava_app` | api | none: every query goes through row-level security |
 | `centrava_system` | indexer, worker | `BYPASSRLS` (processes chain data for all tenants) |
+| `centrava_auth` | api (Better Auth only) | `BYPASSRLS`, but granted only the identity tables (sign-in happens before a tenant is known) |
 | `centrava_readonly` | analytics, support (optional) | `NOLOGIN` group role; grant it to a separate login when needed |
 
 The script refuses `DATABASE_URL_*` values whose user names differ from the fixed role names,

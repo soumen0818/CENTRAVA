@@ -20,10 +20,16 @@ describe("health endpoints", () => {
     expect(res.body).toEqual({ status: "ok" });
   });
 
-  it("GET /readyz returns 200 ready", async () => {
+  it("GET /readyz returns 503 service_unavailable while the database is unreachable", async () => {
+    // The test environment points at a closed port (127.0.0.1:1); the database case is covered by
+    // the integration test (test/integration/auth-flow.test.ts).
     const res = await request(app.getHttpServer()).get("/readyz");
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: "ready", checks: {} });
+    expect(res.status).toBe(503);
+    expect(res.headers["content-type"]).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      code: "service_unavailable",
+      detail: "A dependency of this process is not available.",
+    });
   });
 
   it("sends our request ID, echoes a valid client ID, and does not advertise the framework", async () => {

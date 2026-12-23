@@ -15,6 +15,7 @@ the tenant transaction helpers (row-level security context).
 |---|---|---|
 | `createAppDatabase(options)` → `{ tenantTx, ping, close }` | api | Connects as `centrava_app`. Every query runs inside `tenantTx`, under row-level security. |
 | `createSystemDatabase(options)` → `{ systemTx, ping, close }` | indexer, worker | Connects as `centrava_system` (`BYPASSRLS`), for processing that spans all tenants. |
+| `createAuthDatabase(options)` → `{ drizzle, ping, close }` | api (Better Auth only) | Connects as `centrava_auth`, for Better Auth's Drizzle adapter. That role reaches only the identity tables (users, sessions, accounts, verifications, two_factors, organizations, members, invitations). Never use it for anything else. |
 | `runMigrations(url)`, `checkMigrationFolder()`, `MigrationError`, `MIGRATIONS_FOLDER` | `pnpm db:migrate` | See [Migrations](#migrations). |
 | `schema` | everyone | Drizzle table and enum definitions. |
 | `postJournalEntry(tx, tenant, draft)` → `{ entryId, accountIds }` | indexer, worker | Stores a draft from `@centrava/ledger`; see [Ledger](#ledger). Needs `systemTx`. |
@@ -171,6 +172,7 @@ migrations grant privileges to them by name.
 | `centrava_owner` | `LOGIN`, owns the database | migrations only |
 | `centrava_app` | `LOGIN NOINHERIT` | api (subject to RLS) |
 | `centrava_system` | `LOGIN NOINHERIT BYPASSRLS` | indexer, worker |
+| `centrava_auth` | `LOGIN NOINHERIT BYPASSRLS` | api, Better Auth only (identity tables only) |
 | `centrava_readonly` | `NOLOGIN` (group role) | grant to a person's own login for read-only access |
 
 Locally, [`infra/compose/postgres/create-roles.sh`](../../infra/compose/postgres/create-roles.sh)
@@ -182,10 +184,11 @@ passwords from a secret manager:
 CREATE ROLE centrava_owner  LOGIN PASSWORD '<owner password>';
 CREATE ROLE centrava_app    LOGIN NOINHERIT PASSWORD '<app password>';
 CREATE ROLE centrava_system LOGIN NOINHERIT BYPASSRLS PASSWORD '<system password>';
+CREATE ROLE centrava_auth   LOGIN NOINHERIT BYPASSRLS PASSWORD '<auth password>';
 CREATE ROLE centrava_readonly NOLOGIN;
 CREATE DATABASE centrava OWNER centrava_owner;
 REVOKE ALL ON DATABASE centrava FROM PUBLIC;
-GRANT CONNECT ON DATABASE centrava TO centrava_app, centrava_system, centrava_readonly;
+GRANT CONNECT ON DATABASE centrava TO centrava_app, centrava_system, centrava_auth, centrava_readonly;
 ```
 
 Then run `pnpm db:migrate` with `DATABASE_URL_MIGRATE` pointing at `centrava_owner`. None of the

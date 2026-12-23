@@ -1,4 +1,4 @@
-export { httpLoggerOptions } from "./http-logger.js";
+export { type HttpLoggerConfig, httpLoggerOptions, loggableUrl } from "./http-logger.js";
 export { createLogger, type LoggerConfig, logDestination, loggerOptions, REDACT_PATHS, REDACTED } from "./logger.js";
 export {
   Counter,

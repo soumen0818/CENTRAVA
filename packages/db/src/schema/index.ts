@@ -2,6 +2,17 @@
 // (RLS, triggers, grants) lives in custom migrations next to the generated ones.
 
 export { auditLogs } from "./audit.js";
+export {
+  accounts,
+  invitations,
+  MEMBER_ROLES,
+  type MemberRole,
+  members,
+  sessions,
+  twoFactors,
+  users,
+  verifications,
+} from "./auth.js";
 export { customers, depositAddresses } from "./customers.js";
 export { deposits, outflows } from "./deposits.js";
 export { assets, destinationAssets, destinations } from "./destinations.js";

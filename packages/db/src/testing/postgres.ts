@@ -24,6 +24,8 @@ export interface TestDatabase {
     app: string;
     /** centrava_system: indexer/worker role, BYPASSRLS. */
     system: string;
+    /** centrava_auth: Better Auth in the API, identity tables only, BYPASSRLS. */
+    auth: string;
     /** postgres superuser, for test setup that the roles must not be able to do. */
     superuser: string;
   };
@@ -32,7 +34,7 @@ export interface TestDatabase {
 
 export async function startTestDatabase(): Promise<TestDatabase> {
   const password = () => randomBytes(16).toString("hex");
-  const pw = { superuser: password(), owner: password(), app: password(), system: password() };
+  const pw = { superuser: password(), owner: password(), app: password(), system: password(), auth: password() };
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(pinnedPostgresImage())
     .withUsername("postgres")
     .withPassword(pw.superuser)
@@ -42,6 +44,7 @@ export async function startTestDatabase(): Promise<TestDatabase> {
       DATABASE_URL_MIGRATE: `postgresql://centrava_owner:${pw.owner}@localhost/centrava`,
       DATABASE_URL_APP: `postgresql://centrava_app:${pw.app}@localhost/centrava`,
       DATABASE_URL_SYSTEM: `postgresql://centrava_system:${pw.system}@localhost/centrava`,
+      DATABASE_URL_AUTH: `postgresql://centrava_auth:${pw.auth}@localhost/centrava`,
     })
     .withCopyFilesToContainer([
       { source: createRolesScript, target: "/docker-entrypoint-initdb.d/create-roles.sh", mode: 0o755 },
@@ -53,6 +56,7 @@ export async function startTestDatabase(): Promise<TestDatabase> {
       owner: `postgresql://centrava_owner:${pw.owner}@${at}/centrava`,
       app: `postgresql://centrava_app:${pw.app}@${at}/centrava`,
       system: `postgresql://centrava_system:${pw.system}@${at}/centrava`,
+      auth: `postgresql://centrava_auth:${pw.auth}@${at}/centrava`,
       superuser: `postgresql://postgres:${pw.superuser}@${at}/centrava`,
     },
     stop: async () => {
