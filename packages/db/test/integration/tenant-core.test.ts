@@ -71,7 +71,7 @@ afterAll(async () => {
 
 describe("every table is protected", () => {
   /** Tables without tenant data. Adding one here is a deliberate decision, visible in review. */
-  const GLOBAL_TABLES = ["assets", "chain_events", "indexer_streams", "replay_requests"];
+  const GLOBAL_TABLES = ["assets", "chain_events", "indexer_streams", "replay_requests", "stream_watches"];
 
   it("has row-level security enabled, forced and with a policy, unless listed as global", async () => {
     const { rows } = await asOwner(

@@ -92,6 +92,20 @@
       "when": 1797996411375,
       "tag": "0012_platform-organization",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797997545734,
+      "tag": "0013_stream-watches",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797997565430,
+      "tag": "0014_stream-watches-grants",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03). Next: destination watch set (P4-T04) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04). Next: Stage 2 processor (P4-T05) ([plan](../../docs/plan/implementation-plan.md)) |
 | **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 
@@ -29,6 +29,14 @@ watched destinations (`RpcEventSource`), then store events and cursor together i
 still keeps. A crash before the commit means the page is fetched again; after it, nothing is
 lost; repeated events never create duplicates. At startup the indexer checks that every RPC is on
 the configured network and protocol, and refuses to start otherwise.
+
+## Which destinations each stream watches
+
+Every 5 s each instance assigns new destinations to streams (five per stream, never moved later,
+a new stream group when needed). A stream's worker reads its watches before every fetch, so a new
+destination is watched within seconds. If the stream's cursor is already past the destination's
+first ledger (`watch_from_ledger`), the worker rewinds and re-reads from there, so a payment made
+right after registration is never missed.
 
 ## Gaps and resets: halt, never skip
 

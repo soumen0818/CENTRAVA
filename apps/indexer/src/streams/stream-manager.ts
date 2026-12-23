@@ -3,6 +3,8 @@
 // indexer instances can run against the same database: each stream is ingested by exactly one,
 // and a standby takes over within about one poll interval when the owner dies.
 import {
+  type AssignResult,
+  assignDestinations,
   currentNetworkEpoch,
   ensureLiveStream,
   loadLiveStreams,
@@ -19,6 +21,8 @@ export interface StreamStore {
   currentEpoch(): Promise<number>;
   ensureStream(epoch: number, destinationGroup: number): Promise<StreamRow>;
   liveStreams(epoch: number): Promise<readonly StreamRow[]>;
+  /** Gives every destination without a watch a slot on a stream (plan P4-T04). */
+  assignDestinations(epoch: number): Promise<AssignResult>;
 }
 
 /** The real store: the @centrava/db stream helpers, each in its own system transaction. */
@@ -28,6 +32,7 @@ export function databaseStreamStore(database: SystemDatabase, network: NetworkId
     ensureStream: (networkEpoch, destinationGroup) =>
       database.systemTx((tx) => ensureLiveStream(tx, { network, networkEpoch, destinationGroup })),
     liveStreams: (epoch) => database.systemTx((tx) => loadLiveStreams(tx, network, epoch)),
+    assignDestinations: (epoch) => assignDestinations(database, network, epoch),
   };
 }
 
@@ -39,6 +44,8 @@ export interface StreamManagerLog {
 
 export interface SupervisorHandle {
   start(): void;
+  /** Looks for streams to take now, instead of waiting for the next poll. */
+  tick(): Promise<void>;
   stop(): Promise<void>;
   readonly heldStreamIds: readonly string[];
 }
@@ -53,11 +60,15 @@ export interface StreamManagerDeps {
   readonly log: StreamManagerLog;
   readonly pollIntervalMs?: number;
   readonly renewIntervalMs?: number;
+  /** How often new destinations are assigned to streams. Default 5 s (watched within 10 s, P4-T04). */
+  readonly assignIntervalMs?: number;
 }
 
 export class StreamManager {
   readonly #deps: StreamManagerDeps;
   #supervisor: SupervisorHandle | undefined;
+  #assignTimer: NodeJS.Timeout | undefined;
+  #assigning: Promise<void> | undefined;
 
   constructor(deps: StreamManagerDeps) {
     this.#deps = deps;
@@ -86,11 +97,39 @@ export class StreamManager {
       ...(this.#deps.pollIntervalMs === undefined ? {} : { pollIntervalMs: this.#deps.pollIntervalMs }),
       onEvent: (event) => this.#logEvent(event),
     });
+    // Assign before the first lease, so streams start with their watch set.
+    await this.#assign(epoch);
     this.#supervisor.start();
+    this.#assignTimer = setInterval(() => void this.#assign(epoch), this.#deps.assignIntervalMs ?? 5_000);
+    this.#assignTimer.unref();
+  }
+
+  /** One assignment pass; never two at once, and a failure is logged, not thrown. */
+  #assign(epoch: number): Promise<void> {
+    this.#assigning ??= (async () => {
+      try {
+        const result = await this.#deps.streams.assignDestinations(epoch);
+        if (result.assigned.length > 0) {
+          this.#deps.log.info("destinations assigned to streams", {
+            count: result.assigned.length,
+            groups: [...new Set(result.assigned.map((a) => a.destinationGroup))],
+          });
+        }
+        // A new stream group: lease it now rather than at the next supervisor poll.
+        if (result.createdStream) await this.#supervisor?.tick();
+      } catch (error) {
+        this.#deps.log.error("could not assign destinations", { error: describe(error) });
+      } finally {
+        this.#assigning = undefined;
+      }
+    })();
+    return this.#assigning;
   }
 
   /** Stops every worker and releases every lease, so a standby can take over at once. */
   async stop(): Promise<void> {
+    clearInterval(this.#assignTimer);
+    await this.#assigning;
     await this.#supervisor?.stop();
     this.#supervisor = undefined;
     this.#deps.log.info("stream manager stopped");

@@ -12,7 +12,7 @@
 // that lost its lease without noticing cannot move a cursor another instance already advanced.
 import { newUuid } from "@centrava/core";
 import { and, eq, sql } from "drizzle-orm";
-import { chainEvents, destinations, indexerStreams } from "../schema/index.js";
+import { chainEvents, indexerStreams } from "../schema/index.js";
 import type { SystemDatabase, Tx } from "../tenant.js";
 import type { NetworkId } from "./streams.js";
 
@@ -159,32 +159,4 @@ export async function readStreamPosition(
       .where(eq(indexerStreams.id, streamId)),
   );
   return row ?? null;
-}
-
-/**
- * The destination addresses a stream watches: the network epoch's active destinations, oldest
- * first, `perGroup` per destination group (one RPC filter each; five per request). The watch set
- * refresh and catch-up for new destinations come with plan P4-T04.
- */
-export async function loadWatchedDestinations(
-  database: SystemDatabase,
-  stream: StreamKey & { readonly destinationGroup: number },
-  perGroup = 5,
-): Promise<string[]> {
-  const rows = await database.systemTx((tx) =>
-    tx
-      .select({ address: destinations.address })
-      .from(destinations)
-      .where(
-        and(
-          eq(destinations.network, stream.network),
-          eq(destinations.networkEpoch, stream.networkEpoch),
-          eq(destinations.status, "active"),
-        ),
-      )
-      .orderBy(destinations.createdAt, destinations.id)
-      .limit(perGroup)
-      .offset(stream.destinationGroup * perGroup),
-  );
-  return rows.map((row) => row.address);
 }

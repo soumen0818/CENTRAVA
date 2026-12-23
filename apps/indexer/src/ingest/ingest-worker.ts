@@ -17,13 +17,21 @@
 //   reset  the network is far behind the cursor (testnet reset), or, when the worker starts, the
 //          stream's last stored event is no longer on chain with the same transaction hash (a reset
 //          whose new chain already grew past the cursor while the indexer was down)
+//
+// New destinations (plan P4-T04): the watch set is read before every fetch, so a destination
+// assigned to this stream is picked up within one poll. A new watch is `catching_up`: if the
+// cursor is already past its first ledger, the worker rewinds the cursor to just before it (events
+// read again are deduplicated), so no payment to a new destination is missed; if that ledger is no
+// longer kept by the RPC, the stream halts with a gap instead.
 import type {
+  CatchUpResult,
   HaltRequest,
   HaltResult,
   PageToStore,
   StorePageResult,
   StreamKey,
   StreamRow,
+  StreamWatch,
   StreamWorker,
 } from "@centrava/db";
 import {
@@ -31,17 +39,27 @@ import {
   type ChainSourceError,
   destinationFilter,
   type EventPage,
+  endOfLedgerCursor,
   type FetchEventsRequest,
   isChainSourceError,
   MAX_FILTERS_PER_REQUEST,
   MAX_SEGMENTS_PER_PATTERN,
+  parseCursor,
 } from "@centrava/stellar";
 
 /** What the worker needs from the database (the @centrava/db functions, or a fake in tests). */
 export interface IngestStore {
   position(streamId: string): Promise<{ cursor: string | null; status: string } | null>;
   storePage(stream: StreamKey, expectedCursor: string | null, page: PageToStore): Promise<StorePageResult>;
-  watchedDestinations(stream: StreamRow): Promise<readonly string[]>;
+  /** The destinations this stream watches (assigned once, at most five; plan P4-T04). */
+  watches(stream: StreamRow): Promise<readonly StreamWatch[]>;
+  /** Moves the cursor (to re-read from a new watch's first ledger) and marks the watches caught up. */
+  applyCatchUp(
+    stream: StreamKey,
+    expectedCursor: string | null,
+    to: { cursor: string | null; cursorLedger: number | null },
+    watchIds: readonly string[],
+  ): Promise<CatchUpResult>;
   halt(stream: StreamKey, expectedCursor: string | null, request: HaltRequest): Promise<HaltResult>;
   latestEvent(stream: StreamKey): Promise<{
     eventId: string;
@@ -192,16 +210,62 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
       if (changed !== null) return halt(changed);
     }
 
+    /**
+     * Catches new watches up: rewinds the cursor to just before the earliest first ledger when it is
+     * already past it. Returns false when the worker must stop (halted, or the stream moved on).
+     */
+    async function catchUp(pending: readonly StreamWatch[]): Promise<boolean> {
+      const { oldestLedger } = await source.health();
+      const known = pending.map((w) => w.watchFromLedger).filter((l): l is number => l !== null);
+      const lost = known.filter((ledger) => ledger < oldestLedger);
+      if (lost.length > 0) {
+        const first = Math.min(...lost);
+        await halt({
+          reason: "halted_gap",
+          title: `${label}: a new destination's payments from ledger ${first} cannot be read, the RPC keeps ledger ${oldestLedger} and later (retention gap)`,
+          details: { neededLedger: first, oldestLedger, latestLedger: null, rpc: null },
+        });
+        return false;
+      }
+      // Unknown first ledger: from the oldest one the RPC still keeps.
+      const start = Math.min(...pending.map((w) => w.watchFromLedger ?? oldestLedger));
+      const next = cursor === null ? null : (parseCursor(cursor)?.nextLedger ?? null);
+      let to: { cursor: string | null; cursorLedger: number | null };
+      if (cursor === null || next === null) {
+        to = { cursor: null, cursorLedger: null }; // a new stream starts at the oldest ledger anyway
+      } else if (start >= next) {
+        to = { cursor, cursorLedger: next - 1 }; // not reached yet: nothing to re-read
+      } else {
+        to =
+          start >= 2
+            ? { cursor: endOfLedgerCursor(start - 1), cursorLedger: start - 1 }
+            : { cursor: null, cursorLedger: null };
+      }
+      const result = await store.applyCatchUp(
+        stream,
+        cursor,
+        to,
+        pending.map((w) => w.id),
+      );
+      if (result.status === "not_running") return false;
+      if (result.status === "cursor_moved")
+        throw new StaleStreamError(`stream ${stream.id} was advanced by another instance`);
+      cursor = to.cursor;
+      return true;
+    }
+
     while (!signal.aborted) {
-      const addresses = await store.watchedDestinations(stream);
-      if (addresses.length === 0) {
+      const watches = await store.watches(stream);
+      if (watches.length === 0) {
         await sleep(pollMs, signal);
         continue;
       }
-      if (addresses.length > MAX_FILTERS_PER_REQUEST) {
-        throw new Error(`a stream watches at most ${MAX_FILTERS_PER_REQUEST} destinations, got ${addresses.length}`);
+      if (watches.length > MAX_FILTERS_PER_REQUEST) {
+        throw new Error(`a stream watches at most ${MAX_FILTERS_PER_REQUEST} destinations, got ${watches.length}`);
       }
-      const filters = addresses.map(destinationFilter);
+      const pending = watches.filter((w) => w.status === "catching_up");
+      if (pending.length > 0 && !(await catchUp(pending))) return;
+      const filters = watches.map((w) => destinationFilter(w.address));
       let page: EventPage;
       try {
         page =

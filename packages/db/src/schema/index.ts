@@ -44,11 +44,12 @@ export {
   routingStrategy,
   streamSource,
   streamStatus,
+  streamWatchStatus,
   unmatchedReason,
   webhookDeliveryStatus,
   webhookEndpointStatus,
 } from "./enums.js";
-export { chainEvents, indexerStreams, replayRequests } from "./indexer.js";
+export { chainEvents, indexerStreams, replayRequests, streamWatches } from "./indexer.js";
 export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
 export {
   exceptionEvents,

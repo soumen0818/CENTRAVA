@@ -172,7 +172,7 @@ whole flow on a fresh local network in CI (P3-T09).
 | P4-T01 ✅ | Stream manager: load streams per network; advisory-lock lease with renewal; standby takeover | P2, P3 | two instances → exactly one ingests (test); kill active → standby takes over |
 | P4-T02 ✅ | Stage 1 ingest: fetch → TX1 (insert chain_events `ON CONFLICT DO NOTHING` + optimistic cursor update) → NOTIFY | T01 | duplicate pages produce no duplicate rows; crash before/after commit tests |
 | P4-T03 ✅ | Gap and reset detection: compare cursor with `oldestLedger`, detect backwards ledgers; halt stream + platform exception | T02 | FakeChainSource scenarios pass; never skips |
-| P4-T04 | Destination watch set: build filters from active destinations per network; refresh on change (LISTEN/NOTIFY or polling); **catch up a destination added after the stream's cursor from its registration ledger** (found in P4-T02) | T02 | new destination watched within 10 s; no payment to a new destination missed |
+| P4-T04 ✅ | Destination watch set: build filters from active destinations per network; refresh on change (LISTEN/NOTIFY or polling); **catch up a destination added after the stream's cursor from its registration ledger** (found in P4-T02) | T02 | new destination watched within 10 s; no payment to a new destination missed |
 | P4-T05 | Stage 2 processor: claim pending events in chain order; TX2 per event; decode → validate (allow-list, amount, destination status) → attribute → deposit/outflow insert → ledger entry → exceptions → outbox → mark processed | T02, P2-T08 | happy path, unmatched (no id / unknown id / disabled address), unsupported asset, outflow, internal transfer, all tested with real Postgres |
 | P4-T06 | Poison-event handling: attempts counter, `failed` after N, exception, continue | T05 | one bad event does not block later events |
 | P4-T07 | Replay service: mark range pending (audited `replay_requests`), divergence detection by decoder version → `replay_divergence` exception | T05 | replaying a range twice changes no balances; divergence test |
@@ -196,7 +196,7 @@ whole flow on a fresh local network in CI (P3-T09).
 | P5-T05 | Idempotency middleware (IETF semantics, 24 h, fingerprint, in-progress lock) | T01, P2-T06 | replay / reuse / concurrent tests |
 | P5-T06 | Rate limiting (token bucket per key and IP) with RateLimit headers | T03 | 429 with `Retry-After` in test |
 | P5-T07 | Audit service + interceptor for annotated actions | T03 | every action in security-architecture §4 writes an audit row (test per action as added) |
-| P5-T08 | Resources: organization, assets, destinations (on-chain existence check via RPC, allow-list endpoints) | T03, P3 | per api-reference-draft |
+| P5-T08 | Resources: organization, assets, destinations (on-chain existence check via RPC, allow-list endpoints; **record `watch_from_ledger` = the RPC's latest ledger at registration**, so the indexer catches the destination up from there, P4-T04) | T03, P3 | per api-reference-draft |
 | P5-T09 | Resources: customers, deposit addresses (get-or-create, random routing ID, Idempotency-Key required) | T05, T08, P3-T03 | duplicate POST with same key returns same address; routing ID uniqueness under concurrency |
 | P5-T10 | Resources: deposits, outflows, balances, ledger entries (read), with filters, cursor pagination, `expand[]` | T03, P4 | pagination stable under concurrent inserts (test) |
 | P5-T11 | Resources: exceptions (read + status/notes), events (read), indexer status | T03 | per draft |

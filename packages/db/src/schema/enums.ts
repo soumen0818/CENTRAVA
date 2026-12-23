@@ -44,6 +44,9 @@ export const streamStatus = pgEnum("stream_status", [
 
 export const chainEventType = pgEnum("chain_event_type", ["contract", "system"]);
 
+/** A destination a stream watches: still to be caught up from its first ledger, or caught up. */
+export const streamWatchStatus = pgEnum("stream_watch_status", ["catching_up", "watching"]);
+
 export const chainEventStatus = pgEnum("chain_event_status", ["pending", "processed", "ignored", "failed"]);
 
 export const replayStatus = pgEnum("replay_status", ["pending", "running", "completed", "failed"]);

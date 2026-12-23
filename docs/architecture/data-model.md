@@ -125,6 +125,8 @@ destinations
   label text
   status destination_status   -- 'active' | 'allocation_paused' | 'archived'
   created_by uuid null        -- user or API key; the audit log has the full record
+  watch_from_ledger int null  -- first ledger whose payments count (latest ledger at registration;
+                              --   set by the API, P5-T08); null → the indexer starts at the oldest ledger the RPC keeps
   created_at
   UNIQUE (network, network_epoch, address)        -- one org per on-chain address
   CHECK (environment = 'mainnet') = (network = 'stellar:mainnet')
@@ -200,6 +202,15 @@ indexer_streams
   range_start int null, range_end int null      -- set for backfill streams
   updated_at
   UNIQUE (network, network_epoch, source, destination_group) WHERE range_start IS NULL
+
+stream_watches                          -- which stream watches which destination (P4-T04)
+  id, network, network_epoch
+  stream_id, destination_id             -- FKs (with network and epoch) to both; UNIQUE (destination_id)
+  address text                          -- copied from the destination (addresses never change)
+  watch_from_ledger int null            -- copied from destinations.watch_from_ledger
+  status ('catching_up'|'watching')     -- the only column the indexer may update
+  created_at, updated_at
+                                        -- at most 5 per stream (enforced by the assignment, under a lock)
 
 chain_events                            -- global evidence, not tenant-scoped (system role only)
   id, network, network_epoch, stream_id

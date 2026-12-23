@@ -5,16 +5,10 @@ import { newUuid } from "@centrava/core";
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  CHAIN_EVENTS_CHANNEL,
-  loadWatchedDestinations,
-  type PageEvent,
-  readStreamPosition,
-  storePage,
-} from "../../src/indexer/ingest.js";
+import { CHAIN_EVENTS_CHANNEL, type PageEvent, readStreamPosition, storePage } from "../../src/indexer/ingest.js";
 import { ensureLiveStream, type StreamRow } from "../../src/indexer/streams.js";
 import { runMigrations } from "../../src/migrate.js";
-import { chainEvents, destinations, indexerStreams } from "../../src/schema/index.js";
+import { chainEvents, indexerStreams } from "../../src/schema/index.js";
 import {
   type AppDatabase,
   createAppDatabase,
@@ -22,7 +16,6 @@ import {
   type SystemDatabase,
   type TenantPrincipal,
 } from "../../src/tenant.js";
-import { destinationRow, fakeAddress } from "../factories.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { insertOrganization } from "../support/tenants.js";
 
@@ -249,22 +242,6 @@ describe("storePage (TX1)", () => {
     await expect(
       system.systemTx((tx) => tx.update(chainEvents).set({ valueXdr: "AAAA" }).where(sql`true`)),
     ).rejects.toMatchObject({ cause: { code: "42501" } });
-  });
-});
-
-describe("loadWatchedDestinations", () => {
-  it("returns the active destinations of the network epoch, oldest first, five per group", async () => {
-    const rows = Array.from({ length: 7 }, (_, i) =>
-      destinationRow(TENANT, { address: fakeAddress("C"), createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)) }),
-    );
-    const archived = destinationRow(TENANT, { address: fakeAddress("C"), status: "archived" });
-    const otherNetwork = destinationRow(TENANT, { address: fakeAddress("C"), network: "stellar:local" });
-    await app.tenantTx(TENANT, (tx) => tx.insert(destinations).values([...rows, archived, otherNetwork]));
-    const group0 = await loadWatchedDestinations(system, { ...stream, destinationGroup: 0 });
-    const group1 = await loadWatchedDestinations(system, { ...stream, destinationGroup: 1 });
-    expect(group0).toEqual(rows.slice(0, 5).map((r) => r.address));
-    expect(group1).toEqual(rows.slice(5).map((r) => r.address));
-    expect([...group0, ...group1]).not.toContain(archived.address);
   });
 });
 

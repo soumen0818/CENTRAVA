@@ -66,11 +66,22 @@ stops (`cursor_moved`: another instance is ahead; `not_running`: halted). The lo
   ledgers close the cursor still moves, one small update per poll, which keeps the lag measurable.
 - Source errors (after the source's retries) end the worker; the supervisor releases the stream
   and retries after its cool-down. Halting on a retention gap or reset comes with P4-T03.
-- Which destinations a stream watches is, for now, the network epoch's active destinations, oldest
-  first, five per group, read before every fetch. **Open for P4-T04:** a destination added while
-  the cursor is already ahead must be caught up from the ledger it was registered at (otherwise
-  payments between its registration and the next fetch could be missed); P4-T04 also creates the
-  groups beyond 0 and refreshes on change.
+- **Watch set (P4-T04).** Every destination of the network epoch is assigned to one live stream
+  in `stream_watches`, once, and never moves (moving one could skip its history), at most five per
+  stream. Every indexer instance runs the assignment every 5 s (`assignDestinations`: oldest
+  first, only running streams, a new stream group when they are full; a transaction-level advisory
+  lock serializes instances) and leases a newly created group's stream at once. Destinations are
+  watched whatever their status (a paused one still receives payments, FR-DST-4, and money sent to
+  an archived one must not be missed). The worker reads its stream's watches before every fetch, so
+  a new destination is watched within one poll.
+- **Catch-up.** A new watch is `catching_up` from `destinations.watch_from_ledger` (the latest
+  ledger when the destination was registered, set by the API, P5-T08; null → the oldest ledger the
+  RPC keeps). If the cursor is already past that ledger, the worker rewinds the cursor to just
+  before it and marks the watch `watching` in one optimistic transaction (`applyCatchUp`), then
+  re-reads from there; events read again are deduplicated. If that ledger is older than the RPC
+  keeps, the stream halts with `halted_gap` (never skips). Measured on the local network: a payment
+  made before its vault was registered, already behind the cursor, was stored 4.6 s after the
+  registration (V51).
 
 ### Stage 2 — Process (TX2)
 

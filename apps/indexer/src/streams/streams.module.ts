@@ -1,8 +1,9 @@
 import {
+  applyCatchUp,
   createSystemDatabase,
   haltStream,
   latestStoredEvent,
-  loadWatchedDestinations,
+  loadStreamWatches,
   readStreamPosition,
   StreamSupervisor,
   type SystemDatabase,
@@ -79,7 +80,9 @@ export class StreamsModule {
                 store: {
                   position: (streamId) => readStreamPosition(database, streamId),
                   storePage: (stream, expected, page) => storePage(database, stream, expected, page),
-                  watchedDestinations: (stream) => loadWatchedDestinations(database, stream),
+                  watches: (stream) => loadStreamWatches(database, stream.id),
+                  applyCatchUp: (stream, expected, to, watchIds) =>
+                    applyCatchUp(database, stream, expected, to, watchIds),
                   halt: (stream, expected, request) => haltStream(database, stream, expected, request),
                   latestEvent: (stream) => latestStoredEvent(database, stream),
                 },

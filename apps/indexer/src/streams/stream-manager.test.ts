@@ -5,7 +5,9 @@ import { StreamManager, type StreamManagerDeps, type StreamStore } from "./strea
 const holdWorker = async () => undefined;
 
 /** A fake stream store that records what the manager asked for. */
-function fakeStore(options: { unreachable?: boolean } = {}) {
+function fakeStore(
+  options: { unreachable?: boolean; assign?: () => Awaited<ReturnType<StreamStore["assignDestinations"]>> } = {},
+) {
   const calls: string[] = [];
   const stream = { id: "stream-0", status: "running", destinationGroup: 0 } as StreamRow;
   const reach = () => {
@@ -25,17 +27,24 @@ function fakeStore(options: { unreachable?: boolean } = {}) {
       calls.push(`liveStreams(${epoch})`);
       return [stream];
     },
+    async assignDestinations(epoch) {
+      calls.push(`assign(${epoch})`);
+      return options.assign?.() ?? { assigned: [], createdStream: false };
+    },
   };
   return { store, calls, stream };
 }
 
 function fakeSupervisor() {
-  const state = { started: 0, stopped: 0, options: undefined as StreamSupervisorOptions | undefined };
+  const state = { started: 0, stopped: 0, ticks: 0, options: undefined as StreamSupervisorOptions | undefined };
   const create = (options: StreamSupervisorOptions) => {
     state.options = options;
     return {
       start: () => {
         state.started++;
+      },
+      tick: async () => {
+        state.ticks++;
       },
       stop: async () => {
         state.stopped++;
@@ -73,7 +82,7 @@ describe("StreamManager", () => {
   it("ensures the first stream of the current epoch, then starts a supervisor for its streams", async () => {
     const { instance, supervisor, lines, db } = manager({ pollIntervalMs: 1_000, renewIntervalMs: 500 });
     await instance.start();
-    expect(db.calls).toEqual(["currentEpoch", "ensureStream(3,0)"]);
+    expect(db.calls).toEqual(["currentEpoch", "ensureStream(3,0)", "assign(3)"]);
     expect(supervisor.state.started).toBe(1);
     expect(supervisor.state.options).toMatchObject({
       worker: holdWorker,
@@ -127,5 +136,66 @@ describe("StreamManager", () => {
       ["info", "stream released"],
     ]);
     expect(JSON.stringify(lines)).not.toContain("centrava_system:x");
+  });
+});
+
+describe("StreamManager destination assignment (P4-T04)", () => {
+  it("assigns on start and then every interval, and leases a new stream group at once", async () => {
+    let created = false;
+    const db = fakeStore({
+      assign: () => {
+        const first = !created;
+        created = true;
+        return {
+          assigned: first ? [{ destinationId: "d", streamId: "s1", destinationGroup: 1 }] : [],
+          createdStream: first,
+        };
+      },
+    });
+    const supervisor = fakeSupervisor();
+    const { log, lines } = recordingLog();
+    const instance = new StreamManager({
+      network: "stellar:testnet",
+      databaseUrl: "postgresql://x",
+      streams: db.store,
+      createSupervisor: supervisor.create,
+      worker: holdWorker,
+      log,
+      assignIntervalMs: 20,
+    });
+    await instance.start();
+    expect(supervisor.state.ticks).toBe(1); // the new group's stream is leased right away
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    expect(db.calls.filter((c) => c === "assign(3)").length).toBeGreaterThanOrEqual(3);
+    expect(lines.some((l) => l.message === "destinations assigned to streams")).toBe(true);
+    await instance.stop();
+    const after = db.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(db.calls.length).toBe(after); // no assignment after stop
+  });
+
+  it("keeps going when an assignment fails, and logs it", async () => {
+    let calls = 0;
+    const db = fakeStore({
+      assign: () => {
+        calls++;
+        throw new Error("deadlock detected");
+      },
+    });
+    const { log, lines } = recordingLog();
+    const instance = new StreamManager({
+      network: "stellar:testnet",
+      databaseUrl: "postgresql://x",
+      streams: db.store,
+      createSupervisor: fakeSupervisor().create,
+      worker: holdWorker,
+      log,
+      assignIntervalMs: 20,
+    });
+    await instance.start();
+    await new Promise((resolve) => setTimeout(resolve, 70));
+    await instance.stop();
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(lines.filter((l) => l.message === "could not assign destinations").length).toBe(calls);
   });
 });

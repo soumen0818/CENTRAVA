@@ -1,4 +1,5 @@
 import type {
+  CatchUpResult,
   HaltRequest,
   HaltResult,
   PageEvent,
@@ -6,7 +7,9 @@ import type {
   StorePageResult,
   StreamKey,
   StreamRow,
+  StreamWatch,
 } from "@centrava/db";
+import { endOfLedgerCursor } from "@centrava/stellar";
 import { FakeChain, FakeChainSource, fakeTransferEvent } from "@centrava/stellar/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -77,8 +80,43 @@ class MemoryStore implements IngestStore {
     return { status: "stored", inserted, duplicates: page.events.length - inserted };
   }
 
-  async watchedDestinations() {
-    return this.watched;
+  /** Catch-up state per address; an address without one is an old, caught-up watch. */
+  watchState = new Map<string, { from: number | null; status: "catching_up" | "watching" }>();
+  catchUps: { to: string | null; ids: string[] }[] = [];
+
+  /** A destination newly assigned to this stream, still to be caught up from `from`. */
+  addWatch(address: string, from: number | null): void {
+    this.watched.push(address);
+    this.watchState.set(address, { from, status: "catching_up" });
+  }
+
+  async watches(): Promise<StreamWatch[]> {
+    return this.watched.map((address, i) => ({
+      id: `w-${i}-${address}`,
+      destinationId: `d-${i}`,
+      address,
+      watchFromLedger: this.watchState.get(address)?.from ?? null,
+      status: this.watchState.get(address)?.status ?? "watching",
+    }));
+  }
+
+  /** Same rules as applyCatchUp: only a running stream still at the expected cursor. */
+  async applyCatchUp(
+    _stream: StreamKey,
+    expected: string | null,
+    to: { cursor: string | null; cursorLedger: number | null },
+    ids: readonly string[],
+  ): Promise<CatchUpResult> {
+    if (this.status !== "running") return { status: "not_running" };
+    if (this.cursor !== expected) return { status: "cursor_moved", cursor: this.cursor };
+    this.cursor = to.cursor;
+    this.catchUps.push({ to: to.cursor, ids: [...ids] });
+    for (const id of ids) {
+      const address = id.slice(id.indexOf("-", 2) + 1);
+      const state = this.watchState.get(address);
+      if (state !== undefined) state.status = "watching";
+    }
+    return { status: "applied" };
   }
 
   /** Same rule as haltStream: only a running stream still at the expected cursor is halted. */
@@ -437,6 +475,131 @@ describe("gaps and resets: halt, never skip (P4-T03)", () => {
     );
     expect(result.error).toBeUndefined();
     expect(halts).toEqual([expect.objectContaining({ halted: false })]);
+  });
+});
+
+describe("new destinations: watched at once, caught up, never missed (P4-T04)", () => {
+  const LATE = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"; // a second vault
+  const pay = (ledger: number, to: string, tx = 1) => deposit(ledger, tx, to);
+
+  it("a destination added after the cursor passed its first payment: rewinds, re-reads, misses nothing", async () => {
+    const chain = new FakeChain({ latestLedger: 2_000 }).addEvents(pay(500, VAULT), pay(700, LATE), pay(1_500, VAULT));
+    const store = new MemoryStore();
+    const pages: boolean[] = [];
+    const worker = createIngestWorker({
+      source: new FakeChainSource(chain),
+      store,
+      ...quickSleep,
+      onPage: (p) => pages.push(p.caughtUp),
+    });
+    await runUntil(worker, () => pages.includes(true));
+    expect(store.events.size).toBe(2); // only the first vault is watched so far
+
+    // The second vault is registered (first ledger 600) and assigned to this stream while the cursor is at 2,000.
+    store.addWatch(LATE, 600);
+    await runUntil(worker, () => store.events.size === 3);
+    expect([...store.events.values()].some((e) => e.ledger === 700)).toBe(true); // the payment at 700 was not missed
+    expect(store.catchUps[0]?.to).toBe(endOfLedgerCursor(599)); // re-read from the first ledger, 600
+    expect(store.watchState.get(LATE)?.status).toBe("watching");
+    expect(store.events.size).toBe(3); // the first vault's events read again created no duplicates
+  });
+
+  it("is picked up while the worker runs, on its next round (no restart needed)", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 }).addEvents(pay(800, LATE));
+    const store = new MemoryStore();
+    let rounds = 0;
+    const worker = createIngestWorker({
+      source: new FakeChainSource(chain),
+      store,
+      sleep: (_ms, signal) => {
+        rounds++;
+        if (rounds === 3) store.addWatch(LATE, 700);
+        return abortableSleep(1, signal);
+      },
+    });
+    await runUntil(worker, () => store.events.size === 1);
+    expect(rounds).toBeLessThanOrEqual(5);
+  });
+
+  it("an unknown first ledger catches up from the oldest ledger the RPC keeps", async () => {
+    const chain = new FakeChain({ latestLedger: 3_000, oldestLedger: 50 }).addEvents(pay(60, LATE));
+    const store = await (async () => {
+      const s = new MemoryStore();
+      const pages: boolean[] = [];
+      await runUntil(
+        createIngestWorker({
+          source: new FakeChainSource(chain),
+          store: s,
+          ...quickSleep,
+          onPage: (p) => pages.push(p.caughtUp),
+        }),
+        () => pages.includes(true),
+      );
+      return s;
+    })();
+    store.addWatch(LATE, null);
+    await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => store.events.size === 1,
+    );
+    expect(store.catchUps[0]?.to).toBe(endOfLedgerCursor(49)); // from the oldest ledger, 50
+  });
+
+  it("a first ledger the cursor has not reached yet needs no rewind", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 });
+    const store = new MemoryStore();
+    const pages: boolean[] = [];
+    await runUntil(
+      createIngestWorker({
+        source: new FakeChainSource(chain),
+        store,
+        ...quickSleep,
+        onPage: (p) => pages.push(p.caughtUp),
+      }),
+      () => pages.includes(true),
+    );
+    const cursor = store.cursor;
+    store.addWatch(LATE, 5_000); // registered in the future relative to the cursor
+    await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => store.catchUps.length === 1,
+    );
+    expect(store.catchUps[0]?.to).toBe(cursor);
+    expect(store.cursor).toBe(cursor);
+  });
+
+  it("a new destination whose payments are already older than the RPC keeps: halt with a gap, never skip", async () => {
+    const chain = new FakeChain({ latestLedger: 2_000, oldestLedger: 1_000 });
+    const store = new MemoryStore();
+    store.addWatch(LATE, 400);
+    await runUntil(createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }), () => false);
+    expect(store.status).toBe("halted_gap");
+    expect(store.halts[0]?.details).toMatchObject({ neededLedger: 400, oldestLedger: 1_000 });
+    expect(store.catchUps).toEqual([]);
+  });
+
+  it("a brand-new stream marks its watches caught up and reads from the oldest ledger", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000, oldestLedger: 5 }).addEvents(pay(10, LATE));
+    const store = new MemoryStore();
+    store.watched = [];
+    store.addWatch(LATE, 8);
+    await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => store.events.size === 1,
+    );
+    expect(store.catchUps[0]).toEqual({ to: null, ids: [expect.stringContaining(LATE)] });
+  });
+
+  it("stops with StaleStreamError if another instance moved the cursor meanwhile", async () => {
+    const chain = new FakeChain({ latestLedger: 1_000 });
+    const store = new MemoryStore();
+    store.addWatch(LATE, 10);
+    store.applyCatchUp = async () => ({ status: "cursor_moved", cursor: "x" });
+    const result = await runUntil(
+      createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
+      () => false,
+    );
+    expect(result.error).toBeInstanceOf(StaleStreamError);
   });
 });
 

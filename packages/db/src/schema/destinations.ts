@@ -5,6 +5,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   smallint,
@@ -67,10 +68,17 @@ export const destinations = pgTable(
     status: destinationStatus("status").notNull().default("active"),
     /** The user or API key that registered it; the audit log has the full record. */
     createdBy: uuid("created_by"),
+    /**
+     * The first ledger whose payments count: the network's latest ledger when the destination was
+     * registered (set by the API, P5-T08). The indexer catches a new destination up from here.
+     * Null when unknown: the indexer then starts from the oldest ledger its RPC still keeps.
+     */
+    watchFromLedger: integer("watch_from_ledger"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "destinations_org_fk", columns: [t.orgId], foreignColumns: [organizations.id] }),
+    check("destinations_watch_from_ledger_check", sql`${t.watchFromLedger} IS NULL OR ${t.watchFromLedger} >= 1`),
     // Global on purpose: two organizations can never watch the same address (data-model.md §4.2).
     unique("destinations_network_address_unique").on(t.network, t.networkEpoch, t.address),
     // Tenant list index, and target of tenant-safe foreign keys (org and environment must match).

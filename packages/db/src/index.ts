@@ -8,7 +8,6 @@ export {
 } from "./indexer/halt.js";
 export {
   CHAIN_EVENTS_CHANNEL,
-  loadWatchedDestinations,
   type PageEvent,
   type PageToStore,
   readStreamPosition,
@@ -32,6 +31,15 @@ export {
   type StreamRow,
   type StreamSource,
 } from "./indexer/streams.js";
+export {
+  type AssignResult,
+  applyCatchUp,
+  assignDestinations,
+  type CatchUpResult,
+  DESTINATIONS_PER_STREAM,
+  loadStreamWatches,
+  type StreamWatch,
+} from "./indexer/watches.js";
 export { balanceOf, loadJournalEntry, type PostedEntry, postJournalEntry } from "./ledger.js";
 export {
   checkMigrationFolder,

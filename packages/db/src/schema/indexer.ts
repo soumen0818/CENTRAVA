@@ -15,7 +15,14 @@ import {
 } from "drizzle-orm/pg-core";
 import { chainColumns, createdAt, primaryId, timestamptz } from "./columns.js";
 import { destinations } from "./destinations.js";
-import { chainEventStatus, chainEventType, replayStatus, streamSource, streamStatus } from "./enums.js";
+import {
+  chainEventStatus,
+  chainEventType,
+  replayStatus,
+  streamSource,
+  streamStatus,
+  streamWatchStatus,
+} from "./enums.js";
 
 /** One reading position on a network. The cursor moves only in TX1, together with the raw events. */
 export const indexerStreams = pgTable(
@@ -115,6 +122,47 @@ export const chainEvents = pgTable(
       sql`${t.processingStatus} IN ('pending', 'failed')
         OR (${t.processedAt} IS NOT NULL AND ${t.decoderVersion} IS NOT NULL)`,
     ),
+  ],
+);
+
+/**
+ * Which destination each stream watches (plan P4-T04). A destination is assigned to one stream
+ * once and never moves, so no stream ever starts watching a destination it has not caught up;
+ * at most five per stream (one RPC filter each). Indexer state, not tenant data.
+ */
+export const streamWatches = pgTable(
+  "stream_watches",
+  {
+    id: primaryId(),
+    ...chainColumns(),
+    streamId: uuid("stream_id").notNull(),
+    destinationId: uuid("destination_id").notNull(),
+    /** Copied from the destination (addresses never change), so the filter needs no join. */
+    address: text("address").notNull(),
+    /** Copied from destinations.watch_from_ledger; null: from the oldest ledger the RPC keeps. */
+    watchFromLedger: integer("watch_from_ledger"),
+    status: streamWatchStatus("status").notNull().default("catching_up"),
+    createdAt: createdAt(),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => sql`now()`),
+  },
+  (t) => [
+    foreignKey({
+      name: "stream_watches_stream_fk",
+      columns: [t.streamId, t.network, t.networkEpoch],
+      foreignColumns: [indexerStreams.id, indexerStreams.network, indexerStreams.networkEpoch],
+    }),
+    foreignKey({
+      name: "stream_watches_destination_fk",
+      columns: [t.destinationId, t.network, t.networkEpoch],
+      foreignColumns: [destinations.id, destinations.network, destinations.networkEpoch],
+    }),
+    unique("stream_watches_destination_unique").on(t.destinationId),
+    index("stream_watches_stream_idx").on(t.streamId),
+    check("stream_watches_address_check", sql`${t.address} ~ '^[CG][A-Z2-7]{55}$'`),
+    check("stream_watches_watch_from_ledger_check", sql`${t.watchFromLedger} IS NULL OR ${t.watchFromLedger} >= 1`),
   ],
 );
 
