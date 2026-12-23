@@ -379,6 +379,14 @@ ask that you signed in within the last 10 minutes, even if your session is still
 **Why:** if someone walks up to an unlocked laptop, or steals a session cookie, they still cannot
 mint a long-lived API key without knowing the password (and the 2FA code).
 
+### Breached-password check (k-anonymity)
+**What:** when someone picks a password, we ask Have I Been Pwned whether it appears in a public
+leak, and refuse it if so. We send only the first 5 characters of the password's fingerprint
+(hash); HIBP returns hundreds of fingerprints starting the same way, and our server looks for a
+match itself. HIBP never learns the password, or even which of those fingerprints was ours.
+**Why:** attackers try leaked passwords first ("credential stuffing"). A password from a leak is
+weak however long it is.
+
 ### Pepper rotation
 **What:** the pepper is a secret mixed into every API key hash, kept outside the database. Each
 stored hash remembers which pepper version made it, so we can add a new pepper (V2) for new keys

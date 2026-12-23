@@ -8,6 +8,7 @@ import { ApiKeysService } from "./api-keys/api-keys.service.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { AUTH_BASE_PATH } from "./auth/better-auth.js";
 import type { EmailSender } from "./auth/email/email-sender.js";
+import type { PasswordBreachChecker } from "./auth/password-breach.js";
 import { API_ENV, type ApiEnv } from "./config/env.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
@@ -24,7 +25,11 @@ export class AppModule {
   /** The validated environment is passed in, so tests can supply their own (and capture logs). */
   static register(
     env: ApiEnv,
-    options: { logDestination?: DestinationStream | undefined; emailSender?: EmailSender | undefined } = {},
+    options: {
+      logDestination?: DestinationStream | undefined;
+      emailSender?: EmailSender | undefined;
+      passwordBreachChecker?: PasswordBreachChecker | undefined;
+    } = {},
   ): DynamicModule {
     return {
       module: AppModule,
@@ -41,7 +46,10 @@ export class AppModule {
           ],
         }),
         DatabaseModule.register(env),
-        AuthModule.register(env, { emailSender: options.emailSender }),
+        AuthModule.register(env, {
+          emailSender: options.emailSender,
+          passwordBreachChecker: options.passwordBreachChecker,
+        }),
       ],
       controllers: [HealthController, ApiReferenceController, WhoamiController, ApiKeysController],
       providers: [

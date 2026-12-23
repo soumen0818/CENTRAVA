@@ -5,19 +5,27 @@ import { Test } from "@nestjs/testing";
 import type { DestinationStream } from "pino";
 import { AppModule } from "../app.module.js";
 import type { EmailSender } from "../auth/email/email-sender.js";
+import type { PasswordBreachChecker } from "../auth/password-breach.js";
 import { APP_OPTIONS, configureApp } from "../bootstrap.js";
 import type { ApiEnv } from "../config/env.js";
 import { testApiEnv } from "./env.js";
 
 /** The real application (same module and HTTP setup as main.ts), optionally with test controllers. */
 export async function createTestApp(
-  options: { env?: ApiEnv; controllers?: Type[]; logDestination?: DestinationStream; emailSender?: EmailSender } = {},
+  options: {
+    env?: ApiEnv;
+    controllers?: Type[];
+    logDestination?: DestinationStream;
+    emailSender?: EmailSender;
+    passwordBreachChecker?: PasswordBreachChecker;
+  } = {},
 ): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [
       AppModule.register(options.env ?? testApiEnv(), {
         logDestination: options.logDestination,
         emailSender: options.emailSender,
+        passwordBreachChecker: options.passwordBreachChecker,
       }),
     ],
     controllers: options.controllers ?? [],

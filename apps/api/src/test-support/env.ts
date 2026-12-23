@@ -13,6 +13,8 @@ export function testApiEnv(overrides: Record<string, string> = {}): ApiEnv {
     BETTER_AUTH_SECRET: "test-only-secret-0123456789abcdef0123456789",
     BETTER_AUTH_URL: "http://localhost:4000",
     API_KEY_PEPPER_V1: "test-only-pepper-0123456789abcdef0123456789",
+    // Tests never call Have I Been Pwned; password-breach.test.ts injects a fake checker.
+    PASSWORD_BREACH_CHECK: "off",
     STELLAR_NETWORK: "local",
     STELLAR_RPC_URLS: "http://localhost:8000/rpc",
     STELLAR_NETWORK_PASSPHRASE: STELLAR_PASSPHRASES.local,

@@ -15,6 +15,15 @@ verified behaviour behind each choice is in the verification log (V59).
   address must be verified before the first session, and before creating an organization.
   Verification and password-reset links are valid for 1 hour. Sign-up answers the same way
   whether or not the address is already registered.
+- **Breached passwords are refused** (NIST SP 800-63B) at sign-up, password change and reset
+  (`PASSWORD_COMPROMISED`), using the Have I Been Pwned range API with k-anonymity: only the first
+  5 characters of the password's SHA-1 hash are sent, with response padding requested; the match
+  happens on our server. Approved by the founder on 2026-12-23 (third-party contact). Never
+  checked at sign-in, where Better Auth hashes a dummy password for unknown emails (checking
+  there would reveal which accounts exist). The call times out after 3 s; if HIBP is unreachable
+  the password is accepted and a warning is logged, so an outage cannot lock people out.
+  `PASSWORD_BREACH_CHECK=off` disables it (air-gapped deployments, tests).
+  (`apps/api/src/auth/password-breach.ts`)
 - TOTP 2FA (issuer "Centrava (testnet)" outside mainnet) with backup codes. The TOTP secret and
   the backup codes are stored **encrypted** with `BETTER_AUTH_SECRET` (Better Auth stores backup
   codes in plain text by default). 5 wrong codes lock 2FA verification for 15 minutes. The org

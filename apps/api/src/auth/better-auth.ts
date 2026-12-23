@@ -14,6 +14,7 @@ import { twoFactor } from "better-auth/plugins/two-factor";
 import type { ApiEnv } from "../config/env.js";
 import type { EmailSender } from "./email/email-sender.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
+import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
 
 export const AUTH_BASE_PATH = "/v1/auth";
@@ -52,9 +53,11 @@ export interface AuthDependencies {
   /** Drizzle on the centrava_auth pool. */
   database: AuthDatabase["drizzle"];
   email: EmailSender;
+  /** Undefined: no breached-password check (`PASSWORD_BREACH_CHECK=off`). */
+  passwordBreachChecker?: PasswordBreachChecker | undefined;
 }
 
-export function createAuth({ env, database, email }: AuthDependencies) {
+export function createAuth({ env, database, email, passwordBreachChecker }: AuthDependencies) {
   return betterAuth({
     appName: "Centrava",
     baseURL: env.BETTER_AUTH_URL,
@@ -143,6 +146,7 @@ export function createAuth({ env, database, email }: AuthDependencies) {
         backupCodeOptions: { storeBackupCodes: "encrypted" },
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
       }),
+      ...(passwordBreachChecker === undefined ? [] : [passwordBreachCheck(passwordBreachChecker)]),
     ],
   });
 }

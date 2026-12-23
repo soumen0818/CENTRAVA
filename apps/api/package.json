@@ -15,6 +15,7 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.31",
     "@centrava/core": "workspace:*",
     "@centrava/db": "workspace:*",
     "@centrava/observability": "workspace:*",

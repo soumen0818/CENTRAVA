@@ -7,6 +7,7 @@ import { ApiKeyUsageRecorder } from "./api-keys/api-key-usage.js";
 import { AuthController } from "./auth.controller.js";
 import { createAuth } from "./better-auth.js";
 import { EMAIL_SENDER, type EmailSender, LogEmailSender, SmtpEmailSender } from "./email/email-sender.js";
+import { HibpPasswordChecker, type PasswordBreachChecker } from "./password-breach.js";
 import { PrincipalResolver } from "./principal-resolver.js";
 import { AUTH, AUTH_DATABASE } from "./tokens.js";
 
@@ -26,6 +27,8 @@ class AuthResources implements OnApplicationShutdown {
 export interface AuthModuleOptions {
   /** Replaces the email sender (tests capture messages instead of sending them). */
   emailSender?: EmailSender | undefined;
+  /** Replaces the breached-password checker (tests never call Have I Been Pwned). */
+  passwordBreachChecker?: PasswordBreachChecker | undefined;
 }
 
 @Module({})
@@ -52,7 +55,14 @@ export class AuthModule {
           provide: AUTH,
           inject: [AUTH_DATABASE, EMAIL_SENDER],
           useFactory: (database: AuthDatabase, email: EmailSender) =>
-            createAuth({ env, database: database.drizzle, email }),
+            createAuth({
+              env,
+              database: database.drizzle,
+              email,
+              passwordBreachChecker:
+                options.passwordBreachChecker ??
+                (env.PASSWORD_BREACH_CHECK === "hibp" ? new HibpPasswordChecker() : undefined),
+            }),
         },
         AuthResources,
         ApiKeyUsageRecorder,

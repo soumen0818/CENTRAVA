@@ -41,6 +41,11 @@ export const apiEnvSchema = z
      * of being sent (development only; refused in production).
      */
     SMTP_URL: optional(z.url({ protocol: /^smtps?$/, error: "must be an smtp:// or smtps:// URL" })),
+    /**
+     * Refuse passwords known from data breaches (Have I Been Pwned range API; only 5 characters of
+     * the password's SHA-1 hash are sent). `off` for offline or air-gapped deployments, and tests.
+     */
+    PASSWORD_BREACH_CHECK: z.enum(["hibp", "off"]).default("hibp"),
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(httpUrl()),
     ...stellarEnvShape,
   })
