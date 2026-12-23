@@ -14,6 +14,7 @@ them ([ADR-0011](../../docs/decisions/0011-rest-api-zod-code-first-openapi.md)).
 | Path | What it holds |
 |---|---|
 | `src/contract/route.ts` | `defineRoute()`: one endpoint described once (method, path, request and response schemas, error codes); `RouteInput` / `RouteOutput` types for handlers |
+| `RouteContract.idempotency`, `routeIdempotency()` | `Idempotency-Key` per route: optional on protected POST routes by default, `"required"`, or `{ unsupported: reason }`; drives the API, the OpenAPI header parameter and the error codes |
 | `src/contract/common.ts` | shared building blocks: `publicId(prefix)`, `timestamp`, `paginationQuery(prefix)` (`limit` 1–100, default 25; `starting_after`) and `listOf(item)` (the `{object: "list", data, has_more, next_cursor}` page) |
 | `src/routes/` | every route of the public API; `ROUTES` is the list the server must mount and the document lists |
 | `src/access/permissions.ts` | permissions, roles, what each role and API keys may hold (security-architecture §2.3), key presets |

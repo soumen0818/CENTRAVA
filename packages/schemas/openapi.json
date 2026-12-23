@@ -482,6 +482,9 @@
           },
           {
             "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "responses": {
@@ -547,6 +550,36 @@
           },
           "404": {
             "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`idempotency_key_reused`: Idempotency key reused with a different request",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -877,6 +910,7 @@
               "resource_not_found",
               "route_not_found",
               "conflict",
+              "idempotency_key_missing",
               "idempotency_key_reused",
               "idempotency_request_in_progress",
               "external_ref_taken",
@@ -1378,6 +1412,30 @@
             "mainnet"
           ]
         }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.",
+        "schema": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 257
+        },
+        "example": "\"8e03978e-40d5-43e8-bc93-6894a57f9324\""
+      },
+      "IdempotencyKeyRequired": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.",
+        "schema": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 257
+        },
+        "example": "\"8e03978e-40d5-43e8-bc93-6894a57f9324\""
       }
     },
     "securitySchemes": {

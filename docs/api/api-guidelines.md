@@ -106,26 +106,41 @@ Centrava-Request-Id: req_01jfz…
 
 | HTTP | Typical codes |
 |---|---|
-| 400 | `invalid_request`, `validation_failed`, `unknown_parameter` |
+| 400 | `invalid_request`, `validation_failed`, `unknown_parameter`, `idempotency_key_missing` |
 | 401 | `unauthenticated`, `api_key_revoked`, `api_key_expired` |
-| 403 | `permission_denied`, `environment_disabled` (mainnet not enabled), `no_active_organization`, `two_factor_required`, `origin_not_allowed` |
+| 403 | `permission_denied`, `environment_disabled` (mainnet not enabled), `no_active_organization`, `two_factor_required`, `reauthentication_required`, `origin_not_allowed` |
 | 404 | `resource_not_found` |
-| 409 | `conflict`, `idempotency_key_reused`, `idempotency_request_in_progress`, `external_ref_taken` |
-| 422 | `destination_not_found_on_chain`, `asset_not_allowed`, `routing_strategy_unsupported` |
+| 409 | `conflict`, `idempotency_request_in_progress`, `external_ref_taken` |
+| 422 | `idempotency_key_reused`, `destination_not_found_on_chain`, `asset_not_allowed`, `routing_strategy_unsupported` |
 | 429 | `rate_limited` (+ `Retry-After`) |
 | 500/503 | `internal_error`, `service_unavailable` |
 
 ## 8. Idempotency
 
-Follows the IETF `Idempotency-Key` header draft semantics:
+Follows the IETF `Idempotency-Key` header draft (draft-ietf-httpapi-idempotency-key-header-09,
+verification log V62). Built in P5-T05 (`apps/api/src/http/idempotency.ts`).
 
-- Accepted on all `POST` endpoints. **Required** on `POST /v1/deposit-addresses` and on any future
-  money-moving or recording endpoint.
-- Key: client-generated, ≤ 255 chars (UUIDv4 recommended). Scope: org + environment. Stored 24 h.
-- The same key with the same request (method + path + body fingerprint) returns the stored
-  response, with header `Idempotent-Replayed: true`.
-- The same key with a different request → `409 idempotency_key_reused`. A concurrent duplicate
-  → `409 idempotency_request_in_progress`.
+- Accepted on every protected `POST` endpoint. **Required** (`400 idempotency_key_missing`) on
+  `POST /v1/deposit-addresses` and on any future money-moving or recording endpoint; a contract
+  says so with `idempotency: "required"`. An endpoint whose response must never be stored opts out
+  with a reason and refuses the header (`400 invalid_request`) rather than ignoring it: today only
+  `POST /v1/api-keys`, whose response holds the secret.
+- Value: a structured-field string, `Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`
+  (1–255 printable ASCII characters inside the quotes; a UUIDv4 is recommended). The unquoted form
+  is also accepted, because many clients send it.
+- Scope: organization + environment. Stored 24 hours from the first request; after that the key
+  may be used again for a new request.
+- Fingerprint: SHA-256 of method, path, query and body, with JSON object keys sorted (so key order
+  and whitespace do not matter).
+- The same key with the same request returns the stored status and body, with the Centrava header
+  `Idempotent-Replayed: true` (the draft defines no replay header). Access is checked again on
+  every replay.
+- The same key with a different request → `422 idempotency_key_reused`. The same key while the
+  first request is still running → `409 idempotency_request_in_progress`.
+- Only successful (2xx) responses are stored. The stored response and the request's own changes
+  are committed in **one database transaction**, so a request that fails or crashes leaves no
+  changes and no key behind: retrying with the same key simply runs it again. A key can never be
+  stuck "in progress".
 
 ## 9. Rate limits
 

@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03) and API keys (P5-T04) done; idempotency, rate limits and resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04) and idempotency (P5-T05) done; rate limits and resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -71,6 +71,12 @@ only permissions the member holds), `GET /v1/api-keys` (cursor pages), `POST
 A protected handler reads the caller with `@CurrentPrincipal()` and passes it to `tenantTx`, so
 row-level security scopes every query to that organization and environment. `GET /v1/whoami`
 returns what the credentials resolve to.
+
+Idempotency (`src/http/idempotency.ts`): a protected POST with `Idempotency-Key` runs inside one
+`sharedTenantTx`. The key's lock, the key row, every `tenantTx` the handler makes (they join as
+savepoints) and the stored response commit together. So inside a handler, run `tenantTx` calls one
+after another, never in `Promise.all`. A retry gets the stored response (`Idempotent-Replayed:
+true`); a failed request leaves nothing, so its retry runs again.
 
 A route-table test checks that every handler has a contract (or a stated reason not to, like the
 HTML reference page) and that every contract in `ROUTES` is mounted once.

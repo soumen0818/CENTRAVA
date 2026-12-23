@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineRoute, routeErrorCodes } from "../contract/route.js";
+import { defineRoute, routeErrorCodes, routeIdempotency } from "../contract/route.js";
 import { ERROR_CATALOGUE } from "../errors/catalogue.js";
 import { ROUTES } from "../routes/index.js";
 import { buildOpenApiDocument } from "./document.js";
@@ -88,6 +88,36 @@ describe("OpenAPI document", () => {
     expect(routeErrorCodes(sample)).toEqual(expect.arrayContaining(["unauthenticated", "permission_denied"]));
     expect(routeErrorCodes(ROUTES.find((r) => r.operationId === "getHealth") as typeof sample)).not.toContain(
       "unauthenticated",
+    );
+  });
+
+  it("documents Idempotency-Key: optional on protected POST routes, required or refused when declared", () => {
+    type Operation = { parameters?: unknown[] };
+    const required = {
+      ...sample,
+      operationId: "createRequired",
+      path: "/v1/required",
+      idempotency: "required",
+    } as const;
+    const doc = JSON.parse(JSON.stringify(buildOpenApiDocument([...ROUTES, sample, required])));
+    const op = (path: string, method: string) => doc.paths[path][method] as Operation;
+    const optional = { $ref: "#/components/parameters/IdempotencyKey" };
+    const mandatory = { $ref: "#/components/parameters/IdempotencyKeyRequired" };
+    expect(op("/v1/things/{thing}", "post").parameters).toContainEqual(optional);
+    expect(op("/v1/required", "post").parameters).toContainEqual(mandatory);
+    expect(routeErrorCodes(sample)).toEqual(
+      expect.arrayContaining(["idempotency_key_reused", "idempotency_request_in_progress"]),
+    );
+    expect(routeErrorCodes(sample)).not.toContain("idempotency_key_missing");
+    expect(routeErrorCodes(required)).toContain("idempotency_key_missing");
+    // Creating an API key returns its secret, which must never be stored: the header is refused.
+    expect(op("/v1/api-keys", "post").parameters).not.toContainEqual(optional);
+    expect(op("/v1/api-keys/{id}/revoke", "post").parameters).toContainEqual(optional);
+    // Reads and public routes never take it, and cannot declare it.
+    expect(op("/v1/api-keys", "get").parameters).not.toContainEqual(optional);
+    expect(routeIdempotency({ ...sample, method: "get" })).toBe("unsupported");
+    expect(() => routeIdempotency({ ...sample, access: { public: "test" }, idempotency: "required" })).toThrow(
+      /only to protected POST routes/,
     );
   });
 

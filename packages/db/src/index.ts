@@ -25,6 +25,13 @@ export {
   openException,
 } from "./exceptions.js";
 export {
+  claimIdempotencyKey,
+  completeIdempotencyKey,
+  type IdempotencyClaim,
+  type IdempotentRequest,
+  lockIdempotencyKey,
+} from "./idempotency.js";
+export {
   environmentOf,
   type HaltReason,
   type HaltRequest,

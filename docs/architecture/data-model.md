@@ -534,7 +534,7 @@ also allows `environment IS NULL`).
 | outbox_events | SELECT, INSERT | SELECT, INSERT | SELECT |
 | webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status and schedule | SELECT |
 | webhook_attempts | SELECT | SELECT, INSERT; UPDATE response_body_excerpt (90-day cleanup) | SELECT |
-| idempotency_keys | SELECT, INSERT; UPDATE status, response | SELECT, **DELETE** (expired keys) | none |
+| idempotency_keys | SELECT, INSERT; UPDATE status, response, and request columns and times (reuse of an expired key, 0018) | SELECT, **DELETE** (expired keys) | none |
 | audit_logs | SELECT, INSERT | INSERT | none (holds IP addresses) |
 
 `idempotency_keys` is the only table here any service may `DELETE` from: the keys are temporary by
@@ -544,6 +544,13 @@ which RLS forbids for the roles above. Migration `0017` therefore lets `centrava
 the verification columns of `api_keys` (`id, org_id, environment, prefix, secret_hash,
 pepper_version, permissions, expires_at, revoked_at`): not the name, creator or `last4`, and no
 writes (`findApiKeyByPrefix` in `packages/db/src/access.ts`).
+
+An idempotency key row is inserted and completed inside the request's own transaction
+(`sharedTenantTx`, P5-T05), so other transactions only see `completed` rows; `in_progress` exists
+only inside that transaction. Until the worker deletes an expired key, the API reuses its row with
+`INSERT … ON CONFLICT DO UPDATE … WHERE expires_at <= now()`, which migration `0018` allows by
+granting `centrava_app` UPDATE on `request_fingerprint, method, path, created_at, expires_at`
+(`packages/db/src/idempotency.ts`).
 
 ### 4.11 Jobs
 

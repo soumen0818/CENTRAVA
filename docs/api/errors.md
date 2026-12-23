@@ -41,7 +41,8 @@ Every error response is an RFC 9457 problem document, sent with
 | [`resource_not_found`](#resource_not_found) | 404 | Resource not found |
 | [`route_not_found`](#route_not_found) | 404 | Route not found |
 | [`conflict`](#conflict) | 409 | Conflict |
-| [`idempotency_key_reused`](#idempotency_key_reused) | 409 | Idempotency key reused with a different request |
+| [`idempotency_key_missing`](#idempotency_key_missing) | 400 | Idempotency key is missing |
+| [`idempotency_key_reused`](#idempotency_key_reused) | 422 | Idempotency key reused with a different request |
 | [`idempotency_request_in_progress`](#idempotency_request_in_progress) | 409 | Request with this idempotency key is in progress |
 | [`external_ref_taken`](#external_ref_taken) | 409 | External reference already used |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
@@ -155,17 +156,23 @@ No endpoint matches this method and path. Check the API reference.
 
 The request conflicts with the current state of the resource. Fetch the resource and retry if still needed.
 
+## idempotency_key_missing
+
+**HTTP 400: Idempotency key is missing**
+
+This endpoint needs an `Idempotency-Key` header, for example `Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`. Generate a new random value (a UUID) for each new request and reuse it only to retry that request.
+
 ## idempotency_key_reused
 
-**HTTP 409: Idempotency key reused with a different request**
+**HTTP 422: Idempotency key reused with a different request**
 
-The `Idempotency-Key` was already used with a different method, path or body. Use a new key for a new request.
+The `Idempotency-Key` was already used in the last 24 hours with a different path or body. Use a new key for a new request.
 
 ## idempotency_request_in_progress
 
 **HTTP 409: Request with this idempotency key is in progress**
 
-Another request with the same `Idempotency-Key` has not finished yet. Retry after a short delay.
+Another request with the same `Idempotency-Key` has not finished yet. Retry after a short delay; you will then get its stored response.
 
 ## external_ref_taken
 

@@ -29,6 +29,14 @@ export interface RouteResponse {
  */
 export type RouteAccess = { readonly permission: Permission } | { readonly public: string };
 
+/**
+ * `Idempotency-Key` support (api-guidelines.md §8). Protected `POST` routes accept the header by
+ * default; `"required"` makes it mandatory (money-moving and recording endpoints). A route whose
+ * response must never be stored (for example one that returns a secret) opts out with a reason, and
+ * then refuses the header instead of silently ignoring it.
+ */
+export type RouteIdempotency = "required" | { readonly unsupported: string };
+
 export interface RouteContract {
   /** Unique, camelCase; becomes the OpenAPI operationId and the SDK method name. */
   readonly operationId: string;
@@ -48,6 +56,8 @@ export interface RouteContract {
    * validation and body codes when the route takes input) are added automatically.
    */
   readonly errors?: readonly ErrorCode[];
+  /** Only for protected `POST` routes; see `RouteIdempotency`. */
+  readonly idempotency?: RouteIdempotency;
 }
 
 /** Declares a route contract; the `const` type parameter keeps literal types for inference. */
@@ -72,6 +82,21 @@ export type RouteOutput<C extends RouteContract> = C["response"]["schema"] exten
 /** The permission a protected route needs; undefined for public routes. */
 export function routePermission(contract: RouteContract): Permission | undefined {
   return "permission" in contract.access ? contract.access.permission : undefined;
+}
+
+/**
+ * How a route treats `Idempotency-Key`: `"optional"` (the default for protected `POST` routes),
+ * `"required"`, or `"unsupported"` (public routes, other methods, and routes that opt out).
+ */
+export function routeIdempotency(contract: RouteContract): "required" | "optional" | "unsupported" {
+  if (contract.method !== "post" || routePermission(contract) === undefined) {
+    if (contract.idempotency !== undefined) {
+      throw new Error(`${contract.operationId}: idempotency applies only to protected POST routes`);
+    }
+    return "unsupported";
+  }
+  if (contract.idempotency === undefined) return "optional";
+  return contract.idempotency === "required" ? "required" : "unsupported";
 }
 
 /** Errors every protected route can return while the caller is authenticated and authorized. */
@@ -101,6 +126,12 @@ export function routeErrorCodes(contract: RouteContract): ErrorCode[] {
     codes.add("payload_too_large");
     codes.add("unsupported_media_type");
   }
+  const idempotency = routeIdempotency(contract);
+  if (idempotency !== "unsupported") {
+    codes.add("idempotency_key_reused");
+    codes.add("idempotency_request_in_progress");
+  }
+  if (idempotency === "required") codes.add("idempotency_key_missing");
   codes.add("internal_error");
   return [...codes];
 }

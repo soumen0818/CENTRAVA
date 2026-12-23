@@ -11,6 +11,7 @@ import type { EmailSender } from "./auth/email/email-sender.js";
 import { API_ENV, type ApiEnv } from "./config/env.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { IdempotencyService } from "./http/idempotency.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
 import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
@@ -49,6 +50,7 @@ export class AppModule {
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_INTERCEPTOR, useClass: RequestValidationInterceptor },
         ShutdownRegistry,
+        IdempotencyService,
         ApiKeysService,
       ],
     };

@@ -2,7 +2,7 @@
 // `packages/schemas/openapi.json`, served by the API at `/v1/openapi.json`, and checked in CI so the
 // committed file can never drift from the code.
 import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiResponsesObject } from "zod-openapi";
-import { type RouteContract, routeErrorCodes, routePermission } from "../contract/route.js";
+import { type RouteContract, routeErrorCodes, routeIdempotency, routePermission } from "../contract/route.js";
 import { ERROR_CATALOGUE, type ErrorCode } from "../errors/catalogue.js";
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from "../errors/problem.js";
 import { ROUTE_TAGS, ROUTES } from "../routes/index.js";
@@ -47,6 +47,19 @@ function errorResponses(codes: readonly ErrorCode[]): ZodOpenApiResponsesObject 
   return responses;
 }
 
+/** IETF Idempotency-Key header draft: a structured-field string, so the value is quoted. */
+function idempotencyKeyParameter(required: boolean) {
+  return {
+    name: "Idempotency-Key",
+    in: "header" as const,
+    required,
+    description:
+      "A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.",
+    schema: { type: "string" as const, minLength: 3, maxLength: 257 },
+    example: '"8e03978e-40d5-43e8-bc93-6894a57f9324"',
+  };
+}
+
 function operation(route: RouteContract): ZodOpenApiOperationObject {
   const { request, response } = route;
   const success = {
@@ -55,15 +68,20 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
     ...(response.schema === undefined ? {} : { content: { "application/json": { schema: response.schema } } }),
   };
   const permission = routePermission(route);
+  const idempotency = routeIdempotency(route);
+  const headers = [
+    ...(permission === undefined ? [] : [{ $ref: "#/components/parameters/Environment" }]),
+    ...(idempotency === "optional" ? [{ $ref: "#/components/parameters/IdempotencyKey" }] : []),
+    ...(idempotency === "required" ? [{ $ref: "#/components/parameters/IdempotencyKeyRequired" }] : []),
+  ];
   return {
     operationId: route.operationId,
     summary: route.summary,
     ...(route.description === undefined ? {} : { description: route.description }),
     tags: [route.tag],
     security: permission === undefined ? [] : PROTECTED_SECURITY,
-    ...(permission === undefined
-      ? {}
-      : { "x-centrava-permission": permission, parameters: [{ $ref: "#/components/parameters/Environment" }] }),
+    ...(permission === undefined ? {} : { "x-centrava-permission": permission }),
+    ...(headers.length === 0 ? {} : { parameters: headers }),
     ...(request?.params === undefined && request?.query === undefined
       ? {}
       : {
@@ -131,6 +149,8 @@ export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES):
               "Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.",
             schema: { type: "string", enum: ["testnet", "mainnet"] },
           },
+          IdempotencyKey: idempotencyKeyParameter(false),
+          IdempotencyKeyRequired: idempotencyKeyParameter(true),
         },
         headers: {
           RequestId: {

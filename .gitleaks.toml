@@ -21,3 +21,12 @@ regexes = [
   '''^[GC][A-Z2-7]{55}$''',
   '''^[MW][A-Z2-7]{68}$''',
 ]
+
+# The example Idempotency-Key from the IETF draft (draft-ietf-httpapi-idempotency-key-header),
+# used in the API docs and error catalogue. It is a published example, not a credential.
+[[allowlists]]
+description = "IETF Idempotency-Key example value"
+regexTarget = "secret"
+regexes = [
+  '''^"?8e03978e-40d5-43e8-bc93-6894a57f9324"?$''',
+]

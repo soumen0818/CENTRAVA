@@ -25,11 +25,13 @@ export {
   type HttpMethod,
   type RouteAccess,
   type RouteContract,
+  type RouteIdempotency,
   type RouteInput,
   type RouteOutput,
   type RouteRequest,
   type RouteResponse,
   routeErrorCodes,
+  routeIdempotency,
   routePermission,
 } from "./contract/route.js";
 export {

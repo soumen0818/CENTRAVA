@@ -133,6 +133,18 @@ database** (the database refuses a second row with the same event key). This is 
 an `if` check in code, which two parallel workers could both pass.
 **Where:** deposits, journal entries, outbox events, API `Idempotency-Key`.
 
+### Idempotency-Key (API retries)
+**What:** a random value the client sends with a `POST`. If the network drops the answer and the
+client sends the same request again with the same key, Centrava returns the first answer instead
+of doing the work twice.
+**Analogy:** a numbered order slip: hand in the same slip twice and the kitchen knows it is one
+order, not two.
+**How we make it safe:** the key, the request's changes and the stored answer are saved in **one
+database transaction**. Either all of it is saved or none of it. So a request that crashes halfway
+leaves nothing, and the retry simply runs again. A second copy arriving while the first is still
+running is told "in progress, retry shortly" (409); the same key with a different request is
+refused (422).
+
 ### Cursor
 **What:** a bookmark that says "I have read the chain up to here".
 **Why the way we save it matters:** we save the bookmark *in the same database transaction* as

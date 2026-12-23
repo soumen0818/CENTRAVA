@@ -67,6 +67,8 @@ export const createApiKey = defineRoute({
   },
   response: { status: 201, description: "The new key, with its secret.", schema: CreatedApiKeySchema },
   errors: ["reauthentication_required"],
+  // A stored response would keep the secret for 24 hours; the secret must exist only in this reply.
+  idempotency: { unsupported: "the response contains the key's secret, which is never stored" },
 });
 
 export const listApiKeys = defineRoute({

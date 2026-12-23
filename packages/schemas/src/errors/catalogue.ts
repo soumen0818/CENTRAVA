@@ -108,16 +108,23 @@ export const ERROR_CATALOGUE = {
     description:
       "The request conflicts with the current state of the resource. Fetch the resource and retry if still needed.",
   },
+  idempotency_key_missing: {
+    status: 400,
+    title: "Idempotency key is missing",
+    description:
+      'This endpoint needs an `Idempotency-Key` header, for example `Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`. Generate a new random value (a UUID) for each new request and reuse it only to retry that request.',
+  },
   idempotency_key_reused: {
-    status: 409,
+    status: 422,
     title: "Idempotency key reused with a different request",
     description:
-      "The `Idempotency-Key` was already used with a different method, path or body. Use a new key for a new request.",
+      "The `Idempotency-Key` was already used in the last 24 hours with a different path or body. Use a new key for a new request.",
   },
   idempotency_request_in_progress: {
     status: 409,
     title: "Request with this idempotency key is in progress",
-    description: "Another request with the same `Idempotency-Key` has not finished yet. Retry after a short delay.",
+    description:
+      "Another request with the same `Idempotency-Key` has not finished yet. Retry after a short delay; you will then get its stored response.",
   },
   external_ref_taken: {
     status: 409,

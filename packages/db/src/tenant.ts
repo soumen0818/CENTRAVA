@@ -1,4 +1,5 @@
 // The tenant transaction: the only way the API reaches the database (coding-standards.md §3).
+import { AsyncLocalStorage } from "node:async_hooks";
 import { DomainError } from "@centrava/core";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -42,24 +43,84 @@ export interface AppDatabase {
    * transaction or leak to another request through the connection pool.
    */
   tenantTx<T>(principal: TenantPrincipal, fn: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T>;
+  /**
+   * Runs `fn` in one tenant transaction that every `tenantTx` call made inside it (for the same
+   * principal) joins, as a savepoint, instead of opening its own. Used by the API's idempotency
+   * layer, so a request's changes and its stored response commit or roll back together.
+   *
+   * Inside, `tenantTx` calls must run one after another (not in `Promise.all`): they share one
+   * connection. Overlapping calls, another principal, or transaction options are refused. Work
+   * started inside but still running after `fn` returns (fire-and-forget) gets its own transaction.
+   */
+  sharedTenantTx<T>(principal: TenantPrincipal, fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Readiness check (`SELECT 1`); touches no tenant data. */
   ping(): Promise<void>;
   close(): Promise<void>;
 }
 
+/** The transaction a `sharedTenantTx` callback runs in, while it runs. */
+interface SharedTransaction {
+  readonly tx: Tx;
+  readonly principal: TenantPrincipal;
+  open: boolean;
+  /** A joined `tenantTx` is running (they must not overlap on the one connection). */
+  busy: boolean;
+}
+
 export function createAppDatabase(options: PoolOptions): AppDatabase {
   const pool = createPool(options);
   const db = drizzle({ client: pool, schema });
+  // Per database, so a transaction is never joined across two pools.
+  const shared = new AsyncLocalStorage<SharedTransaction>();
+
+  const begin = <T>(principal: TenantPrincipal, fn: (tx: Tx) => Promise<T>, config?: PgTransactionConfig) =>
+    db.transaction(async (tx) => {
+      // `true` = local to this transaction (data-model.md §2). Parameters, never string building.
+      await tx.execute(
+        sql`select set_config('app.org_id', ${principal.orgId}, true), set_config('app.environment', ${principal.environment}, true)`,
+      );
+      return fn(tx);
+    }, config);
+
+  const join = async <T>(outer: SharedTransaction, principal: TenantPrincipal, fn: (tx: Tx) => Promise<T>) => {
+    if (outer.principal.orgId !== principal.orgId || outer.principal.environment !== principal.environment) {
+      throw new DomainError("invariant_violation", "tenantTx for another tenant inside a shared transaction");
+    }
+    if (outer.busy) {
+      throw new DomainError("invariant_violation", "overlapping tenantTx calls inside a shared transaction");
+    }
+    outer.busy = true;
+    try {
+      // A savepoint: an error inside undoes only this call's work, as a separate transaction would.
+      return await outer.tx.transaction(fn);
+    } finally {
+      outer.busy = false;
+    }
+  };
+
   return {
     async tenantTx(principal, fn, config) {
       assertPrincipal(principal);
-      return db.transaction(async (tx) => {
-        // `true` = local to this transaction (data-model.md §2). Parameters, never string building.
-        await tx.execute(
-          sql`select set_config('app.org_id', ${principal.orgId}, true), set_config('app.environment', ${principal.environment}, true)`,
-        );
-        return fn(tx);
-      }, config);
+      const outer = shared.getStore();
+      if (outer?.open !== true) return begin(principal, fn, config);
+      if (config !== undefined) {
+        throw new DomainError("invariant_violation", "transaction options cannot apply inside a shared transaction");
+      }
+      return join(outer, principal, fn);
+    },
+    async sharedTenantTx(principal, fn) {
+      assertPrincipal(principal);
+      if (shared.getStore()?.open === true) {
+        throw new DomainError("invariant_violation", "sharedTenantTx inside a shared transaction");
+      }
+      return begin(principal, async (tx) => {
+        const state: SharedTransaction = { tx, principal, open: true, busy: false };
+        try {
+          return await shared.run(state, () => fn(tx));
+        } finally {
+          state.open = false;
+        }
+      });
     },
     async ping() {
       await pool.query("select 1");

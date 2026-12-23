@@ -15,12 +15,18 @@ describe("error catalogue", () => {
 
   it("matches the status table in docs/api/api-guidelines.md §7", () => {
     const expected: Record<number, string[]> = {
-      400: ["invalid_request", "validation_failed", "unknown_parameter"],
+      400: ["invalid_request", "validation_failed", "unknown_parameter", "idempotency_key_missing"],
       401: ["unauthenticated", "api_key_revoked", "api_key_expired"],
-      403: ["permission_denied", "environment_disabled"],
+      403: ["permission_denied", "environment_disabled", "reauthentication_required"],
       404: ["resource_not_found"],
-      409: ["conflict", "idempotency_key_reused", "idempotency_request_in_progress", "external_ref_taken"],
-      422: ["destination_not_found_on_chain", "asset_not_allowed", "routing_strategy_unsupported"],
+      409: ["conflict", "idempotency_request_in_progress", "external_ref_taken"],
+      // IETF Idempotency-Key draft -09: a reused key with a different payload is 422.
+      422: [
+        "idempotency_key_reused",
+        "destination_not_found_on_chain",
+        "asset_not_allowed",
+        "routing_strategy_unsupported",
+      ],
       429: ["rate_limited"],
       500: ["internal_error"],
       503: ["service_unavailable"],
