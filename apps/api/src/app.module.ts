@@ -1,26 +1,36 @@
 import { createMetricsRegistry, httpLoggerOptions, logDestination } from "@centrava/observability";
 import { type DynamicModule, Module } from "@nestjs/common";
+import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import type { DestinationStream } from "pino";
 import { API_ENV, type ApiEnv } from "./config/env.js";
 import { HealthController } from "./health/health.controller.js";
+import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
+import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
+import { ApiReferenceController } from "./reference/api-reference.controller.js";
 
 @Module({})
 export class AppModule {
-  /** The validated environment is passed in, so tests can supply their own. */
-  static register(env: ApiEnv): DynamicModule {
+  /** The validated environment is passed in, so tests can supply their own (and capture logs). */
+  static register(env: ApiEnv, options: { logDestination?: DestinationStream | undefined } = {}): DynamicModule {
     return {
       module: AppModule,
       imports: [
         LoggerModule.forRoot({
-          pinoHttp: [httpLoggerOptions({ service: "api", level: env.LOG_LEVEL }), logDestination()],
+          pinoHttp: [
+            httpLoggerOptions({ service: "api", level: env.LOG_LEVEL }),
+            options.logDestination ?? logDestination(),
+          ],
         }),
       ],
-      controllers: [HealthController],
+      controllers: [HealthController, ApiReferenceController],
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },
+        { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+        { provide: APP_INTERCEPTOR, useClass: RequestValidationInterceptor },
         ShutdownRegistry,
       ],
     };

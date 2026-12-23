@@ -1,0 +1,79 @@
+import { readFile } from "node:fs/promises";
+import { Validator } from "@seriousme/openapi-schema-validator";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { defineRoute, routeErrorCodes } from "../contract/route.js";
+import { ERROR_CATALOGUE } from "../errors/catalogue.js";
+import { ROUTES } from "../routes/index.js";
+import { buildOpenApiDocument } from "./document.js";
+
+const document = buildOpenApiDocument();
+
+/** A route with every kind of input, to exercise the generator beyond today's real routes. */
+const sample = defineRoute({
+  operationId: "createThing",
+  method: "post",
+  path: "/v1/things/{thing}",
+  tag: "Health",
+  summary: "Sample",
+  request: {
+    params: z.strictObject({ thing: z.string() }),
+    query: z.strictObject({ limit: z.string().optional() }),
+    body: z.strictObject({ name: z.string(), tags: z.array(z.strictObject({ key: z.string() })) }),
+  },
+  response: {
+    status: 201,
+    description: "Created.",
+    schema: z.object({ id: z.string(), inner: z.object({ a: z.string() }) }),
+  },
+  errors: ["resource_not_found", "conflict"],
+});
+
+describe("OpenAPI document", () => {
+  it("is a valid OpenAPI 3.1 document", async () => {
+    for (const doc of [document, buildOpenApiDocument([...ROUTES, sample])]) {
+      const result = await new Validator().validate(structuredClone(doc) as unknown as Record<string, unknown>);
+      expect(result.errors).toBeUndefined();
+      expect(result.valid).toBe(true);
+    }
+  });
+
+  it("matches the committed openapi.json (run `pnpm api:contract` after changing a contract)", async () => {
+    const committed = await readFile(new URL("../../openapi.json", import.meta.url), "utf8");
+    // Byte for byte, as the generator writes it (Biome must not reformat it: see biome.json).
+    expect(committed).toBe(`${JSON.stringify(document, null, 2)}\n`);
+  });
+
+  it("documents every route with its success response and one problem response per error status", () => {
+    for (const route of [...ROUTES, sample]) {
+      const doc = buildOpenApiDocument([route]);
+      const responses = doc.paths?.[route.path]?.[route.method]?.responses ?? {};
+      expect(Object.keys(responses)).toContain(String(route.response.status));
+      const statuses = new Set(routeErrorCodes(route).map((code) => String(ERROR_CATALOGUE[code].status)));
+      for (const status of statuses) {
+        expect(responses[status]?.content?.["application/problem+json"]?.schema).toEqual({
+          $ref: "#/components/schemas/Problem",
+        });
+      }
+    }
+  });
+
+  it("keeps request objects strict but lets response objects grow", () => {
+    // Plain JSON view of the generated operation, enough for these assertions.
+    type JsonSchema = { additionalProperties?: unknown; properties?: Record<string, JsonSchema> };
+    type Media = { content: { "application/json": { schema: JsonSchema } } };
+    const doc = JSON.parse(JSON.stringify(buildOpenApiDocument([sample])));
+    const op = doc.paths["/v1/things/{thing}"].post as { requestBody: Media; responses: Record<string, Media> };
+    expect(op.requestBody.content["application/json"].schema.additionalProperties).toBe(false);
+    const response = op.responses["201"]?.content["application/json"].schema;
+    expect(response).toBeDefined();
+    expect(response).not.toHaveProperty("additionalProperties");
+    expect(response?.properties?.["inner"]).toBeDefined();
+    expect(response?.properties?.["inner"]).not.toHaveProperty("additionalProperties");
+  });
+
+  it("rejects duplicate routes and operation IDs", () => {
+    expect(() => buildOpenApiDocument([sample, sample])).toThrow(/duplicate route/);
+    expect(() => buildOpenApiDocument([sample, { ...sample, method: "put" }])).toThrow(/duplicate operationId/);
+  });
+});

@@ -1,0 +1,194 @@
+<!-- Generated from packages/schemas/src/errors/catalogue.ts by `pnpm api:contract`. Do not edit. -->
+
+# API error catalogue
+
+Every error response is an RFC 9457 problem document, sent with
+`Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "https://github.com/soumen0818/CENTRAVA/blob/main/docs/api/errors.md#validation_failed",
+  "title": "Validation failed",
+  "status": 400,
+  "code": "validation_failed",
+  "detail": "1 field failed validation.",
+  "request_id": "req_01jfzq3v8se6fa5gq2k1v0m3xd",
+  "errors": [{ "field": "body.customer", "code": "required", "message": "Required" }]
+}
+```
+
+- Branch on `code`. It never changes meaning. `title` and `detail` are for people and may change.
+- `request_id` is also in the `Centrava-Request-Id` response header. Quote it when you report a problem.
+- `errors` lists individual fields (`body.…`, `query.…`, `params.…`) with a field code:
+  `required`, `invalid_type`, `invalid_format`, `invalid_value`, `too_small`, `too_big`, `unknown_field` or `invalid`.
+
+| Code | HTTP | Title |
+|---|---|---|
+| [`invalid_request`](#invalid_request) | 400 | Invalid request |
+| [`validation_failed`](#validation_failed) | 400 | Validation failed |
+| [`unknown_parameter`](#unknown_parameter) | 400 | Unknown parameter |
+| [`invalid_id`](#invalid_id) | 400 | Invalid ID |
+| [`invalid_amount`](#invalid_amount) | 400 | Invalid amount |
+| [`unauthenticated`](#unauthenticated) | 401 | Authentication required |
+| [`api_key_revoked`](#api_key_revoked) | 401 | API key revoked |
+| [`api_key_expired`](#api_key_expired) | 401 | API key expired |
+| [`permission_denied`](#permission_denied) | 403 | Permission denied |
+| [`environment_disabled`](#environment_disabled) | 403 | Environment disabled |
+| [`resource_not_found`](#resource_not_found) | 404 | Resource not found |
+| [`route_not_found`](#route_not_found) | 404 | Route not found |
+| [`conflict`](#conflict) | 409 | Conflict |
+| [`idempotency_key_reused`](#idempotency_key_reused) | 409 | Idempotency key reused with a different request |
+| [`idempotency_request_in_progress`](#idempotency_request_in_progress) | 409 | Request with this idempotency key is in progress |
+| [`external_ref_taken`](#external_ref_taken) | 409 | External reference already used |
+| [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
+| [`unsupported_media_type`](#unsupported_media_type) | 415 | Unsupported media type |
+| [`destination_not_found_on_chain`](#destination_not_found_on_chain) | 422 | Destination not found on chain |
+| [`asset_not_allowed`](#asset_not_allowed) | 422 | Asset not allowed |
+| [`routing_strategy_unsupported`](#routing_strategy_unsupported) | 422 | Routing strategy unsupported |
+| [`rate_limited`](#rate_limited) | 429 | Too many requests |
+| [`internal_error`](#internal_error) | 500 | Internal error |
+| [`service_unavailable`](#service_unavailable) | 503 | Service unavailable |
+
+## invalid_request
+
+**HTTP 400: Invalid request**
+
+The request could not be read: the body is not valid JSON, or a header is malformed. Fix the request before retrying.
+
+## validation_failed
+
+**HTTP 400: Validation failed**
+
+One or more fields are missing or have the wrong format. `errors` lists each field with its own code. Fix the fields before retrying.
+
+## unknown_parameter
+
+**HTTP 400: Unknown parameter**
+
+The request contains a field or query parameter this endpoint does not accept. Centrava never ignores input silently, so a typo cannot change what a request does. `errors` names the unknown fields.
+
+## invalid_id
+
+**HTTP 400: Invalid ID**
+
+An ID is malformed or has the wrong prefix for where it is used (for example a `dep_` ID where a `cus_` ID is expected).
+
+## invalid_amount
+
+**HTTP 400: Invalid amount**
+
+An amount is not a string of whole raw units (`^[0-9]{1,39}$`), is out of range, or would need rounding. Amounts are never JSON numbers.
+
+## unauthenticated
+
+**HTTP 401: Authentication required**
+
+No valid API key or session was sent. Send `Authorization: Bearer ck_…` or sign in again.
+
+## api_key_revoked
+
+**HTTP 401: API key revoked**
+
+The API key was revoked. Create a new key in the dashboard.
+
+## api_key_expired
+
+**HTTP 401: API key expired**
+
+The API key has passed its expiry date. Create a new key in the dashboard.
+
+## permission_denied
+
+**HTTP 403: Permission denied**
+
+The API key or member does not have the permission this endpoint requires.
+
+## environment_disabled
+
+**HTTP 403: Environment disabled**
+
+The environment (for example mainnet) is not enabled for this organization.
+
+## resource_not_found
+
+**HTTP 404: Resource not found**
+
+The object does not exist, or it belongs to another organization or environment. Centrava never confirms that another tenant's object exists.
+
+## route_not_found
+
+**HTTP 404: Route not found**
+
+No endpoint matches this method and path. Check the API reference.
+
+## conflict
+
+**HTTP 409: Conflict**
+
+The request conflicts with the current state of the resource. Fetch the resource and retry if still needed.
+
+## idempotency_key_reused
+
+**HTTP 409: Idempotency key reused with a different request**
+
+The `Idempotency-Key` was already used with a different method, path or body. Use a new key for a new request.
+
+## idempotency_request_in_progress
+
+**HTTP 409: Request with this idempotency key is in progress**
+
+Another request with the same `Idempotency-Key` has not finished yet. Retry after a short delay.
+
+## external_ref_taken
+
+**HTTP 409: External reference already used**
+
+Another object in this organization and environment already has this `external_ref`.
+
+## payload_too_large
+
+**HTTP 413: Payload too large**
+
+The request body is larger than the API accepts (100 KB).
+
+## unsupported_media_type
+
+**HTTP 415: Unsupported media type**
+
+Request bodies must be JSON, sent with `Content-Type: application/json`.
+
+## destination_not_found_on_chain
+
+**HTTP 422: Destination not found on chain**
+
+The destination address or contract does not exist on the selected Stellar network.
+
+## asset_not_allowed
+
+**HTTP 422: Asset not allowed**
+
+The asset is not on the allow-list for this destination or environment.
+
+## routing_strategy_unsupported
+
+**HTTP 422: Routing strategy unsupported**
+
+The destination's routing strategy cannot be used for this operation.
+
+## rate_limited
+
+**HTTP 429: Too many requests**
+
+The rate limit was exceeded. Wait for the number of seconds in `Retry-After`, then retry.
+
+## internal_error
+
+**HTTP 500: Internal error**
+
+Something went wrong on Centrava's side. The error was logged with the `request_id`; quote it when you report the problem. Safe to retry with the same `Idempotency-Key`.
+
+## service_unavailable
+
+**HTTP 503: Service unavailable**
+
+Centrava cannot serve the request right now (for example during maintenance). Retry with backoff.

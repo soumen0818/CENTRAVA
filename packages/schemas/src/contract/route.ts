@@ -1,0 +1,78 @@
+// A route contract describes one endpoint once: method, path, request and response schemas, and the
+// error codes it can return. The API mounts and validates routes from contracts, the OpenAPI
+// document is generated from them, and the SDK and dashboard get their types from them
+// (ADR-0011: code-first, single source).
+import type { z } from "zod";
+import type { ErrorCode } from "../errors/catalogue.js";
+
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+
+/** Request parts. Object schemas must be strict (`z.strictObject`): unknown input is an error. */
+export interface RouteRequest {
+  readonly params?: z.ZodObject;
+  readonly query?: z.ZodObject;
+  readonly body?: z.ZodType;
+}
+
+export interface RouteResponse {
+  readonly status: 200 | 201 | 202 | 204;
+  readonly description: string;
+  /** Omitted only for 204 No Content. */
+  readonly schema?: z.ZodType;
+}
+
+export interface RouteContract {
+  /** Unique, camelCase; becomes the OpenAPI operationId and the SDK method name. */
+  readonly operationId: string;
+  readonly method: HttpMethod;
+  /** Full path in OpenAPI form, e.g. `/v1/customers/{customer}`. */
+  readonly path: `/${string}`;
+  readonly tag: string;
+  readonly summary: string;
+  readonly description?: string;
+  readonly request?: RouteRequest;
+  readonly response: RouteResponse;
+  /**
+   * Error codes this route returns because of what it does (for example `resource_not_found`).
+   * Codes every route can return (`internal_error`, `invalid_request`, `unknown_parameter`, and the
+   * validation and body codes when the route takes input) are added automatically.
+   */
+  readonly errors?: readonly ErrorCode[];
+}
+
+/** Declares a route contract; the `const` type parameter keeps literal types for inference. */
+export function defineRoute<const C extends RouteContract>(contract: C): C {
+  return contract;
+}
+
+type Output<S> = S extends z.ZodType ? z.output<S> : undefined;
+
+/** The validated input a handler receives for a contract. */
+export interface RouteInput<C extends RouteContract> {
+  readonly params: Output<NonNullable<C["request"]>["params"]>;
+  readonly query: Output<NonNullable<C["request"]>["query"]>;
+  readonly body: Output<NonNullable<C["request"]>["body"]>;
+}
+
+/** What a handler must return for a contract. */
+export type RouteOutput<C extends RouteContract> = C["response"]["schema"] extends z.ZodType
+  ? z.input<C["response"]["schema"]>
+  : undefined;
+
+/** Error codes a route can return: its own plus the automatic ones (see `RouteContract.errors`). */
+export function routeErrorCodes(contract: RouteContract): ErrorCode[] {
+  const codes = new Set<ErrorCode>(contract.errors ?? []);
+  const request = contract.request;
+  // Every route rejects query parameters it does not declare, and a body it does not take.
+  codes.add("invalid_request");
+  codes.add("unknown_parameter");
+  if (request?.params !== undefined || request?.query !== undefined || request?.body !== undefined) {
+    codes.add("validation_failed");
+  }
+  if (request?.body !== undefined) {
+    codes.add("payload_too_large");
+    codes.add("unsupported_media_type");
+  }
+  codes.add("internal_error");
+  return [...codes];
+}

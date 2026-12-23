@@ -1,0 +1,326 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Centrava API",
+    "version": "0.1.0",
+    "description": "Centrava attributes incoming Stellar deposits to your customers, books them in a double-entry ledger and reconciles the ledger with the chain.\n\n**Status:** pre-release and testnet only. Do not use it with real funds.\n\n- Amounts are strings of raw integer units (`\"amount\": \"1250000000\"`), never JSON numbers.\n- Errors are RFC 9457 problem documents (`application/problem+json`) with a stable `code`; see the error catalogue.\n- Every response has a `Centrava-Request-Id` header. Quote it when you report a problem.",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Probes for load balancers and orchestrators."
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness probe",
+        "description": "Returns 200 while the process is running. Use it to restart a stuck process.",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "The process is up.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Readiness probe",
+        "description": "Returns 200 when the process can serve traffic. Use it to decide where to route requests.",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "The process can serve traffic.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "The process is up."
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "URI of the documentation for this error code."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short summary of the error code. Stable per code; do not parse it."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599,
+            "description": "The HTTP status code."
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "validation_failed",
+              "unknown_parameter",
+              "invalid_id",
+              "invalid_amount",
+              "unauthenticated",
+              "api_key_revoked",
+              "api_key_expired",
+              "permission_denied",
+              "environment_disabled",
+              "resource_not_found",
+              "route_not_found",
+              "conflict",
+              "idempotency_key_reused",
+              "idempotency_request_in_progress",
+              "external_ref_taken",
+              "payload_too_large",
+              "unsupported_media_type",
+              "destination_not_found_on_chain",
+              "asset_not_allowed",
+              "routing_strategy_unsupported",
+              "rate_limited",
+              "internal_error",
+              "service_unavailable"
+            ],
+            "description": "Stable machine-readable error code. Branch on this field."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Explanation of this occurrence, for developers. Do not parse it."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "The request ID, also sent in the `Centrava-Request-Id` header. Quote it when reporting a problem.",
+            "examples": [
+              "req_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "errors": {
+            "description": "Present when individual fields failed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "request_id"
+        ],
+        "description": "An error, as RFC 9457 Problem Details with a stable `code`.",
+        "examples": [
+          {
+            "type": "https://github.com/soumen0818/CENTRAVA/blob/main/docs/api/errors.md#validation_failed",
+            "title": "Validation failed",
+            "status": 400,
+            "code": "validation_failed",
+            "detail": "1 field failed validation.",
+            "request_id": "req_01jfzq3v8se6fa5gq2k1v0m3xd",
+            "errors": [
+              {
+                "field": "body.customer",
+                "code": "required",
+                "message": "Required"
+              }
+            ]
+          }
+        ]
+      },
+      "FieldError": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Where the problem is: `body.`, `query.` or `params.` followed by the field path.",
+            "examples": [
+              "body.customer"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "required",
+              "invalid_type",
+              "invalid_format",
+              "invalid_value",
+              "too_small",
+              "too_big",
+              "unknown_field",
+              "invalid"
+            ],
+            "description": "Why the field failed."
+          },
+          "message": {
+            "type": "string",
+            "description": "Explanation for developers. Do not parse it.",
+            "examples": [
+              "Required"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "description": "One field that failed validation."
+      },
+      "Readiness": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready"
+          },
+          "checks": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "const": "ok"
+            },
+            "description": "Result per dependency check."
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "description": "The process can serve traffic."
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "Unique ID of this request (`req_…`). Also in the logs and in error documents.",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "req_01jfzq3v8se6fa5gq2k1v0m3xd"
+          ]
+        }
+      }
+    }
+  }
+}

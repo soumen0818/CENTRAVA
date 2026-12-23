@@ -13,7 +13,7 @@
 | Naming | plural kebab-case paths (`/deposit-addresses`), `snake_case` JSON fields, `object` field on every resource (`"object": "deposit"`) |
 | IDs | TypeIDs (`cus_01h…`). Opaque to clients. Prefix tells the type. |
 | Environment | determined by the API key (`ck_test_…` → testnet, `ck_live_…` → mainnet). Dashboard sessions send `Centrava-Environment: testnet|mainnet`. Every response includes `"environment"` where relevant. |
-| Contract | OpenAPI 3.1 **generated from Zod schemas** in `packages/schemas` (code-first, single source). The generated `openapi.json` is committed and diffed in CI. Unreviewed breaking changes fail the build. |
+| Contract | OpenAPI 3.1 **generated from Zod route contracts** in `packages/schemas/src/routes` (`defineRoute`; code-first, single source). The API mounts each handler with `@Route(contract)`, so method, path, status, input and output cannot differ from the document. `pnpm api:contract` writes `packages/schemas/openapi.json`; CI fails when the committed file is out of date. Automatic breaking-change detection against the last release is added with the first release (P10-T08); until then `/v1` has no external users. |
 
 ## 2. Authentication
 
@@ -55,7 +55,10 @@ GET /v1/deposits?limit=50&starting_after=dep_01jf…
 
 - Filters as query params: `status=unmatched`, `customer=cus_…`, `asset=ast_…`,
   `created[gte]=…`, `created[lt]=…`, `ledger[gte]=…`.
-- Unknown params → `400` (no silent ignoring).
+- Unknown query parameters and body fields → `400 unknown_parameter` (no silent ignoring). Request
+  schemas are `z.strictObject`; a test walks every contract to enforce it.
+- Responses are serialized through the contract's response schema: a field the schema does not
+  list is dropped, so an internal column cannot leak by accident.
 - `expand[]=customer` to inline related objects (whitelisted per endpoint, max depth 2).
 
 ## 7. Errors: RFC 9457 Problem Details
@@ -66,19 +69,28 @@ Content-Type: application/problem+json
 Centrava-Request-Id: req_01jfz…
 
 {
-  "type": "https://docs.<domain>/errors/idempotency_key_reused",
+  "type": "https://github.com/soumen0818/CENTRAVA/blob/main/docs/api/errors.md#idempotency_key_reused",
   "title": "Idempotency key reused with a different request",
   "status": 409,
   "code": "idempotency_key_reused",
-  "detail": "The Idempotency-Key 'a1b2…' was used with a different request body.",
-  "request_id": "req_01jfz…",
-  "errors": [ { "field": "customer", "code": "required", "message": "customer is required" } ]
+  "detail": "The Idempotency-Key was used with a different request body.",
+  "request_id": "req_01jfz…"
 }
 ```
 
 - `code` is **stable** and documented. Clients branch on `code`, never on `title`/`detail`.
 - Never return stack traces, SQL or internal hostnames.
-- The catalogue lives in `packages/schemas/src/errors.ts`, and the docs page is generated from it.
+- The catalogue lives in `packages/schemas/src/errors/catalogue.ts`; the page
+  [`docs/api/errors.md`](errors.md) is generated from it, and each `type` URI links to the code's
+  section there (until the docs site exists, P9-T02).
+- Validation errors list fields in `errors`: `field` is `body.…`, `query.…` or `params.…` plus the
+  path; `code` is one of `required`, `invalid_type`, `invalid_format`, `invalid_value`, `too_small`,
+  `too_big`, `unknown_field`, `invalid`. Rejected values are never echoed back.
+- When every failing field is unknown, the code is `unknown_parameter`; otherwise
+  `validation_failed`. A body on an endpoint that takes none is `invalid_request`; a body that is
+  not JSON is `unsupported_media_type`; more than 100 KB is `payload_too_large`.
+- Unexpected errors are `internal_error` with a generic `detail`; the stack trace is logged with
+  the same `request_id`.
 
 | HTTP | Typical codes |
 |---|---|
@@ -124,7 +136,8 @@ Follows the IETF `Idempotency-Key` header draft semantics:
 
 ## 11. Design checklist for every new endpoint
 
-- [ ] Zod request/response schemas in `packages/schemas`, with examples and descriptions.
+- [ ] Route contract (`defineRoute`) in `packages/schemas/src/routes`, listed in `ROUTES`, with
+  descriptions and examples; strict request objects; `pnpm api:contract` run and committed.
 - [ ] Permission declared (`@RequirePermission('customers:write')`).
 - [ ] Tenant + environment scoping through the DB helper (RLS active).
 - [ ] Idempotency for `POST`.

@@ -1,19 +1,26 @@
+import { decodeTypeId } from "@centrava/core";
 import { describe, expect, it } from "vitest";
-import { resolveRequestId } from "./request-id.js";
+import { clientRequestId, newRequestId } from "./request-id.js";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+describe("newRequestId", () => {
+  it("is a req_ TypeID over a UUIDv7, unique per call", () => {
+    const a = newRequestId();
+    const b = newRequestId();
+    expect(a).toMatch(/^req_[0-7][0-9a-hjkmnp-tv-z]{25}$/);
+    expect(decodeTypeId(a).uuid[14]).toBe("7");
+    expect(a).not.toBe(b);
+  });
+});
 
-describe("resolveRequestId", () => {
-  it("keeps a well-formed incoming ID", () => {
-    expect(resolveRequestId("req_01HXYZ-abc.123")).toBe("req_01HXYZ-abc.123");
+describe("clientRequestId", () => {
+  it("accepts a well-formed client ID", () => {
+    expect(clientRequestId("req_01HXYZ-abc.123")).toBe("req_01HXYZ-abc.123");
+    expect(clientRequestId(["first-id-0001", "second-id-0002"])).toBe("first-id-0001");
   });
-  it("generates a UUID when the header is missing", () => {
-    expect(resolveRequestId(undefined)).toMatch(UUID);
+
+  it("ignores missing, short, long or unsafe values", () => {
+    for (const value of [undefined, "", "short", "x".repeat(129), "bad id with spaces", "line\nbreak-injection"]) {
+      expect(clientRequestId(value)).toBeUndefined();
+    }
   });
-  it.each(["short", "has space here", "bad\nnewline-injection", "x".repeat(129)])(
-    "replaces malformed value %#",
-    (v) => {
-      expect(resolveRequestId(v)).toMatch(UUID);
-    },
-  );
 });

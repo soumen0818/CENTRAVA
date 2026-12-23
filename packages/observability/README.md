@@ -14,7 +14,7 @@ Logger factory with redaction, request IDs, metrics registry, optional OpenTelem
 |---|---|
 | `createLogger`, `loggerOptions` | Pino JSON logger: ISO time, `service` field, text levels, and **redaction** of secrets (`REDACT_PATHS`: passwords, tokens, API keys, `authorization`/`cookie` headers, …) |
 | `httpLoggerOptions` | pino-http options (used through `nestjs-pino`): one "request completed" line per request, `requestId` on every line, 4xx → `warn`, 5xx → `error`, probe and `/metrics` paths not logged |
-| `resolveRequestId`, `genRequestId` | Reuses a well-formed incoming `x-request-id` (8–128 chars of `A-Z a-z 0-9 . _ : -`), otherwise creates a UUID; echoes it in the response header |
+| `genRequestId`, `newRequestId`, `clientRequestId` | Creates a `req_…` TypeID per request and returns it in `Centrava-Request-Id`; a well-formed client `X-Request-Id` (8–128 chars of `A-Z a-z 0-9 . _ : -`) is echoed back and logged as `clientRequestId`, never used as our ID |
 | `createMetricsRegistry`, `startMetricsServer` | Prometheus registry with default process metrics, `centrava_` prefix and a `service` label; a tiny server that serves only `GET /metrics` |
 | `startTracing` | OpenTelemetry traces over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; does nothing (and loads nothing) when it is not |
 

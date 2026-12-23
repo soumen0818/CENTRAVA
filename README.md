@@ -166,7 +166,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
 | **P4** | Indexer | ✅ Done |
-| **P5** | API | Planned |
+| **P5** | API | 🚧 In progress (P5-T01 done) |
 | **P6** | Webhooks and event log | Planned |
 | **P7** | Dashboard | Planned |
 | **P8** | Reconciliation and exception workflows | Planned |
@@ -274,6 +274,7 @@ pnpm dev              # all five apps in watch mode
 |---|---|
 | Dashboard (placeholder) | http://localhost:3000 |
 | Docs site (placeholder) | http://localhost:3001 |
+| API reference (Scalar) | http://localhost:4000/v1/reference |
 | API health | http://localhost:4000/healthz |
 | API metrics (internal) | http://localhost:9464/metrics |
 | Stellar RPC (local network) | http://localhost:8000/rpc |

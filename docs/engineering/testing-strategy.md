@@ -13,6 +13,7 @@
 | **Integration (DB)** | Vitest + Testcontainers Postgres | repositories, migrations, RLS, constraints, TX1/TX2 processing, outbox | every PR |
 | **Integration (chain)** | Stellar quickstart local network + real SAC transfers | codec ↔ chain agreement, indexer end-to-end | every PR (`contracts` / `stellar` / `indexer` paths) and nightly |
 | **API e2e** | Vitest + supertest against a booted Nest app + Postgres | endpoints, auth, permissions, errors, idempotency, cross-tenant suite | every PR |
+| **API contract** | Vitest + `@seriousme/openapi-schema-validator` | `openapi.json` is valid OpenAPI 3.1 and matches the code; request objects are strict; every handler has a contract and every contract is mounted (route-table meta-test) | every commit; CI step "API contract files are up to date" |
 | **Contract (Rust)** | `cargo test`, proptest, cargo-fuzz (nightly) | vault | every PR touching `contracts/` |
 | **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (smoke), nightly (full) |
 | **Testnet smoke** | scripted | deploy vault → transfer → webhook | nightly + before release |

@@ -9,6 +9,7 @@ interface LogLine {
   level: string;
   msg: string;
   requestId?: string;
+  clientRequestId?: string;
   req?: { headers: Record<string, string | undefined> };
 }
 
@@ -43,10 +44,18 @@ async function logRequest(path: string, headers: Record<string, string> = {}): P
 }
 
 describe("httpLoggerOptions", () => {
-  it("adds the request ID to every log line of the request", async () => {
-    const logs = await logRequest("/v1/things", { "x-request-id": "req-abcdef-123" });
+  it("adds our request ID and the client's ID to every log line of the request", async () => {
+    const logs = await logRequest("/v1/things", { "x-request-id": "client-abcdef-123" });
     expect(logs.length).toBe(2);
-    for (const line of logs) expect(line.requestId).toBe("req-abcdef-123");
+    const ids = new Set(logs.map((line) => line.requestId));
+    expect(ids.size).toBe(1);
+    expect([...ids][0]).toMatch(/^req_[0-9a-z]{26}$/);
+    for (const line of logs) expect(line.clientRequestId).toBe("client-abcdef-123");
+  });
+
+  it("omits clientRequestId when the client sent none or a malformed one", async () => {
+    const logs = await logRequest("/v1/things", { "x-request-id": "bad id" });
+    for (const line of logs) expect(line).not.toHaveProperty("clientRequestId");
   });
 
   it("redacts credentials in request headers", async () => {

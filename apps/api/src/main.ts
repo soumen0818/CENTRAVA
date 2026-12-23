@@ -1,16 +1,20 @@
 import "reflect-metadata";
 import { type Registry, startMetricsServer, startTracing } from "@centrava/observability";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
-import { configureApp } from "./bootstrap.js";
+import { APP_OPTIONS, configureApp } from "./bootstrap.js";
 import { loadApiEnv } from "./config/env.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
 
 const env = loadApiEnv();
 const tracing = await startTracing({ serviceName: "api", otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT });
-const app = await NestFactory.create(AppModule.register(env), { bufferLogs: true });
+const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env), {
+  ...APP_OPTIONS,
+  bufferLogs: true,
+});
 app.useLogger(app.get(Logger));
 configureApp(app);
 

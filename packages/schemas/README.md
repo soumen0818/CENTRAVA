@@ -1,17 +1,39 @@
 # @centrava/schemas
 
-Zod API contracts and the error catalogue; source of openapi.json.
+The API contract: Zod route contracts, the error catalogue, and the OpenAPI document generated from
+them ([ADR-0011](../../docs/decisions/0011-rest-api-zod-code-first-openapi.md)).
 
 | | |
 |---|---|
-| **Status** | Skeleton (Phase 1). Implemented in **P5** ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | In use since P5-T01. Routes are added with each P5 task. |
 | **May import** | core ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
+
+## What is here
+
+| Path | What it holds |
+|---|---|
+| `src/contract/route.ts` | `defineRoute()`: one endpoint described once (method, path, request and response schemas, error codes); `RouteInput` / `RouteOutput` types for handlers |
+| `src/routes/` | every route of the public API; `ROUTES` is the list the server must mount and the document lists |
+| `src/errors/catalogue.ts` | every error `code` with its HTTP status, title and description |
+| `src/errors/problem.ts` | the RFC 9457 problem document schema and field error codes |
+| `src/errors/field-errors.ts` | Zod issues → stable field errors (never echoing rejected values) |
+| `src/openapi/document.ts` | builds the OpenAPI 3.1 document with `zod-openapi` |
+| `openapi.json` | the generated document (committed) |
+
+## Adding an endpoint
+
+1. Write the contract with `defineRoute` in `src/routes/<area>.ts`. Request objects must be
+   `z.strictObject` (a test walks every contract). Give fields descriptions and examples.
+2. Add it to `ROUTES` (and its tag to `ROUTE_TAGS` if new).
+3. In `apps/api`, mount the handler with `@Route(contract)` and read input with `@Input()`.
+4. Run `pnpm api:contract` and commit `openapi.json` and `docs/api/errors.md`.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `pnpm build` | compiles `src/` to `dist/` (ESM + type declarations) |
+| `pnpm contract` | writes `openapi.json` and `docs/api/errors.md` (root: `pnpm api:contract`); `--check` fails if they are out of date |
 | `pnpm typecheck` | type-checks sources and tests |
-| `pnpm test` | runs unit tests with Vitest |
+| `pnpm test` | unit tests, including validation against the official OpenAPI 3.1 schema and a check that `openapi.json` is current |

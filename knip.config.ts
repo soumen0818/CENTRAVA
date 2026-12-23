@@ -24,6 +24,11 @@ const config: KnipConfig = {
       entry: ["src/*/index.ts", "src/cli/*.ts"],
       project: ["src/**/*.ts", "test/**/*.ts"],
     },
+    "packages/schemas": {
+      // src/cli/generate-contract.ts is run by `pnpm api:contract` (and CI with --check).
+      entry: ["src/index.ts", "src/cli/*.ts"],
+      project: ["src/**/*.ts"],
+    },
     "packages/config": {
       entry: ["vitest/*.js"],
     },

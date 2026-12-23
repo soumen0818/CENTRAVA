@@ -9,5 +9,11 @@ export {
   type Registry,
   startMetricsServer,
 } from "./metrics.js";
-export { genRequestId, REQUEST_ID_HEADER, resolveRequestId } from "./request-id.js";
+export {
+  CLIENT_REQUEST_ID_HEADER,
+  clientRequestId,
+  genRequestId,
+  newRequestId,
+  REQUEST_ID_HEADER,
+} from "./request-id.js";
 export { startTracing, type TracingConfig, type TracingHandle } from "./tracing.js";

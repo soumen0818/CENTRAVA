@@ -27,6 +27,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # The committed OpenAPI document and error catalogue page must match the code (ADR-0011).
+      - name: API contract files are up to date
+        run: pnpm --filter @centrava/schemas contract --check
       # Builds, packs and checks the publishable @centrava/stellar tarball (installs it into an empty
       # project with npm, scripts disabled). Publishes nothing.
       - run: pnpm stellar:pack

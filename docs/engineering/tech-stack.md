@@ -33,9 +33,10 @@
 | Concern | Choice | Version | Why |
 |---|---|---|---|
 | API framework | **NestJS** (Express adapter), CLI 12.0.15 | **12.6.3** (12.7.0 was < 24 h old at install) | modules, DI, guards, interceptors: structure for a growing infrastructure codebase (spec §10.1). Express adapter for maximum ecosystem compatibility (Better Auth handler, raw-body webhooks). |
-| Validation / contracts | **Zod 4** + `nestjs-zod` | 4.6.7 / 5.6.0 | one schema → runtime validation, TS types, OpenAPI (ADR-0011). We use Zod instead of class-validator, so there is one validation system everywhere. |
-| OpenAPI generation | `@nestjs/swagger` + `nestjs-zod` integration (fallback: `zod-openapi` 6.0.3) | 12.1.3 | code-first OpenAPI 3.1, committed and diffed in CI |
-| API reference UI | Scalar (`@scalar/nestjs-api-reference`) | 1.2.49 | modern, readable reference; also embedded in the docs site |
+| Validation / contracts | **Zod 4** + our own `@Route(contract)` decorator and validation interceptor | 4.6.7 | one schema → runtime validation, TS types, OpenAPI (ADR-0011). We use Zod instead of class-validator, so there is one validation system everywhere. `nestjs-zod` 5.6.0 supports only NestJS 10–11 (V58), so the API reads route contracts from `packages/schemas` itself (about 150 lines). |
+| OpenAPI generation | `zod-openapi` | 6.0.3 | code-first OpenAPI 3.1 from the route contracts, committed (`packages/schemas/openapi.json`) and checked in CI. `@nestjs/swagger` is not used: it is built around class metadata. Test-only: `@seriousme/openapi-schema-validator` 2.12.0 checks the document against the official OpenAPI 3.1 schema |
+| API reference UI | Scalar (`@scalar/api-reference` standalone build, served from jsDelivr) | 1.89.0 | modern, readable reference at `/v1/reference`. Pinned to one version with Subresource Integrity, telemetry and the AI agent off, and a page policy that allows network requests only to the API itself (V58). No npm dependency. |
+| HTTP security headers | `helmet` | 9.0.0 | standard headers; the API's Content-Security-Policy denies everything (JSON responses) |
 | Auth | **Better Auth** (+ organization, two-factor plugins) | 1.7.30 | open-source, self-hosted, stores data in our Postgres (ADR-0009) |
 | Database | **PostgreSQL** | min 17; develop on 18 (Docker `postgres:18`); 19 exists, adopt later | proven, relational, strong constraints, RLS (ADR-0006) |
 | ORM / migrations | **Drizzle ORM** + drizzle-kit | 0.45.4 / 0.31.11 | SQL-like, explicit schema control; raw SQL migrations for triggers, RLS and constraints (spec §12.2). Stable 0.45 line chosen over the 1.0 release candidates; migrations run through our guarded runner (V29) |

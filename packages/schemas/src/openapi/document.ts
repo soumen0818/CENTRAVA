@@ -1,0 +1,121 @@
+// Builds the OpenAPI 3.1 document from the route contracts (ADR-0011). The result is committed as
+// `packages/schemas/openapi.json`, served by the API at `/v1/openapi.json`, and checked in CI so the
+// committed file can never drift from the code.
+import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiResponsesObject } from "zod-openapi";
+import { type RouteContract, routeErrorCodes } from "../contract/route.js";
+import { ERROR_CATALOGUE, type ErrorCode } from "../errors/catalogue.js";
+import { PROBLEM_CONTENT_TYPE, ProblemSchema } from "../errors/problem.js";
+import { ROUTE_TAGS, ROUTES } from "../routes/index.js";
+
+/** Version of the API contract (not of the software). `/v1` stays until a breaking change. */
+export const API_CONTRACT_VERSION = "0.1.0";
+
+export type OpenApiDocument = ReturnType<typeof createDocument>;
+
+const REQUEST_ID_HEADER_REF = { $ref: "#/components/headers/RequestId" } as const;
+
+const DESCRIPTION = [
+  "Centrava attributes incoming Stellar deposits to your customers, books them in a double-entry ledger and reconciles the ledger with the chain.",
+  "",
+  "**Status:** pre-release and testnet only. Do not use it with real funds.",
+  "",
+  '- Amounts are strings of raw integer units (`"amount": "1250000000"`), never JSON numbers.',
+  "- Errors are RFC 9457 problem documents (`application/problem+json`) with a stable `code`; see the error catalogue.",
+  "- Every response has a `Centrava-Request-Id` header. Quote it when you report a problem.",
+].join("\n");
+
+/** One response per error status; the description lists the codes so the reference shows them. */
+function errorResponses(codes: readonly ErrorCode[]): ZodOpenApiResponsesObject {
+  const byStatus = new Map<number, ErrorCode[]>();
+  for (const code of codes) {
+    const status = ERROR_CATALOGUE[code].status;
+    byStatus.set(status, [...(byStatus.get(status) ?? []), code]);
+  }
+  const responses: ZodOpenApiResponsesObject = {};
+  for (const [status, statusCodes] of [...byStatus].sort(([a], [b]) => a - b)) {
+    const list = statusCodes.map((code) => `\`${code}\`: ${ERROR_CATALOGUE[code].title}`).join("; ");
+    responses[`${status}` as `4${string}`] = {
+      description: list,
+      headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF },
+      content: { [PROBLEM_CONTENT_TYPE]: { schema: ProblemSchema } },
+    };
+  }
+  return responses;
+}
+
+function operation(route: RouteContract): ZodOpenApiOperationObject {
+  const { request, response } = route;
+  const success = {
+    description: response.description,
+    headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF },
+    ...(response.schema === undefined ? {} : { content: { "application/json": { schema: response.schema } } }),
+  };
+  return {
+    operationId: route.operationId,
+    summary: route.summary,
+    ...(route.description === undefined ? {} : { description: route.description }),
+    tags: [route.tag],
+    ...(request?.params === undefined && request?.query === undefined
+      ? {}
+      : {
+          requestParams: {
+            ...(request.params === undefined ? {} : { path: request.params }),
+            ...(request.query === undefined ? {} : { query: request.query }),
+          },
+        }),
+    ...(request?.body === undefined
+      ? {}
+      : { requestBody: { required: true, content: { "application/json": { schema: request.body } } } }),
+    responses: { [`${response.status}`]: success, ...errorResponses(routeErrorCodes(route)) },
+  };
+}
+
+export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES): OpenApiDocument {
+  const paths: Record<string, Record<string, ZodOpenApiOperationObject>> = {};
+  for (const route of routes) {
+    const item = paths[route.path] ?? {};
+    paths[route.path] = item;
+    if (item[route.method] !== undefined) {
+      throw new Error(`duplicate route ${route.method.toUpperCase()} ${route.path}`);
+    }
+    item[route.method] = operation(route);
+  }
+  const operationIds = routes.map((route) => route.operationId);
+  const duplicate = operationIds.find((id, index) => operationIds.indexOf(id) !== index);
+  if (duplicate !== undefined) throw new Error(`duplicate operationId ${duplicate}`);
+
+  return createDocument(
+    {
+      openapi: "3.1.1",
+      info: {
+        title: "Centrava API",
+        version: API_CONTRACT_VERSION,
+        description: DESCRIPTION,
+        license: { name: "AGPL-3.0-only", identifier: "AGPL-3.0-only" },
+      },
+      // Relative: the document is served by the API itself, so "try it" calls the same server.
+      servers: [{ url: "/", description: "This server" }],
+      tags: [...ROUTE_TAGS],
+      paths,
+      components: {
+        headers: {
+          RequestId: {
+            description: "Unique ID of this request (`req_…`). Also in the logs and in error documents.",
+            schema: { type: "string", examples: ["req_01jfzq3v8se6fa5gq2k1v0m3xd"] },
+          },
+        },
+      },
+    },
+    {
+      override: ({ zodSchema, jsonSchema, io }) => {
+        // Responses may gain fields without a new API version, so response objects must not say
+        // `additionalProperties: false` (strict generated clients would reject the new fields).
+        // Request objects are strict on purpose and keep it.
+        const def = zodSchema._zod.def;
+        if (io === "output" && def.type === "object" && def.catchall === undefined) {
+          delete jsonSchema.additionalProperties;
+        }
+      },
+    },
+  );
+}

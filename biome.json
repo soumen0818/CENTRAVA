@@ -18,6 +18,7 @@
       "!**/next-env.d.ts",
       "!pnpm-lock.yaml",
       "!packages/db/migrations/meta",
+      "!packages/schemas/openapi.json",
       "!spikes/**/fixtures"
     ]
   },

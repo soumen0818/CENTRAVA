@@ -356,10 +356,30 @@ order and skips what has not changed (caching).
 ### OpenAPI (code-first)
 **What:** a standard, machine-readable description of our API. "Code-first" means we generate it
 from the same Zod schemas that validate requests, so the docs can never drift from reality.
+**In our code:** each endpoint is one *route contract* (`defineRoute` in `packages/schemas`):
+method, path, input and output schemas, and the errors it can return. The API mounts the handler
+with `@Route(contract)`, validates every request against it, and sends every response through the
+output schema (fields that are not listed are dropped, so a private column cannot leak).
+`pnpm api:contract` writes `openapi.json` from the same contracts, and the page at
+`/v1/reference` shows it. A test checks that what the server mounts and what the document lists
+are exactly the same set.
 
 ### RFC 9457 Problem Details
 **What:** a standard JSON shape for API errors (`type`, `title`, `status`, `detail`, plus our
 `code`). Clients get consistent, predictable errors.
+**Example:** sending `{"amout": "5"}` (a typo) returns `400` with `"code": "unknown_parameter"` and
+`errors: [{ "field": "body.amout", "code": "unknown_field" }]`. We never ignore unknown input,
+because a silently ignored typo could change what a payment request does. Every code is listed in
+[`docs/api/errors.md`](../api/errors.md), generated from the catalogue.
+
+### Security headers, CSP and Subresource Integrity
+**Security headers** tell the browser what a response may do. Our API's
+**Content-Security-Policy** (CSP) is `default-src 'none'`: a JSON response may load and run
+nothing, so even a bug that put HTML into a response could not run a script.
+**Subresource Integrity** (SRI): the reference page loads Scalar from a CDN with
+`integrity="sha384-…"`, the hash of the exact file. If the CDN ever served a different file
+(hacked or changed), the browser would refuse to run it. The page's own CSP also allows network
+requests only to our API, so the page cannot send anything to a third party.
 
 ### TypeID + UUIDv7
 **What:** IDs like `cus_01jfz6c3…`. The prefix says what the ID is, and the UUIDv7 inside is
@@ -410,8 +430,10 @@ as it grows. `pnpm lint` fails if a rule is broken.
 **Structured log:** one JSON object per line (`{"level":"warn","service":"api","requestId":…}`)
 instead of free text, so tools can search and filter it. Secrets such as `authorization` headers
 are replaced with `[REDACTED]` before they are written.
-**Request ID:** a unique label for one HTTP request, returned in the `x-request-id` header and
-added to every log line of that request, so you can follow one request through the logs.
+**Request ID:** a unique label for one HTTP request (`req_01jf…`), returned in the
+`Centrava-Request-Id` header, put in every error document, and added to every log line of that
+request, so you can follow one request through the logs. A client may send its own `X-Request-Id`;
+we echo it and log it as `clientRequestId`, but never use it as our ID (it could be forged).
 **Metrics:** numbers that are counted all the time (memory, request count, later "deposits
 processed"). Prometheus reads them from `/metrics`. The API serves them on a separate internal
 port (9464) so the public never sees them.
