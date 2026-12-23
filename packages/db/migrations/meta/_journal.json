@@ -155,6 +155,13 @@
       "when": 1798050006265,
       "tag": "0021_movement-evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798051488311,
+      "tag": "0022_indexer-status",
+      "breakpoints": true
     }
   ]
 }

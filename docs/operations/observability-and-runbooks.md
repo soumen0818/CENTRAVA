@@ -64,8 +64,9 @@ Each runbook: **Symptoms → Impact → Diagnosis → Mitigation → Resolution 
 - **Mitigation:** do **not** move the cursor forward. Try an RPC provider with longer retention
   for the missing range.
 - **Resolution:** run a backfill stream for `[cursor_ledger, oldestLedger]` (Beta tooling; MVP:
-  manual via archive provider) → reconcile affected destinations → resolve the exception with
-  notes.
+  manual via archive provider) → `pnpm db:resume-stream` (audited; keeps the cursor) → reconcile
+  affected destinations → resolve the exception with notes. `GET /v1/indexer/status` shows
+  tenants `halted` with `halt_reason: "gap"` until the stream runs again.
 - **Follow-up:** post-incident review; check headroom alerts fired as expected.
 
 ### RB-02 Indexer lag high

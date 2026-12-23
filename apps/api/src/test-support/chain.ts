@@ -25,6 +25,10 @@ export class FakeChainReader implements ChainReader {
     this.contracts.set(address, { kind: "stellar_asset", wasmHash: null });
   }
 
+  async readLatestLedger(): Promise<number | null> {
+    return this.unreachable ? null : this.latestLedger;
+  }
+
   async probeContract(contractId: string): Promise<ContractProbe> {
     this.probes.push(contractId);
     if (this.unreachable) {

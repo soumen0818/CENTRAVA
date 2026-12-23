@@ -28,7 +28,7 @@ import {
   type JournalEntryDraft,
 } from "@centrava/ledger";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { openException } from "../exceptions.js";
+import { type ExceptionToOpen, exceptionSubject, type OpenedException, openException } from "../exceptions.js";
 import { environmentOf, PLATFORM_ORGANIZATION_ID } from "../indexer/halt.js";
 import type { NetworkId } from "../indexer/streams.js";
 import { postJournalEntry } from "../ledger.js";
@@ -646,7 +646,7 @@ async function recordDeposit(
     return;
   }
   await insertOutbox(tx, tenant, "deposit.unmatched", depositId, object);
-  const exception = await openException(tx, {
+  const toOpen: ExceptionToOpen = {
     ...tenant,
     type: "unmatched_deposit",
     severity: "warning",
@@ -664,8 +664,9 @@ async function recordDeposit(
     },
     dedupeKey: `unmatched_deposit:${depositId}`,
     subject: { type: "deposit", id: depositId },
-  });
-  await announceException(tx, tenant, exception, "unmatched_deposit", "warning", object.id);
+  };
+  const exception = await openException(tx, toOpen);
+  await announceException(tx, tenant, exception, toOpen);
   tally.exceptions++;
 }
 
@@ -744,7 +745,7 @@ async function recordOutflow(
 
   // The issuer took tokens back: the business did not act, so a person must look (ledger §6.4).
   if (movement.kind === "clawback") {
-    const exception = await openException(tx, {
+    const toOpen: ExceptionToOpen = {
       ...tenant,
       type: "clawback",
       severity: "critical",
@@ -759,8 +760,9 @@ async function recordOutflow(
       },
       dedupeKey: `clawback:${outflowId}`,
       subject: { type: "outflow", id: outflowId },
-    });
-    await announceException(tx, tenant, exception, "clawback", "critical", object.id);
+    };
+    const exception = await openException(tx, toOpen);
+    await announceException(tx, tenant, exception, toOpen);
     tally.exceptions++;
   }
 }
@@ -779,7 +781,7 @@ async function reportUnsupportedAsset(
   tally: Tally,
 ): Promise<void> {
   const tenant: TenantPrincipal = { orgId: destination.orgId, environment: destination.environment };
-  const exception = await openException(tx, {
+  const toOpen: ExceptionToOpen = {
     ...tenant,
     type: "unsupported_asset",
     severity: "warning",
@@ -796,8 +798,9 @@ async function reportUnsupportedAsset(
     },
     dedupeKey: `unsupported_asset:${destination.id}:${row.contractId}`,
     subject: { type: "chain_event", id: row.id },
-  });
-  await announceException(tx, tenant, exception, "unsupported_asset", "warning", null);
+  };
+  const exception = await openException(tx, toOpen);
+  await announceException(tx, tenant, exception, toOpen);
   tally.exceptions++;
 }
 
@@ -828,23 +831,30 @@ async function insertOutbox(
   });
 }
 
-/** `exception.opened`, for a tenant's newly opened exception only (an update is not news). */
+/**
+ * `exception.opened`, for a tenant's newly opened exception only (an update is not news). The
+ * object is the API's Exception (webhooks.md §3), without the `trail` expansion.
+ */
 async function announceException(
   tx: Tx,
   tenant: TenantPrincipal,
-  exception: { readonly id: string; readonly inserted: boolean },
-  type: string,
-  severity: string,
-  subject: string | null,
+  exception: OpenedException,
+  opened: ExceptionToOpen,
 ): Promise<void> {
   if (!exception.inserted) return;
   await insertOutbox(tx, tenant, "exception.opened", exception.id, {
     id: toPublicId("exc", exception.id as Uuid),
     object: "exception",
-    type,
-    severity,
+    environment: tenant.environment,
+    type: opened.type,
+    severity: opened.severity,
     status: "open",
-    subject,
+    title: opened.title,
+    subject: opened.subject === undefined ? null : exceptionSubject(opened.subject.type, opened.subject.id),
+    details: opened.details,
+    opened_at: exception.openedAt.toISOString(),
+    resolved_at: null,
+    resolution_note: null,
   });
 }
 
@@ -929,7 +939,7 @@ async function reportDivergence(
   const tenant: TenantPrincipal = { orgId: stored.orgId, environment: stored.environment };
   const prefix = stored.kind === "deposit" ? "dep" : "out";
   const publicId = toPublicId(prefix, stored.id as Uuid);
-  const exception = await openException(tx, {
+  const toOpen: ExceptionToOpen = {
     ...tenant,
     type: "replay_divergence",
     severity: "critical",
@@ -953,8 +963,9 @@ async function reportDivergence(
     },
     dedupeKey: `replay_divergence:${stored.id}`,
     subject: { type: stored.kind, id: stored.id },
-  });
-  await announceException(tx, tenant, exception, "replay_divergence", "critical", publicId);
+  };
+  const exception = await openException(tx, toOpen);
+  await announceException(tx, tenant, exception, toOpen);
   tally.divergences++;
   tally.exceptions++;
 }

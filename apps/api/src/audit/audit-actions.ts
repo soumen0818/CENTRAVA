@@ -28,9 +28,9 @@ export const AUDIT_ACTIONS = {
   "outflow.classified": "Beta",
   "ledger.adjustment_created": "Beta",
   "reconciliation.run_started": "P8-T03",
-  "exception.status_changed": "P5-T11",
+  "exception.status_changed": "recorded",
   "indexer.replay_requested": "recorded",
-  "indexer.stream_resumed": "P5-T11",
+  "indexer.stream_resumed": "recorded",
 } as const satisfies Record<string, "recorded" | `P${number}-T${number}` | "P12" | "Beta">;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

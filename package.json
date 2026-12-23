@@ -25,6 +25,7 @@
     "db:migrate": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db migrate",
     "db:seed": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db seed",
     "db:replay": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db replay",
+    "db:resume-stream": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db resume-stream",
     "db:generate": "pnpm --filter @centrava/db generate",
     "db:new-migration": "pnpm --filter @centrava/db new-migration",
     "api:contract": "turbo run build --filter=@centrava/schemas --output-logs=errors-only && pnpm --filter @centrava/schemas contract",

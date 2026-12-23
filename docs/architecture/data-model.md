@@ -278,6 +278,15 @@ and at most 15 minutes old, derives the address's topic in SQL (`stellar_address
 stored events from `watch_from_ledger` on name it, records one replay of that range (verification
 log O15).
 
+`GET /v1/indexer/status` (P5-T11) reads `indexer_status(network)` (migration 0022, SECURITY
+DEFINER, granted to the API and read-only roles). It returns one aggregate row for the network's
+current epoch and never a stream ID or address: the number of live streams that watch at least
+one destination, their worst status (`halted_reset` > `halted_gap` > `halted_error` > `paused` >
+`running`), their lowest cursor ledger (null while any of them has read nothing), the count of
+`pending` chain events and the newest `updated_at`. Streams that watch nothing are ignored. A
+stream is set back to `running` only by the operator command `pnpm db:resume-stream`, which runs
+as the indexer role and writes an `indexer.stream_resumed` audit row (platform organization).
+
 ### 4.5 Deposits and outflows
 
 ```
@@ -406,6 +415,12 @@ exception_events                        -- append-only trail (immutable trigger)
 The dedupe index lets the indexer report the same problem many times while only one exception
 stays open; once it is resolved or dismissed, a new occurrence opens a new exception. Exceptions are
 opened by the indexer and worker; the API can change only `status` and the resolution columns.
+
+The API (P5-T11) reads both tables under RLS. `PATCH /v1/exceptions/{id}` locks the row, changes
+the status (closing sets `resolved_at`, `resolved_by` (user or API key ID; the trail row tells
+which) and `resolution_note`), adds a `status_changed` or `commented` trail row, records the
+`exception.status_changed` audit entry and, on closing, stores `exception.resolved` in the outbox,
+all in one transaction. A closed exception keeps its status; notes can still be added.
 
 Platform-level exceptions (indexer gap or reset, which affect all tenants on a network) are
 stored with `org_id = <platform org>` and fanned out as notices to the affected organizations.

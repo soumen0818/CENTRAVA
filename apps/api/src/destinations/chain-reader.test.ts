@@ -60,6 +60,20 @@ describe("RpcChainReader", () => {
     const reader = new RpcChainReader(config, () => client({ fails: true }, []));
     await expect(reader.probeContract(CONTRACT)).rejects.toMatchObject({ code: "service_unavailable" });
   });
+
+  it("reads the latest ledger alone, with the same fallback, and null when no server answers", async () => {
+    const calls: string[] = [];
+    const reader = new RpcChainReader(config, (url) =>
+      client(url.startsWith("https://primary") ? { fails: true } : { ledger: 91 }, calls),
+    );
+    expect(await reader.readLatestLedger()).toBe(91);
+    expect(calls).toEqual(["getNetwork", "getNetwork", "getLatestLedger"]);
+    expect(await new RpcChainReader(config, () => client({ fails: true }, [])).readLatestLedger()).toBeNull();
+    const wrongNetwork = new RpcChainReader(config, () =>
+      client({ passphrase: "Public Global Stellar Network ; September 2015" }, []),
+    );
+    expect(await wrongNetwork.readLatestLedger()).toBeNull();
+  });
 });
 
 describe("networkOf", () => {

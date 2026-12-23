@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10) done; exceptions, events and indexer status follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11) done; members and invitations follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -119,6 +119,18 @@ Breached passwords are refused at sign-up, change and reset (`src/auth/password-
 
 A route-table test checks that every handler has a contract (or a stated reason not to, like the
 HTML reference page) and that every contract in `ROUTES` is mounted once.
+
+## Operations resources (`src/exceptions`, `src/events`, `src/indexer`)
+
+- **Exceptions:** list and read (with `expand[]=trail`), and `PATCH` a status and/or a note.
+  The row is locked; the trail row, the audit entry (`exception.status_changed`) and, when it
+  closes, the `exception.resolved` event are written in the same transaction. Closed is final
+  (`409 exception_closed`); notes are still allowed.
+- **Event log:** the tenant's outbox events in the webhook envelope (`object: "event"`), for
+  polling and filling webhook gaps.
+- **Indexer status:** the network-wide aggregate from `indexer_status()` plus the RPC's latest
+  ledger (`ChainReader.readLatestLedger`, cached 5 s so polling cannot multiply RPC calls).
+  Resuming a stream is not an API action: see `pnpm db:resume-stream`.
 
 ## Scripts
 

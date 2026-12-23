@@ -35,9 +35,9 @@
 | `GET` | `/v1/ledger/entries` · `/v1/ledger/entries/{id}` | `ledger:read` | ✅ | journal entries with postings; filters `type`, `deposit`, `outflow`, ranges |
 | `POST` | `/v1/reconciliation-runs` | `reconciliation:run` | ✅ | |
 | `GET` | `/v1/reconciliation-runs` · `/{id}` | `reconciliation:read` | ✅ | items inline |
-| `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | |
-| `PATCH` | `/v1/exceptions/{id}` | `exceptions:write` | ✅ | status + note |
-| `GET` | `/v1/events` · `/{id}` | `events:read` | ✅ | event log |
+| `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | filters `status` (repeatable), `type`, `severity`, `deposit`, `outflow`, `opened[gte\|lt]`; `expand[]=trail` |
+| `PATCH` | `/v1/exceptions/{id}` | `exceptions:write` | ✅ | `status` and/or `note`; a note is required to resolve or dismiss; closed is final (`409 exception_closed`), notes still allowed; status changes audited |
+| `GET` | `/v1/events` · `/{id}` | `events:read` | ✅ | event log (what webhooks send, kept for polling and gap-filling); filters `type` (repeatable), `created[gte\|lt]` |
 | `POST` | `/v1/webhook-endpoints` | `webhooks:write` | ✅ | returns secret once |
 | `GET` | `/v1/webhook-endpoints` · `/{id}` | `webhooks:read` | ✅ | |
 | `PATCH` · `DELETE` | `/v1/webhook-endpoints/{id}` | `webhooks:write` | ✅ | |
@@ -49,7 +49,7 @@
 | `GET` | `/v1/api-keys` | `api_keys:read` | ✅ | metadata only |
 | `POST` | `/v1/api-keys/{id}/revoke` | `api_keys:write` | ✅ | session only |
 | `GET` | `/v1/audit-logs` | `audit:read` | ✅ | session only |
-| `GET` | `/v1/indexer/status` | `indexer:read` | ✅ | lag per network (platform-level, read-only) |
+| `GET` | `/v1/indexer/status` | `indexer:read` | ✅ | the environment's network: status, halt reason, lag in ledgers (platform-level, read-only; resuming a stream is the operator command `pnpm db:resume-stream`) |
 | `POST` | `/v1/indexer/replays` | `indexer:replay` | S | platform operators (MVP) |
 
 Member, invitation and session endpoints are served by Better Auth under `/v1/auth/*`, and
@@ -199,11 +199,39 @@ postings up to and including that ledger count. Both lists are unpaginated.
 
 ### Exception
 ```json
-{ "id": "exc_…", "object": "exception", "type": "unmatched_deposit", "severity": "warning",
-  "status": "open", "title": "Deposit with unknown routing id",
+{ "id": "exc_…", "object": "exception", "environment": "testnet", "type": "unmatched_deposit",
+  "severity": "warning", "status": "resolved", "title": "Deposit with unknown routing id",
   "subject": { "type": "deposit", "id": "dep_…" }, "details": { "routing_id": "1002" },
-  "opened_at": "…", "resolved_at": null, "trail": [ … ] }
+  "opened_at": "…", "resolved_at": "…", "resolution_note": "Refunded on chain.",
+  "trail": [
+    { "action": "opened", "status": null, "note": null, "actor": { "type": "system", "id": null }, "created_at": "…" },
+    { "action": "status_changed", "status": "resolved", "note": "Refunded on chain.",
+      "actor": { "type": "user", "id": "usr_…" }, "created_at": "…" } ] }
 ```
+Statuses: `open` → `investigating` → `resolved` or `dismissed` (any order between the first two;
+the last two are final). `subject` is a `deposit`, an `outflow`, a `chain_event` or `null`.
+`trail` appears only with `expand[]=trail`; it is the same object as `data.object` of
+`exception.opened` and `exception.resolved`, without the trail. `PATCH` is not idempotent (it
+takes no `Idempotency-Key`): repeating a status change is harmless, repeating a note adds it twice.
+
+### Event (event log)
+```json
+{ "id": "evt_…", "object": "event", "type": "exception.resolved", "api_version": "2026-12-15",
+  "created_at": "…", "environment": "testnet", "data": { "object": { "id": "exc_…", "object": "exception", … } } }
+```
+The envelope webhooks deliver (ADR-0010). `data.object` is the snapshot taken when the event
+happened; read the resource for its current state.
+
+### Indexer status
+```json
+{ "object": "indexer_status", "network": "stellar:testnet", "status": "ok", "halt_reason": null,
+  "latest_ledger": 1234610, "processed_ledger": 1234607, "lag_ledgers": 3,
+  "pending_events": 0, "updated_at": "…" }
+```
+`status`: `ok`, `behind` (more than 60 ledgers, about five minutes), `halted` (`halt_reason`
+`gap`, `reset` or `error`), `paused`, `idle` (no destination watched yet) or `unknown` (no RPC
+answer, or nothing read yet). It covers all streams of the network that watch destinations, so
+it reports the slowest one and the worst state; it never names other tenants' destinations.
 
 ### API key (creation response, the only time `secret` appears)
 ```json

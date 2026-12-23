@@ -49,6 +49,18 @@
       "description": "The double-entry ledger: journal entries with their postings, and balances summed from postings. Read-only; amounts are raw integer units as strings."
     },
     {
+      "name": "Exceptions",
+      "description": "Problems a person must look at (an unmatched deposit, a clawback, a reconciliation difference), with their resolution trail."
+    },
+    {
+      "name": "Events",
+      "description": "The event log: every event your webhooks are sent, kept for polling and catching up."
+    },
+    {
+      "name": "Indexer",
+      "description": "How far Centrava has read the network, for explaining a payment that has not shown up yet."
+    },
+    {
       "name": "API keys",
       "description": "Keys for server-to-server calls. Managed from the dashboard (a signed-in member), never with another key."
     },
@@ -4952,6 +4964,1245 @@
         }
       }
     },
+    "/v1/exceptions": {
+      "get": {
+        "operationId": "listExceptions",
+        "summary": "List exceptions",
+        "description": "Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work).",
+        "tags": [
+          "Exceptions"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "exceptions:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^exc_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "exc_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only exceptions with these statuses.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "investigating",
+                    "resolved",
+                    "dismissed"
+                  ]
+                },
+                {
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "investigating",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Only exceptions with these statuses."
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "Only exceptions of this type.",
+              "type": "string",
+              "enum": [
+                "unmatched_deposit",
+                "unsupported_asset",
+                "decode_failed",
+                "indexer_gap",
+                "indexer_reset",
+                "reconciliation_discrepancy",
+                "posting_failed",
+                "webhook_dead_letter",
+                "replay_divergence",
+                "clawback"
+              ]
+            },
+            "description": "Only exceptions of this type."
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "schema": {
+              "description": "Only exceptions of this severity.",
+              "type": "string",
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ]
+            },
+            "description": "Only exceptions of this severity."
+          },
+          {
+            "in": "query",
+            "name": "deposit",
+            "schema": {
+              "description": "Only exceptions about this deposit.",
+              "type": "string",
+              "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only exceptions about this deposit."
+          },
+          {
+            "in": "query",
+            "name": "outflow",
+            "schema": {
+              "description": "Only exceptions about this outflow.",
+              "type": "string",
+              "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only exceptions about this outflow."
+          },
+          {
+            "in": "query",
+            "name": "opened[gte]",
+            "schema": {
+              "description": "Only exceptions opened at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only exceptions opened at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "opened[lt]",
+            "schema": {
+              "description": "Only exceptions opened before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only exceptions opened before this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `trail`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "trail"
+                  ]
+                },
+                {
+                  "maxItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "trail"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `trail`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of exceptions.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/exceptions/{id}": {
+      "get": {
+        "operationId": "getException",
+        "summary": "Get an exception",
+        "tags": [
+          "Exceptions"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "exceptions:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^exc_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `exc_`.",
+              "examples": [
+                "exc_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `exc_`."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `trail`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "trail"
+                  ]
+                },
+                {
+                  "maxItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "trail"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `trail`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The exception.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exception"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateException",
+        "summary": "Change an exception's status or add a note",
+        "description": "Send `status` to move the exception (`open`, `investigating`, `resolved`, `dismissed`), `note` to add a note, or both. Resolving or dismissing needs a note, which becomes the resolution note; it is final and sends `exception.resolved`. A closed exception still takes notes. Every change is added to the trail, and status changes to the audit log. Not idempotent: a retried note is added twice.",
+        "tags": [
+          "Exceptions"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "exceptions:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^exc_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `exc_`.",
+              "examples": [
+                "exc_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `exc_`."
+          },
+          {
+            "in": "query",
+            "name": "expand[]",
+            "schema": {
+              "description": "Related objects to include: `trail`.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "trail"
+                  ]
+                },
+                {
+                  "maxItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "trail"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Related objects to include: `trail`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "investigating",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "Added to the trail. Required to resolve or dismiss. No secrets or personal data."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exception after the change.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exception"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`exception_closed`: Exception closed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "listEvents",
+        "summary": "List events",
+        "description": "Newest first, with stable pages. Repeat `type` for several. Events are never changed or deleted; poll with `created[gte]` to catch up.",
+        "tags": [
+          "Events"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "events:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "Only events of these types.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "deposit.credited",
+                    "deposit.unmatched",
+                    "outflow.detected",
+                    "reconciliation.completed",
+                    "exception.opened",
+                    "exception.resolved"
+                  ]
+                },
+                {
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "deposit.credited",
+                      "deposit.unmatched",
+                      "outflow.detected",
+                      "reconciliation.completed",
+                      "exception.opened",
+                      "exception.resolved"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Only events of these types."
+          },
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Only events created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only events created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only events created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only events created before this time (RFC 3339)."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of events.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{id}": {
+      "get": {
+        "operationId": "getEvent",
+        "summary": "Get an event",
+        "tags": [
+          "Events"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "events:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `evt_`.",
+              "examples": [
+                "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `evt_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/indexer/status": {
+      "get": {
+        "operationId": "getIndexerStatus",
+        "summary": "Get the indexer status",
+        "description": "For the network this environment uses. Deposits appear once their ledger is processed, so a `behind` or `halted` status explains a payment that has not shown up yet.",
+        "tags": [
+          "Indexer"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "indexer:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indexer status.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexerStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`environment_disabled`: Environment disabled; `permission_denied`: Permission denied; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/api-keys": {
       "post": {
         "operationId": "createApiKey",
@@ -5828,6 +7079,7 @@
               "destination_already_registered",
               "destination_archived",
               "destination_paused",
+              "exception_closed",
               "customer_archived",
               "payload_too_large",
               "unsupported_media_type",
@@ -7690,6 +8942,498 @@
           "next_cursor"
         ],
         "description": "A page of items, newest first."
+      },
+      "ExceptionList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Exception"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "Exception": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^exc_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `exc_`.",
+            "examples": [
+              "exc_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "exception"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "unmatched_deposit",
+              "unsupported_asset",
+              "decode_failed",
+              "indexer_gap",
+              "indexer_reset",
+              "reconciliation_discrepancy",
+              "posting_failed",
+              "webhook_dead_letter",
+              "replay_divergence",
+              "clawback"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "investigating",
+              "resolved",
+              "dismissed"
+            ],
+            "description": "`open` → `investigating` → `resolved` or `dismissed`. Closing (resolved, dismissed) is final; if the problem happens again, a new exception opens."
+          },
+          "title": {
+            "type": "string",
+            "examples": [
+              "Deposit of 5 USDC to Main vault could not be attributed (unknown_routing_id)"
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "deposit",
+                      "outflow",
+                      "chain_event"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "examples": [
+                      "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the exception is about; null for problems with no single record."
+          },
+          "details": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "Evidence for people (IDs, ledgers, amounts as strings). Its keys depend on `type`."
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolution_note": {
+            "description": "Why it was resolved or dismissed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trail": {
+            "description": "Only with `expand[]=trail`. Oldest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExceptionTrailEntry"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "type",
+          "severity",
+          "status",
+          "title",
+          "subject",
+          "details",
+          "opened_at",
+          "resolved_at",
+          "resolution_note"
+        ],
+        "description": "Something a person must look at, with its resolution trail."
+      },
+      "ExceptionTrailEntry": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "commented",
+              "status_changed",
+              "linked"
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "investigating",
+                  "resolved",
+                  "dismissed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new status, for `status_changed`."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "system",
+                  "user",
+                  "api_key"
+                ]
+              },
+              "id": {
+                "description": "`usr_…` or `key_…`; null for the system.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "description": "Who did it."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "status",
+          "note",
+          "actor",
+          "created_at"
+        ],
+        "description": "One step in an exception's history. Never changed."
+      },
+      "EventList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "Event": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `evt_`.",
+            "examples": [
+              "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "event"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "deposit.credited",
+              "deposit.unmatched",
+              "outflow.detected",
+              "reconciliation.completed",
+              "exception.opened",
+              "exception.resolved"
+            ]
+          },
+          "api_version": {
+            "type": "string",
+            "description": "The schema version of `data.object`.",
+            "examples": [
+              "2026-12-15"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "description": "A snapshot of the object at event time, in the API schema of `api_version` (Deposit, Outflow, Exception, …). Fetch the object again before acting on it."
+              }
+            },
+            "required": [
+              "object"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "type",
+          "api_version",
+          "created_at",
+          "environment",
+          "data"
+        ],
+        "description": "Something that happened. The same envelope is the body of the webhook for this event (`webhook-id` = `id`)."
+      },
+      "IndexerStatus": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "indexer_status"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "stellar:local",
+              "stellar:testnet",
+              "stellar:mainnet"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "behind",
+              "halted",
+              "paused",
+              "idle",
+              "unknown"
+            ],
+            "description": "`ok`: reading, at most 60 ledgers behind. `behind`: more than that; deposits show up late but none are lost. `halted`: reading stopped for safety (see `halt_reason`); an operator must act. `paused`: stopped by an operator. `idle`: no destination is watched yet. `unknown`: the network or the indexer's position could not be read just now."
+          },
+          "halt_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "gap",
+                  "reset",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why reading halted: `gap` (events the RPC no longer keeps would be skipped), `reset` (the network was reset), `error`."
+          },
+          "latest_ledger": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The network's latest ledger; null if no RPC answered."
+          },
+          "processed_ledger": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every event up to this ledger has been stored (the slowest watched stream)."
+          },
+          "lag_ledgers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`latest_ledger − processed_ledger`; one ledger is about 5 seconds."
+          },
+          "pending_events": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Stored events waiting to be processed into deposits and outflows."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the indexer last moved or changed status."
+          }
+        },
+        "required": [
+          "object",
+          "network",
+          "status",
+          "halt_reason",
+          "latest_ledger",
+          "processed_ledger",
+          "lag_ledgers",
+          "pending_events",
+          "updated_at"
+        ],
+        "description": "How far Centrava has read the network."
       },
       "CreatedApiKey": {
         "type": "object",

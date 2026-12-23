@@ -82,18 +82,30 @@ export const AssetRefSchema = z
   .meta({ id: "AssetRef", description: "The asset of an amount." });
 
 /**
- * A half-open range filter on list endpoints, as `name[gte]` (included) and `name[lt]` (excluded),
- * e.g. `created[gte]=2026-12-01T00:00:00Z&created[lt]=2026-12-02T00:00:00Z`.
+ * A half-open time range filter on list endpoints, as `name[gte]` (included) and `name[lt]`
+ * (excluded), e.g. `created[gte]=2026-12-01T00:00:00Z&created[lt]=2026-12-02T00:00:00Z`.
  */
-export function createdRangeQuery() {
+export function timeRangeQuery<const N extends string>(name: N, noun = "items") {
   const bound = z.iso
     .datetime({ offset: true })
     .transform((value) => new Date(value))
     .optional();
   return {
-    "created[gte]": bound.meta({ description: "Only items created at or after this time (RFC 3339)." }),
-    "created[lt]": bound.meta({ description: "Only items created before this time (RFC 3339)." }),
-  };
+    [`${name}[gte]`]: bound.meta({ description: `Only ${noun} ${name} at or after this time (RFC 3339).` }),
+    [`${name}[lt]`]: bound.meta({ description: `Only ${noun} ${name} before this time (RFC 3339).` }),
+  } as Record<`${N}[gte]` | `${N}[lt]`, typeof bound>;
+}
+
+/** `created[gte]` and `created[lt]`. */
+export const createdRangeQuery = () => timeRangeQuery("created");
+
+/** A query parameter that may be repeated (`status=open&status=investigating`); always a list after parsing. */
+export function repeatableQuery<const T extends readonly [string, ...string[]]>(values: T) {
+  const value = z.enum(values);
+  return z
+    .union([value, z.array(value).max(values.length)])
+    .transform((v): T[number][] => (Array.isArray(v) ? v : [v]))
+    .optional();
 }
 
 /** A ledger sequence in a query string: 1 to 2³¹−1. */
@@ -115,12 +127,9 @@ export function ledgerRangeQuery() {
  * parameter for several (`expand[]=customer&expand[]=evidence`).
  */
 export function expandQuery<const T extends readonly [string, ...string[]]>(values: T) {
-  const value = z.enum(values);
   return {
-    "expand[]": z
-      .union([value, z.array(value).max(values.length)])
-      .transform((v): T[number][] => (Array.isArray(v) ? v : [v]))
-      .optional()
-      .meta({ description: `Related objects to include: ${values.map((v) => `\`${v}\``).join(", ")}.` }),
+    "expand[]": repeatableQuery(values).meta({
+      description: `Related objects to include: ${values.map((v) => `\`${v}\``).join(", ")}.`,
+    }),
   };
 }

@@ -1,5 +1,6 @@
-// What the API asks the Stellar network when a destination is registered (P5-T08): the latest
-// ledger (it becomes `watch_from_ledger`) and what code runs at the address. Read-only: the API
+// What the API asks the Stellar network: when a destination is registered (P5-T08), the latest
+// ledger (it becomes `watch_from_ledger`) and what code runs at the address; for the indexer status
+// (P5-T11), the latest ledger alone. Read-only: the API
 // never signs or submits anything (non-custodial).
 import {
   type ContractExecutable,
@@ -27,6 +28,8 @@ export interface ChainReader {
   /** The network this reader is connected to, e.g. `stellar:testnet`. */
   readonly networkId: NetworkConfig["id"];
   probeContract(contractId: string): Promise<ContractProbe>;
+  /** The network's latest ledger, or null when no RPC answered (never throws for that). */
+  readLatestLedger(): Promise<number | null>;
 }
 
 export const CHAIN_READER = Symbol("centrava:chain-reader");
@@ -62,6 +65,23 @@ export class RpcChainReader implements ChainReader {
   }
 
   async probeContract(contractId: string): Promise<ContractProbe> {
+    const probe = await this.firstAnswer(async (client) => {
+      const latestLedger = (await client.getLatestLedger()).sequence;
+      const executable = await contractExecutable(client, contractId);
+      return { latestLedger, executable };
+    });
+    if (probe === undefined) {
+      throw new ApiError("service_unavailable", "The Stellar network could not be reached. Retry in a moment.");
+    }
+    return probe;
+  }
+
+  async readLatestLedger(): Promise<number | null> {
+    return (await this.firstAnswer(async (client) => (await client.getLatestLedger()).sequence)) ?? null;
+  }
+
+  /** Runs `call` on the first verified RPC that answers; undefined when none did. */
+  private async firstAnswer<T>(call: (client: ProbeClient) => Promise<T>): Promise<T | undefined> {
     for (const url of this.config.rpcUrls) {
       // Logs name the origin only: providers put API keys in paths and query strings.
       const rpc = rpcOrigin(url);
@@ -75,15 +95,13 @@ export class RpcChainReader implements ChainReader {
           }
           this.verified.add(url);
         }
-        const latestLedger = (await client.getLatestLedger()).sequence;
-        const executable = await contractExecutable(client, contractId);
-        return { latestLedger, executable };
+        return await call(client);
       } catch (error) {
         const failure = classifyRpcError(error, { rpc });
         this.logger.warn({ rpc, kind: failure.kind }, `RPC call failed: ${failure.message}`);
       }
     }
-    throw new ApiError("service_unavailable", "The Stellar network could not be reached. Retry in a moment.");
+    return undefined;
   }
 }
 

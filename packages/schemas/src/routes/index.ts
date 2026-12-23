@@ -18,7 +18,10 @@ import {
   listDestinations,
   updateDestination,
 } from "./destinations.js";
+import { getEvent, listEvents } from "./events.js";
+import { getException, listExceptions, updateException } from "./exceptions.js";
 import { getHealth, getReadiness } from "./health.js";
+import { getIndexerStatus } from "./indexer.js";
 import { getJournalEntry, listBalances, listCustomerBalances, listJournalEntries } from "./ledger.js";
 import { getOrganization, listAssets } from "./organization.js";
 import { getOutflow, listOutflows } from "./outflows.js";
@@ -69,7 +72,18 @@ export {
   listDestinations,
   updateDestination,
 } from "./destinations.js";
+export { EVENT_TYPES, EventListSchema, EventSchema, getEvent, listEvents } from "./events.js";
+export {
+  EXCEPTION_STATUSES,
+  EXCEPTION_TYPES,
+  ExceptionListSchema,
+  ExceptionSchema,
+  getException,
+  listExceptions,
+  updateException,
+} from "./exceptions.js";
 export { getHealth, getReadiness, HealthSchema, ReadinessSchema } from "./health.js";
+export { getIndexerStatus, INDEXER_MAX_LAG_LEDGERS, IndexerStatusSchema } from "./indexer.js";
 export {
   CustomerBalanceListSchema,
   CustomerBalanceSchema,
@@ -121,6 +135,12 @@ export const ROUTES: readonly RouteContract[] = [
   listBalances,
   listJournalEntries,
   getJournalEntry,
+  listExceptions,
+  getException,
+  updateException,
+  listEvents,
+  getEvent,
+  getIndexerStatus,
   createApiKey,
   listApiKeys,
   revokeApiKey,
@@ -162,6 +182,19 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "Ledger",
     description:
       "The double-entry ledger: journal entries with their postings, and balances summed from postings. Read-only; amounts are raw integer units as strings.",
+  },
+  {
+    name: "Exceptions",
+    description:
+      "Problems a person must look at (an unmatched deposit, a clawback, a reconciliation difference), with their resolution trail.",
+  },
+  {
+    name: "Events",
+    description: "The event log: every event your webhooks are sent, kept for polling and catching up.",
+  },
+  {
+    name: "Indexer",
+    description: "How far Centrava has read the network, for explaining a payment that has not shown up yet.",
   },
   {
     name: "API keys",

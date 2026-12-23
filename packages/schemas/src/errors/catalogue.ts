@@ -149,6 +149,12 @@ export const ERROR_CATALOGUE = {
     description:
       "The destination's status is `allocation_paused`: it gives out no new deposit addresses. Existing addresses keep working. Set it back to `active`, or use another destination.",
   },
+  exception_closed: {
+    status: 409,
+    title: "Exception closed",
+    description:
+      "The exception is resolved or dismissed, which is final, so its status cannot change. You can still add a note. If the problem happens again, a new exception opens.",
+  },
   customer_archived: {
     status: 409,
     title: "Customer archived",

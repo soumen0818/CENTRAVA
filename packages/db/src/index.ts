@@ -59,12 +59,26 @@ export {
   requestDestinationCatchUpReplay,
   updateDestination,
 } from "./destinations.js";
+export { type EventRecord, findEvent, insertEvent, listEvents } from "./events.js";
 export {
+  appendExceptionEvent,
+  EXCEPTION_SUBJECT_PREFIXES,
+  type ExceptionAction,
+  type ExceptionEventRecord,
+  type ExceptionFilters,
+  type ExceptionRecord,
   type ExceptionSeverity,
+  type ExceptionStatus,
+  type ExceptionSubjectType,
   type ExceptionToOpen,
   type ExceptionType,
+  exceptionSubject,
+  findException,
+  listExceptions,
+  loadExceptionTrails,
   type OpenedException,
   openException,
+  setExceptionStatus,
 } from "./exceptions.js";
 export {
   claimIdempotencyKey,
@@ -94,6 +108,8 @@ export {
 } from "./indexer/ingest.js";
 export { type IndexerSnapshot, type MonitoredStream, readIndexerSnapshot } from "./indexer/monitor.js";
 export { NotificationListener, type NotificationListenerOptions } from "./indexer/notifications.js";
+export { type ResumeRequest, type ResumeResult, resumeStream } from "./indexer/resume.js";
+export { type IndexerStatusRecord, readIndexerStatus } from "./indexer/status.js";
 export { advisoryLockKey, StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
 export {
   StreamSupervisor,

@@ -27,6 +27,7 @@
     "migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
     "seed": "node --env-file-if-exists=../../.env dist/cli/seed.js",
     "replay": "node --env-file-if-exists=../../.env dist/cli/replay.js",
+    "resume-stream": "node --env-file-if-exists=../../.env dist/cli/resume-stream.js",
     "generate": "drizzle-kit generate",
     "new-migration": "drizzle-kit generate --custom",
     "clean": "rm -rf dist .turbo"

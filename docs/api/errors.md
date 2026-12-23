@@ -48,6 +48,7 @@ Every error response is an RFC 9457 problem document, sent with
 | [`destination_already_registered`](#destination_already_registered) | 409 | Destination already registered |
 | [`destination_archived`](#destination_archived) | 409 | Destination archived |
 | [`destination_paused`](#destination_paused) | 409 | Destination paused |
+| [`exception_closed`](#exception_closed) | 409 | Exception closed |
 | [`customer_archived`](#customer_archived) | 409 | Customer archived |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
 | [`unsupported_media_type`](#unsupported_media_type) | 415 | Unsupported media type |
@@ -202,6 +203,12 @@ The destination is archived and can no longer be changed. Payments to it are sti
 **HTTP 409: Destination paused**
 
 The destination's status is `allocation_paused`: it gives out no new deposit addresses. Existing addresses keep working. Set it back to `active`, or use another destination.
+
+## exception_closed
+
+**HTTP 409: Exception closed**
+
+The exception is resolved or dismissed, which is final, so its status cannot change. You can still add a note. If the problem happens again, a new exception opens.
 
 ## customer_archived
 

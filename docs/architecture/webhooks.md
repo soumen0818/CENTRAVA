@@ -37,6 +37,12 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 | `exception.resolved` | exception resolved or dismissed | ✅ |
 | `destination.status_changed` | indexer halted or resumed for a destination's network | Beta |
 
+`exception.opened` and `exception.resolved` carry the Exception object of `GET /v1/exceptions/{id}`
+(without the `expand[]=trail` expansion). The processor emits `exception.opened` in the
+transaction that opens the exception; the API emits `exception.resolved` in the transaction that
+resolves or dismisses it (P5-T11). Each event is stored once per exception (event key
+`<type>:<exception id>`).
+
 Not emitted: `deposit.observed` and `deposit.confirmed`. On Stellar these are simultaneous with
 processing and would add noise (spec-review A5). They can be added for chains with
 probabilistic finality.
@@ -46,6 +52,7 @@ probabilistic finality.
 ```json
 {
   "id": "evt_01jfz6c3kq8w0p6m3m9g7r2x4b",
+  "object": "event",
   "type": "deposit.credited",
   "api_version": "2026-12-15",
   "created_at": "2026-12-15T10:21:07.412Z",

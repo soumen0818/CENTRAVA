@@ -326,7 +326,12 @@ about an hour and a half (recreate the local database too; see local-development
 **Operator runbook (until the exception workflows of P8):**
 - `halted_gap`: fetch the missing ledgers from an archive-capable source (backfill, Beta), or,
   for testnet only, accept the loss in writing on the exception; then set the stream back to
-  `running`. Never move the cursor past ledgers that were not read.
+  `running` with `pnpm db:resume-stream --network <n> --group <g> --requested-by <user uuid>
+  --actor <name> --reason <why>` (audited as `indexer.stream_resumed`; it keeps the cursor). Never
+  move the cursor past ledgers that were not read.
+- `halted_error` or `paused`: fix the cause, then resume the same way.
+- The command refuses `halted_reset` (a reset needs a new network epoch, below), a stream that
+  is already running, and an empty reason. Tenants see the effect in `GET /v1/indexer/status`.
 - `halted_reset`: confirm the reset (`getHealth` on several RPCs). Testnet: start a new network
   epoch per stellar-integration §9 (tooling arrives with that runbook). Local network: run
   `pnpm dev:reset` (deletes the local database) and seed again.

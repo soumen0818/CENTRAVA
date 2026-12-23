@@ -19,10 +19,14 @@ import { CHAIN_READER, type ChainReader, RpcChainReader } from "./destinations/c
 import { DestinationsController } from "./destinations/destinations.controller.js";
 import { DestinationsService } from "./destinations/destinations.service.js";
 import { OrganizationController } from "./destinations/organization.controller.js";
+import { EventsController } from "./events/events.controller.js";
+import { ExceptionsController } from "./exceptions/exceptions.controller.js";
+import { ExceptionsService } from "./exceptions/exceptions.service.js";
 import { HealthController } from "./health/health.controller.js";
 import { IdempotencyService } from "./http/idempotency.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
 import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
+import { IndexerStatusController } from "./indexer/indexer-status.controller.js";
 import { LedgerController } from "./ledger/ledger.controller.js";
 import { LedgerService } from "./ledger/ledger.service.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
@@ -75,6 +79,9 @@ export class AppModule {
         DepositAddressesController,
         MovementsController,
         LedgerController,
+        ExceptionsController,
+        EventsController,
+        IndexerStatusController,
         ApiKeysController,
       ],
       providers: [
@@ -91,6 +98,7 @@ export class AppModule {
         DepositAddressesService,
         MovementsService,
         LedgerService,
+        ExceptionsService,
       ],
     };
   }

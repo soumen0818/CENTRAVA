@@ -101,7 +101,11 @@ verified behaviour behind each choice is in the verification log (V59).
    `WITH CHECK`; `FORCE ROW LEVEL SECURITY`. Shared tables the API role cannot read
    (`chain_events`) are reached only through narrow `SECURITY DEFINER` functions that check the
    tenant themselves (`movement_evidence`: only events behind the caller's own deposits and
-   outflows).
+   outflows). `indexer_status(network)` returns only a network-wide aggregate (counts, worst
+   status, lowest cursor), never a stream, destination or address, so it reveals nothing about
+   other tenants beyond what the network itself makes public. Changing a stream's status is not
+   an API action: the operator command `pnpm db:resume-stream` runs as the indexer role and is
+   audited (`indexer.stream_resumed`).
    An `expand[]` that shows another resource needs that resource's read permission too
    (`customers:read`, `ledger:read`), so expansion never widens what a key can see.
 4. **Object rules.** E.g. you cannot remove the last owner; an operator cannot approve their own
@@ -200,9 +204,9 @@ its entry. The list is mirrored in
 | `outflow.classified` | outflow classified by hand | Beta |
 | `ledger.adjustment_created` | ledger adjustment entry created | Beta |
 | `reconciliation.run_started` | reconciliation run started by hand | P8-T03 |
-| `exception.status_changed` | exception status changed | P5-T11 |
+| `exception.status_changed` | exception status changed | recorded |
 | `indexer.replay_requested` | replay of a ledger range requested (by an operator, or automatically after a destination is registered) | recorded |
-| `indexer.stream_resumed` | halted stream resumed | P5-T11 |
+| `indexer.stream_resumed` | halted or paused stream resumed by a platform operator (`pnpm db:resume-stream`) | recorded |
 
 How entries are written (P5-T07, `apps/api/src/audit`):
 

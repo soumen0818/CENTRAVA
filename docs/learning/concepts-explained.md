@@ -154,6 +154,36 @@ with time (UUIDv7), so a new deposit always gets a larger ID and lands *before* 
 never moves the items you have not read yet. A test adds deposits while it reads page after page,
 and checks that nothing was repeated or skipped.
 
+### Exception lifecycle (a to-do list for problems)
+**What:** when something needs a person (a deposit with an unknown routing ID, a clawback, an
+indexer gap), Centrava opens an **exception**. Its status moves from `open` to `investigating`
+and ends as `resolved` (fixed) or `dismissed` (not a real problem). Every step is written to the
+exception's **trail**: who did what, when and why. You see it with `expand[]=trail`.
+**Rules:** closing needs a note, because "resolved" without a reason helps nobody six months
+later. A closed exception stays closed; if the problem comes back, a *new* exception opens, so
+the history of the first one never changes. You can still add notes to a closed one.
+**Two people at once:** the API locks the exception row while it changes it. If two people press
+"resolve" at the same moment, the second waits, then sees it is already closed and gets
+`409 exception_closed`. Only one `exception.resolved` webhook is sent.
+
+### Event log (catch up without webhooks)
+**What:** every webhook Centrava sends is first saved as an **event** (the transactional outbox,
+below). `GET /v1/events` lists those saved events, newest first, in the same envelope the webhook
+uses.
+**Why:** webhooks can be missed: your server was down, or you added the endpoint later. With the
+log you can poll ("anything new since this ID?") and fill the gap. Each event holds a snapshot of
+the object *at the time it happened*; read the resource itself for its state now.
+
+### Indexer lag (how far behind is the reader?)
+**What:** the indexer reads the chain ledger by ledger. **Lag** is the newest ledger on the
+network minus the last ledger the indexer finished. One ledger closes about every 5 seconds, so
+a lag of 60 ledgers is about five minutes.
+**Where you see it:** `GET /v1/indexer/status` says `ok`, `behind` (more than 60), `halted` (it
+stopped on purpose to avoid skipping data, with the reason), `paused`, `idle` (nothing to watch
+yet) or `unknown` (the network could not be asked). If the indexer is behind, a missing deposit
+is probably just not read *yet*. An operator restarts a halted reader with
+`pnpm db:resume-stream`, which is recorded in the audit log.
+
 ### Idempotency-Key (API retries)
 **What:** a random value the client sends with a `POST`. If the network drops the answer and the
 client sends the same request again with the same key, Centrava returns the first answer instead
