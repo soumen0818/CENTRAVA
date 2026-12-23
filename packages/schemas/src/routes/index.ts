@@ -2,7 +2,16 @@
 // start a route that is not listed here, and every route listed here must be mounted (meta-test).
 import type { RouteContract } from "../contract/route.js";
 import { createApiKey, listApiKeys, revokeApiKey } from "./api-keys.js";
+import {
+  allowDestinationAsset,
+  createDestination,
+  disallowDestinationAsset,
+  getDestination,
+  listDestinations,
+  updateDestination,
+} from "./destinations.js";
 import { getHealth, getReadiness } from "./health.js";
+import { getOrganization, listAssets } from "./organization.js";
 import { getAuthContext } from "./whoami.js";
 
 export {
@@ -13,11 +22,37 @@ export {
   listApiKeys,
   revokeApiKey,
 } from "./api-keys.js";
+export {
+  allowDestinationAsset,
+  createDestination,
+  DestinationListSchema,
+  DestinationSchema,
+  disallowDestinationAsset,
+  getDestination,
+  listDestinations,
+  updateDestination,
+} from "./destinations.js";
 export { getHealth, getReadiness, HealthSchema, ReadinessSchema } from "./health.js";
+export {
+  AssetListSchema,
+  AssetSchema,
+  getOrganization,
+  listAssets,
+  NETWORKS,
+  OrganizationSchema,
+} from "./organization.js";
 export { AuthContextSchema, getAuthContext } from "./whoami.js";
 
 export const ROUTES: readonly RouteContract[] = [
   getAuthContext,
+  getOrganization,
+  listAssets,
+  createDestination,
+  listDestinations,
+  getDestination,
+  updateDestination,
+  allowDestinationAsset,
+  disallowDestinationAsset,
   createApiKey,
   listApiKeys,
   revokeApiKey,
@@ -31,6 +66,15 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "Authentication",
     description:
       "Send an API key as `Authorization: Bearer ck_test_…` (server to server). The dashboard uses a session cookie and `Centrava-Environment`. Sign-up, sign-in and sessions live under `/v1/auth` and follow Better Auth's protocol; they are not listed here.",
+  },
+  {
+    name: "Organization",
+    description: "The organization the credentials belong to, and the asset catalogue of its network.",
+  },
+  {
+    name: "Destinations",
+    description:
+      "On-chain addresses the organization receives deposits on (vault contracts), and which tokens each accepts.",
   },
   {
     name: "API keys",

@@ -8,6 +8,7 @@ import type { EmailSender } from "../auth/email/email-sender.js";
 import type { PasswordBreachChecker } from "../auth/password-breach.js";
 import { APP_OPTIONS, configureApp } from "../bootstrap.js";
 import type { ApiEnv } from "../config/env.js";
+import type { ChainReader } from "../destinations/chain-reader.js";
 import { testApiEnv } from "./env.js";
 
 /** The real application (same module and HTTP setup as main.ts), optionally with test controllers. */
@@ -18,6 +19,7 @@ export async function createTestApp(
     logDestination?: DestinationStream;
     emailSender?: EmailSender;
     passwordBreachChecker?: PasswordBreachChecker;
+    chainReader?: ChainReader;
   } = {},
 ): Promise<NestExpressApplication> {
   const env = options.env ?? testApiEnv();
@@ -27,6 +29,7 @@ export async function createTestApp(
         logDestination: options.logDestination,
         emailSender: options.emailSender,
         passwordBreachChecker: options.passwordBreachChecker,
+        chainReader: options.chainReader,
       }),
     ],
     controllers: options.controllers ?? [],

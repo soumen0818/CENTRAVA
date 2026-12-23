@@ -152,6 +152,59 @@ describe("sharedTenantTx", () => {
     await late;
     expect(await probeNotes()).toContain("fire-and-forget");
   });
+
+  it("runs afterCommit callbacks once the shared transaction has committed, in order", async () => {
+    const seen: string[][] = [];
+    await app.sharedTenantTx(A, async () => {
+      await app.tenantTx(A, (tx) => note(tx, A, "after-commit-1"));
+      await app.afterCommit(async () => {
+        seen.push(await probeNotes()); // another connection: sees only committed rows
+        await app.tenantTx(A, (tx) => note(tx, A, "after-commit-2")); // its own transaction
+      });
+      await app.afterCommit(async () => {
+        seen.push(await probeNotes());
+      });
+      expect(seen).toEqual([]);
+    });
+    expect(seen[0]).toContain("after-commit-1");
+    expect(seen[1]).toContain("after-commit-2");
+  });
+
+  it("drops afterCommit callbacks when the shared transaction rolls back", async () => {
+    let ran = false;
+    await expect(
+      app.sharedTenantTx(A, async () => {
+        await app.afterCommit(async () => {
+          ran = true;
+        });
+        throw new Error("handler failed");
+      }),
+    ).rejects.toThrow("handler failed");
+    expect(ran).toBe(false);
+  });
+
+  it("runs every afterCommit callback even if one throws, then rethrows the first error", async () => {
+    let second = false;
+    await expect(
+      app.sharedTenantTx(A, async () => {
+        await app.afterCommit(async () => {
+          throw new Error("first failed");
+        });
+        await app.afterCommit(async () => {
+          second = true;
+        });
+      }),
+    ).rejects.toThrow("first failed");
+    expect(second).toBe(true);
+  });
+
+  it("runs afterCommit at once outside a shared transaction", async () => {
+    let ran = false;
+    await app.afterCommit(async () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+  });
 });
 
 describe("idempotency keys", () => {

@@ -20,6 +20,26 @@ export {
 } from "./api-keys.js";
 export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {
+  type AllowedAsset,
+  type AssetRecord,
+  allowDestinationAsset,
+  type CatchUpReplay,
+  type DestinationNetwork,
+  type DestinationRecord,
+  type DestinationStatus,
+  disallowDestinationAsset,
+  findAsset,
+  findDestination,
+  insertDestination,
+  listAssets,
+  listDestinations,
+  loadOrganization,
+  type NewDestination,
+  type OrganizationRecord,
+  requestDestinationCatchUpReplay,
+  updateDestination,
+} from "./destinations.js";
+export {
   type ExceptionSeverity,
   type ExceptionToOpen,
   type ExceptionType,

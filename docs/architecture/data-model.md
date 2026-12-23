@@ -269,6 +269,13 @@ emits odd events, and refusing to store one would stop the whole stream.
 
 The API role has no access to these three tables. When the API needs a deposit's evidence
 (`expand[]=evidence`, P5-T10), it gets a policy limited to events of the tenant's own deposits.
+It reads only `network` and `network_epoch` of `indexer_streams` (to store a new destination under
+the current epoch), and reaches `chain_events` and `replay_requests` through one function only:
+`request_destination_catch_up_replay(destination, replay_id, requested_by)` (migration 0019,
+SECURITY DEFINER). Right after registration, it checks that the destination is the caller's own
+and at most 15 minutes old, derives the address's topic in SQL (`stellar_address_topic`), and if
+stored events from `watch_from_ledger` on name it, records one replay of that range (verification
+log O15).
 
 ### 4.5 Deposits and outflows
 

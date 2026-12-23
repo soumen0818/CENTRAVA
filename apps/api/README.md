@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06) and audit logging (P5-T07) done; resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07) and organization, assets and destinations (P5-T08) done; customers and deposit addresses follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -66,6 +66,16 @@ Deny by default ([security architecture §2.1](../../docs/security/security-arch
 API keys (`src/api-keys`): `POST /v1/api-keys` (secret returned once; sign-in within 10 minutes;
 only permissions the member holds), `GET /v1/api-keys` (cursor pages), `POST
 /v1/api-keys/{id}/revoke`. Each change writes its audit entry in the same transaction.
+
+Organization, assets and destinations (`src/destinations`): `GET /v1/organization`, `GET
+/v1/assets` (the catalogue of the server's network), `POST/GET/PATCH /v1/destinations`,
+`PUT/DELETE /v1/destinations/{id}/assets/{asset}`. One API process serves one Stellar network
+(`STELLAR_NETWORK`): testnet or local for the testnet environment; the other environment gets
+`environment_disabled`. Registering asks the RPC servers in `STELLAR_RPC_URLS` (in order, each
+checked against the network passphrase once) for the latest ledger, stored as
+`watch_from_ledger`, and for the contract at the address (`RpcChainReader`; tests pass a
+`FakeChainReader`). After the destination commits, `AppDatabase.afterCommit` runs the catch-up
+check (migration 0019), which may request an audited replay.
 
 Audit (`src/audit`): `AuditService` writes every entry. Mark a route `@Audited({ action, target,
 metadata })` and its entry is written in the request's transaction (no entry, no change); call

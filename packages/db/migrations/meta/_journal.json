@@ -134,6 +134,13 @@
       "when": 1798042240277,
       "tag": "0018_idempotency-key-reuse",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798046655265,
+      "tag": "0019_destination-registration",
+      "breakpoints": true
     }
   ]
 }

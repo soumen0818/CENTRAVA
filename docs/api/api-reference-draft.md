@@ -10,13 +10,13 @@
 | Method | Path | Permission | MVP | Notes |
 |---|---|---|---|---|
 | `GET` | `/v1/organization` | `org:read` | ✅ | current org + environment (spec's `/v1/businesses/me`) |
-| `GET` | `/v1/assets` | `assets:read` | ✅ | catalogue for the environment's network |
-| `POST` | `/v1/destinations` | `destinations:write` | ✅ | register vault `C…` (Beta: `G…`) |
+| `GET` | `/v1/assets` | `org:read` | ✅ | catalogue for the environment's network (no separate `assets:read`: the catalogue is public, and every key preset holds `org:read`) |
+| `POST` | `/v1/destinations` | `destinations:write` | ✅ | register vault `C…` (Beta: `G…`); on-chain check; `watch_from_ledger` |
 | `GET` | `/v1/destinations` | `destinations:read` | ✅ | |
 | `GET` | `/v1/destinations/{id}` | `destinations:read` | ✅ | |
-| `PATCH` | `/v1/destinations/{id}` | `destinations:write` | ✅ | label, status |
-| `PUT` | `/v1/destinations/{id}/assets/{asset_id}` | `destinations:write` | ✅ | allow-list add |
-| `DELETE` | `/v1/destinations/{id}/assets/{asset_id}` | `destinations:write` | ✅ | allow-list remove |
+| `PATCH` | `/v1/destinations/{id}` | `destinations:write` | ✅ | label, status (archiving is final) |
+| `PUT` | `/v1/destinations/{id}/assets/{asset}` | `destinations:write` | ✅ | allow-list add (verified assets of the same network) |
+| `DELETE` | `/v1/destinations/{id}/assets/{asset}` | `destinations:write` | ✅ | allow-list remove (sets `enabled = false`) |
 | `POST` | `/v1/customers` | `customers:write` | ✅ | |
 | `GET` | `/v1/customers` | `customers:read` | ✅ | filter `external_ref` |
 | `GET` | `/v1/customers/{id}` | `customers:read` | ✅ | |
@@ -75,6 +75,7 @@ adds `/v1/payouts` for *recording* business-executed payouts.
   "network": "stellar:testnet", "kind": "vault_contract",
   "address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "label": "Main USDC vault", "status": "active",
+  "watch_from_ledger": 1843210,
   "allowed_assets": [ { "id": "ast_…", "symbol": "USDC", "contract_id": "C…", "decimals": 7 } ],
   "created_at": "…"
 }

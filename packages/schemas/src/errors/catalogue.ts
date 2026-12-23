@@ -131,6 +131,18 @@ export const ERROR_CATALOGUE = {
     title: "External reference already used",
     description: "Another object in this organization and environment already has this `external_ref`.",
   },
+  destination_already_registered: {
+    status: 409,
+    title: "Destination already registered",
+    description:
+      "This address is already registered as a destination on this network, by your organization or another one (Centrava does not say which). An address can belong to one organization only, so deposits to it are never shown to two tenants. If you control the address and did not register it, contact support.",
+  },
+  destination_archived: {
+    status: 409,
+    title: "Destination archived",
+    description:
+      "The destination is archived and can no longer be changed. Payments to it are still recorded. Register a new destination instead.",
+  },
   payload_too_large: {
     status: 413,
     title: "Payload too large",
@@ -145,6 +157,12 @@ export const ERROR_CATALOGUE = {
     status: 422,
     title: "Destination not found on chain",
     description: "The destination address or contract does not exist on the selected Stellar network.",
+  },
+  destination_unsupported: {
+    status: 422,
+    title: "Destination not supported",
+    description:
+      "The contract exists but cannot be a destination: it is a token contract (a Stellar Asset Contract), or its code is stored in a way Centrava does not support. Register the vault contract that receives the deposits.",
   },
   asset_not_allowed: {
     status: 422,

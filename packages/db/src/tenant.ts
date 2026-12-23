@@ -53,6 +53,14 @@ export interface AppDatabase {
    * started inside but still running after `fn` returns (fire-and-forget) gets its own transaction.
    */
   sharedTenantTx<T>(principal: TenantPrincipal, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /**
+   * Runs `fn` once the request's changes are committed: right away outside a shared transaction,
+   * or, inside one, after it commits (and never if it rolls back). `sharedTenantTx` resolves only
+   * after these callbacks ran. Call it outside any `tenantTx` callback. `fn` should handle its own
+   * errors: the change it follows is already committed; if one throws anyway, the others still run
+   * and the first error is rethrown.
+   */
+  afterCommit(fn: () => Promise<void>): Promise<void>;
   /** Readiness check (`SELECT 1`); touches no tenant data. */
   ping(): Promise<void>;
   close(): Promise<void>;
@@ -65,6 +73,8 @@ interface SharedTransaction {
   open: boolean;
   /** A joined `tenantTx` is running (they must not overlap on the one connection). */
   busy: boolean;
+  /** Callbacks registered with `afterCommit`, in order. */
+  readonly afterCommit: (() => Promise<void>)[];
 }
 
 export function createAppDatabase(options: PoolOptions): AppDatabase {
@@ -113,14 +123,35 @@ export function createAppDatabase(options: PoolOptions): AppDatabase {
       if (shared.getStore()?.open === true) {
         throw new DomainError("invariant_violation", "sharedTenantTx inside a shared transaction");
       }
-      return begin(principal, async (tx) => {
-        const state: SharedTransaction = { tx, principal, open: true, busy: false };
+      const callbacks: (() => Promise<void>)[] = [];
+      const result = await begin(principal, async (tx) => {
+        const state: SharedTransaction = { tx, principal, open: true, busy: false, afterCommit: callbacks };
         try {
           return await shared.run(state, () => fn(tx));
         } finally {
           state.open = false;
         }
       });
+      let firstError: unknown;
+      let failed = false;
+      for (const callback of callbacks) {
+        try {
+          await callback();
+        } catch (error) {
+          if (!failed) firstError = error;
+          failed = true;
+        }
+      }
+      if (failed) throw firstError;
+      return result;
+    },
+    async afterCommit(fn) {
+      const outer = shared.getStore();
+      if (outer?.open === true) {
+        outer.afterCommit.push(fn);
+        return;
+      }
+      await fn();
     },
     async ping() {
       await pool.query("select 1");

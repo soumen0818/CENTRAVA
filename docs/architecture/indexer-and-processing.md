@@ -181,7 +181,10 @@ Properties:
 - **Destinations registered late:** an event stored for one destination and processed *before*
   a second destination in the same transfer was registered is not processed again on its own
   (catch-up re-reads the ledgers, but TX1 keeps the existing row). An audited replay of the range
-  (§5) books it for the second destination; proven live in V55.
+  (§5) books it for the second destination; proven live in V55. The API requests that replay
+  itself once the new destination is committed (P5-T08, V66): any stored event at or after its
+  `watch_from_ledger` that names it puts `[watch_from_ledger, last such ledger]` in
+  `replay_requests`. Events processed after the commit see the destination anyway.
 
 ## 3. Concurrency
 

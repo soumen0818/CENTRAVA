@@ -45,9 +45,12 @@ Every error response is an RFC 9457 problem document, sent with
 | [`idempotency_key_reused`](#idempotency_key_reused) | 422 | Idempotency key reused with a different request |
 | [`idempotency_request_in_progress`](#idempotency_request_in_progress) | 409 | Request with this idempotency key is in progress |
 | [`external_ref_taken`](#external_ref_taken) | 409 | External reference already used |
+| [`destination_already_registered`](#destination_already_registered) | 409 | Destination already registered |
+| [`destination_archived`](#destination_archived) | 409 | Destination archived |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
 | [`unsupported_media_type`](#unsupported_media_type) | 415 | Unsupported media type |
 | [`destination_not_found_on_chain`](#destination_not_found_on_chain) | 422 | Destination not found on chain |
+| [`destination_unsupported`](#destination_unsupported) | 422 | Destination not supported |
 | [`asset_not_allowed`](#asset_not_allowed) | 422 | Asset not allowed |
 | [`routing_strategy_unsupported`](#routing_strategy_unsupported) | 422 | Routing strategy unsupported |
 | [`rate_limited`](#rate_limited) | 429 | Too many requests |
@@ -180,6 +183,18 @@ Another request with the same `Idempotency-Key` has not finished yet. Retry afte
 
 Another object in this organization and environment already has this `external_ref`.
 
+## destination_already_registered
+
+**HTTP 409: Destination already registered**
+
+This address is already registered as a destination on this network, by your organization or another one (Centrava does not say which). An address can belong to one organization only, so deposits to it are never shown to two tenants. If you control the address and did not register it, contact support.
+
+## destination_archived
+
+**HTTP 409: Destination archived**
+
+The destination is archived and can no longer be changed. Payments to it are still recorded. Register a new destination instead.
+
 ## payload_too_large
 
 **HTTP 413: Payload too large**
@@ -197,6 +212,12 @@ Request bodies must be JSON, sent with `Content-Type: application/json`.
 **HTTP 422: Destination not found on chain**
 
 The destination address or contract does not exist on the selected Stellar network.
+
+## destination_unsupported
+
+**HTTP 422: Destination not supported**
+
+The contract exists but cannot be a destination: it is a token contract (a Stellar Asset Contract), or its code is stored in a way Centrava does not support. Register the vault contract that receives the deposits.
 
 ## asset_not_allowed
 

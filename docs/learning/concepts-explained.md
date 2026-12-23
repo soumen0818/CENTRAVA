@@ -260,6 +260,20 @@ just because a new deposit arrived in between.
 add up to zero, for each token across the whole organization. It cannot be done vault by vault,
 because one customer can pay into several vaults: Alice's balance is not "inside" any one of them.
 
+### Registering a destination (`watch_from_ledger`)
+**What:** a destination is the vault where customers' deposits arrive. When a business registers
+one, Centrava first asks the Stellar network two questions: "what is the latest ledger?" and "is
+there really a vault contract at this address?". The latest ledger becomes `watch_from_ledger`:
+payments from then on count; older ones are not booked. A token contract or an empty address is
+refused, and each address can belong to one organization only.
+**Late registration:** if money moved between one of your vaults and the new one just before you
+registered it, the indexer had already handled that payment for the first vault only. Right after
+registration, Centrava looks for such payments and, if it finds any, asks the processor to handle
+those few ledgers again (a *replay*), with an audit entry. Replays are safe to repeat: nothing is
+ever booked twice.
+**Analogy:** opening a new mailbox and asking the post office to re-sort today's letters, in case
+one addressed to it went into another box before the box existed.
+
 ### Audit log
 **What:** a permanent record of who did what, when and from where: "alice@acme created API key
 ck_test_AbCd from 203.0.113.7 at 10:42". Rows can be added but never changed or deleted.
@@ -364,6 +378,16 @@ identity tables only (users, sessions, organizations, members, …), never to de
 or keys. And no other service can read passwords, sessions or 2FA secrets.
 **Why:** each part of the system can touch only what it really needs, so a bug in one part cannot
 read another part's data.
+
+### A function that runs with more rights (`SECURITY DEFINER`)
+**What:** normally a database function runs with the rights of whoever calls it. A `SECURITY
+DEFINER` function runs with the rights of its owner instead, like a bank teller who may open the
+vault for you but only follows one fixed procedure. The API may not read raw chain events or queue
+replays, but it may call one such function right after registering a destination. The function
+checks everything itself: the destination must be yours, registered minutes ago, and it works out
+the rest from stored data, never from what the caller sends.
+**Why:** the API gets exactly one narrow power it needs, instead of broad access to tables it could
+misuse if it had a bug or were attacked.
 
 ### Deny by default (authorization)
 **What:** every endpoint must say who may call it: "needs `deposits:read`" or "public, because …".

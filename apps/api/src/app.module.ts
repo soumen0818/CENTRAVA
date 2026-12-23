@@ -11,6 +11,10 @@ import type { EmailSender } from "./auth/email/email-sender.js";
 import type { PasswordBreachChecker } from "./auth/password-breach.js";
 import { API_ENV, type ApiEnv } from "./config/env.js";
 import { DatabaseModule } from "./database/database.module.js";
+import { CHAIN_READER, type ChainReader, RpcChainReader } from "./destinations/chain-reader.js";
+import { DestinationsController } from "./destinations/destinations.controller.js";
+import { DestinationsService } from "./destinations/destinations.service.js";
+import { OrganizationController } from "./destinations/organization.controller.js";
 import { HealthController } from "./health/health.controller.js";
 import { IdempotencyService } from "./http/idempotency.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
@@ -29,6 +33,8 @@ export class AppModule {
       logDestination?: DestinationStream | undefined;
       emailSender?: EmailSender | undefined;
       passwordBreachChecker?: PasswordBreachChecker | undefined;
+      /** Tests pass a fake network; otherwise the configured Stellar RPC servers are used. */
+      chainReader?: ChainReader | undefined;
     } = {},
   ): DynamicModule {
     return {
@@ -51,15 +57,24 @@ export class AppModule {
           passwordBreachChecker: options.passwordBreachChecker,
         }),
       ],
-      controllers: [HealthController, ApiReferenceController, WhoamiController, ApiKeysController],
+      controllers: [
+        HealthController,
+        ApiReferenceController,
+        WhoamiController,
+        OrganizationController,
+        DestinationsController,
+        ApiKeysController,
+      ],
       providers: [
         { provide: API_ENV, useValue: env },
+        { provide: CHAIN_READER, useValue: options.chainReader ?? RpcChainReader.fromEnv(env) },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_INTERCEPTOR, useClass: RequestValidationInterceptor },
         ShutdownRegistry,
         IdempotencyService,
         ApiKeysService,
+        DestinationsService,
       ],
     };
   }
