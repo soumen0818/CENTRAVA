@@ -150,6 +150,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
 | E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
 | Apply migrations | `pnpm db:migrate` |
+| Replay a ledger range (operator) | `pnpm db:replay --network local --from <ledger> --to <ledger> --requested-by <user uuid> --actor <name> --reason <why> [--destination <uuid>]`: asks the running indexer to process stored events again (audited; nothing is posted twice, changed results open a `replay_divergence` exception). Uses `DATABASE_URL_SYSTEM` |
 | New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate`. For SQL Drizzle cannot express (functions, RLS policies, triggers, grants): `pnpm db:new-migration --name=<what-it-does>` |
 | Regenerate OpenAPI + clients | *(planned, P5)* `pnpm openapi:generate` |
 | Contract lint, build, test | `pnpm contracts:lint`, `pnpm contracts:build`, `pnpm contracts:test` (needs `~/.cargo/bin` and stellar-cli on `PATH`; see [contracts/centrava-vault](../../contracts/centrava-vault/README.md)) |

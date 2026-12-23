@@ -20,6 +20,7 @@ import {
   processPendingEvents,
   type TokenMovement,
 } from "../../src/processor/process-event.js";
+import { MAX_REPLAY_LEDGERS, requestReplay, runPendingReplays } from "../../src/processor/replay.js";
 import * as schema from "../../src/schema/index.js";
 import {
   type AppDatabase,
@@ -74,9 +75,13 @@ interface Vault {
 /** A vault destination with USDC (and optionally more assets) on its allow-list. */
 async function vault(
   tenant: TenantPrincipal = TENANT,
-  options: { assets?: Uuid[]; watchFromLedger?: number } = {},
+  options: { assets?: Uuid[]; watchFromLedger?: number; address?: string } = {},
 ): Promise<Vault> {
-  const row = destinationRow(tenant, { label: "Main vault", watchFromLedger: options.watchFromLedger ?? null });
+  const row = destinationRow(tenant, {
+    label: "Main vault",
+    watchFromLedger: options.watchFromLedger ?? null,
+    ...(options.address === undefined ? {} : { address: options.address }),
+  });
   await app.tenantTx(tenant, async (tx) => {
     await tx.insert(destinations).values(row);
     for (const assetId of options.assets ?? [USDC.id]) {
@@ -845,5 +850,300 @@ describe("processor plumbing", () => {
     const second = await StreamLease.tryAcquireKey("processor:stellar:testnet", key, options);
     expect(second?.held).toBe(true);
     await second?.release();
+  });
+});
+
+describe("replays", () => {
+  const OPERATOR = newUuid() as Uuid;
+  /** Stand-in for @centrava/stellar's addressTopic (db tests cannot import it). */
+  const topicOf = (address: string) => `topic:${address}`;
+
+  async function replay(from: number, to: number, destinationId?: string) {
+    const id = await requestReplay(system, {
+      ...KEY,
+      ledgerFrom: from,
+      ledgerTo: to,
+      ...(destinationId === undefined ? {} : { destinationId }),
+      requestedBy: OPERATOR,
+      actorLabel: "ops@example.test",
+      reason: "test replay",
+    });
+    const runs = await runPendingReplays(system, KEY, topicOf);
+    return { id, runs };
+  }
+
+  it("replays a range twice without changing any balance, and audits the request", async () => {
+    const target = await vault();
+    const customer = await customerOn(target);
+    const inbound = await storeEvent({ to: target.address, routing: { kind: "u64", value: customer.routingId } });
+    const outbound = await storeEvent({ from: target.address, to: fakeAddress("G"), amount: 2_000_000n });
+    await drain();
+    const before = {
+      holdings: await balance(TENANT, vaultHoldings(target.id)),
+      liability: await balance(TENANT, customerLiability(customer.customerId)),
+    };
+
+    for (let round = 0; round < 2; round++) {
+      const { id, runs } = await replay(inbound.ledger, outbound.ledger);
+      expect(runs).toEqual([{ requestId: id, affected: 2 }]);
+      expect(await eventStatus(inbound.id)).toMatchObject({ status: "pending", attempts: 0 });
+      const result = await drain();
+      expect(result.processed).toBe(2);
+    }
+
+    expect(await depositsOf(inbound.id)).toHaveLength(1);
+    expect(await outflowsOf(outbound.id)).toHaveLength(1);
+    expect(await balance(TENANT, vaultHoldings(target.id))).toBe(before.holdings);
+    expect(await balance(TENANT, customerLiability(customer.customerId))).toBe(before.liability);
+
+    const requests = await system.systemTx((tx) =>
+      tx.select().from(schema.replayRequests).where(eq(schema.replayRequests.requestedBy, OPERATOR)),
+    );
+    expect(requests.length).toBeGreaterThanOrEqual(2);
+    expect(requests[0]).toMatchObject({ status: "completed", affectedCount: 2, reason: "test replay" });
+    // The indexer role may only add audit entries, never read them: check as the superuser.
+    const { rows: audit } = await admin.query(
+      "select org_id, actor_type, actor_id, actor_label, action, target_type from audit_logs where target_id = $1",
+      [requests[0]?.id],
+    );
+    expect(audit).toEqual([
+      {
+        org_id: PLATFORM_ORGANIZATION_ID,
+        actor_type: "user",
+        actor_id: OPERATOR,
+        actor_label: "ops@example.test",
+        action: "indexer.replay_requested",
+        target_type: "replay_request",
+      },
+    ]);
+  });
+
+  it("flags a deposit that today's decoding contradicts, and changes nothing", async () => {
+    const target = await vault();
+    const customer = await customerOn(target);
+    const event = await storeEvent({
+      to: target.address,
+      amount: 10_000_000n,
+      routing: { kind: "u64", value: customer.routingId },
+    });
+    await drain();
+    const [deposit] = await depositsOf(event.id);
+
+    // "A decoder fix" now reads a different amount and routing ID.
+    decodesTo(event, {
+      decoderVersion: 2,
+      from: deposit?.fromAddress ?? null,
+      to: target.address,
+      amount: 9_000_000n,
+      routing: { kind: "u64", value: 7n },
+    });
+    await replay(event.ledger, event.ledger);
+    const result = await processNextEvent(system, KEY, decoder);
+
+    expect(result).toMatchObject({ status: "processed", divergences: 1, deposits: 0 });
+    const [exception] = await exceptionsBy(TENANT, `replay_divergence:${deposit?.id}`);
+    expect(exception).toMatchObject({
+      type: "replay_divergence",
+      severity: "critical",
+      subjectType: "deposit",
+      subjectId: deposit?.id,
+    });
+    expect(exception?.details).toMatchObject({
+      fields: ["amount", "routing"],
+      recorded: { amount: "10000000", decoderVersion: 1 },
+      decoded: { amount: "9000000", routingValue: "7", decoderVersion: 2 },
+    });
+    expect(await outboxFor(TENANT, `exception.opened:${exception?.id}`)).toHaveLength(1);
+    expect(await depositsOf(event.id)).toEqual([deposit]);
+    expect(await balance(TENANT, customerLiability(customer.customerId))).toBe(-10_000_000n);
+    expect(await eventStatus(event.id)).toMatchObject({ status: "processed", decoderVersion: 2 });
+  });
+
+  it("posts nothing new when a replay diverges, even for another destination", async () => {
+    const first = await vault();
+    const second = await vault();
+    const event = await storeEvent({ to: first.address });
+    await drain();
+    const [deposit] = await depositsOf(event.id);
+
+    decodesTo(event, { from: deposit?.fromAddress ?? null, to: second.address });
+    await replay(event.ledger, event.ledger);
+
+    expect(await processNextEvent(system, KEY, decoder)).toMatchObject({
+      status: "processed",
+      divergences: 1,
+      deposits: 0,
+    });
+    expect(await depositsOf(event.id)).toEqual([deposit]);
+    expect(await balance(TENANT, vaultHoldings(second.id))).toBe(0n);
+  });
+
+  it("flags recorded movements when the event no longer decodes to a movement", async () => {
+    const target = await vault();
+    const event = await storeEvent({ from: target.address, to: fakeAddress("G") });
+    await drain();
+    const [outflow] = await outflowsOf(event.id);
+
+    outcomes.set(event.eventId, { status: "skip", reason: "other_event" });
+    await replay(event.ledger, event.ledger);
+
+    expect(await processNextEvent(system, KEY, decoder)).toMatchObject({ status: "processed", divergences: 1 });
+    const [exception] = await exceptionsBy(TENANT, `replay_divergence:${outflow?.id}`);
+    expect(exception?.details).toMatchObject({
+      fields: ["decoding"],
+      decoded: { status: "skip", reason: "other_event" },
+    });
+    expect(await eventStatus(event.id)).toMatchObject({ status: "processed" });
+  });
+
+  it("does not flag a new decoder version that reads the same facts", async () => {
+    const target = await vault();
+    const event = await storeEvent({ to: target.address });
+    await drain();
+    const outcome = outcomes.get(event.eventId);
+    if (outcome?.status !== "ok") throw new Error("setup");
+    outcomes.set(event.eventId, { status: "ok", event: { ...outcome.event, decoderVersion: 2 } });
+
+    await replay(event.ledger, event.ledger);
+    expect(await processNextEvent(system, KEY, decoder)).toMatchObject({
+      status: "processed",
+      divergences: 0,
+      duplicates: 1,
+    });
+  });
+
+  it("records the side of a transfer whose destination was registered later (another tenant)", async () => {
+    const from = await vault(TENANT);
+    const laterAddress = fakeAddress("C");
+    const event = await storeEvent({ from: from.address, to: laterAddress });
+    await drain();
+    expect(await depositsOf(event.id)).toEqual([]);
+
+    const later = await vault(OTHER, { address: laterAddress });
+    await replay(event.ledger, event.ledger);
+    expect(await processNextEvent(system, KEY, decoder)).toMatchObject({
+      status: "processed",
+      deposits: 1,
+      duplicates: 1,
+    });
+
+    expect((await depositsOf(event.id))[0]).toMatchObject({ orgId: OTHER.orgId, destinationId: later.id });
+    expect(await outflowsOf(event.id)).toHaveLength(1);
+    expect(await balance(OTHER, vaultHoldings(later.id))).toBe(10_000_000n);
+    expect(await balance(TENANT, unclassifiedOutflow(from.id))).toBe(10_000_000n);
+  });
+
+  it("books a later-registered vault of the same tenant as a deposit, never twice", async () => {
+    const from = await vault(TENANT);
+    const laterAddress = fakeAddress("C");
+    const event = await storeEvent({ from: from.address, to: laterAddress });
+    await drain();
+    const later = await vault(TENANT, { address: laterAddress });
+
+    for (let round = 0; round < 2; round++) {
+      await replay(event.ledger, event.ledger);
+      await drain();
+    }
+
+    // The outflow keeps its outflow_detected entry; the new vault's side is a deposit (to suspense).
+    const [outflow] = await outflowsOf(event.id);
+    const [entry] = await system.systemTx((tx) =>
+      tx
+        .select()
+        .from(journalEntries)
+        .where(eq(journalEntries.id, outflow?.journalEntryId as string)),
+    );
+    expect(entry?.type).toBe("outflow_detected");
+    expect(await depositsOf(event.id)).toHaveLength(1);
+    expect(await balance(TENANT, vaultHoldings(later.id))).toBe(10_000_000n);
+    expect(await balance(TENANT, vaultHoldings(from.id))).toBe(-10_000_000n);
+  });
+
+  it("keeps an internal transfer internal on replay (the receiver is not posted again)", async () => {
+    const from = await vault();
+    const to = await vault();
+    const event = await storeEvent({ from: from.address, to: to.address });
+    await drain();
+    await replay(event.ledger, event.ledger);
+    await drain();
+    expect(await depositsOf(event.id)).toEqual([]);
+    expect(await balance(TENANT, vaultHoldings(to.id))).toBe(10_000_000n);
+  });
+
+  it("does not turn a recorded deposit into an internal transfer when the sender registers later", async () => {
+    const laterAddress = fakeAddress("C");
+    const to = await vault();
+    const event = await storeEvent({ from: laterAddress, to: to.address });
+    await drain();
+    const later = await vault(TENANT, { address: laterAddress });
+
+    await replay(event.ledger, event.ledger);
+    await drain();
+
+    const [outflow] = await outflowsOf(event.id);
+    const [entry] = await system.systemTx((tx) =>
+      tx
+        .select()
+        .from(journalEntries)
+        .where(eq(journalEntries.id, outflow?.journalEntryId as string)),
+    );
+    expect(entry?.type).toBe("outflow_detected");
+    expect(outflow?.destinationId).toBe(later.id);
+    expect(await balance(TENANT, vaultHoldings(to.id))).toBe(10_000_000n);
+  });
+
+  it("limits a destination replay to the events that name the destination", async () => {
+    const mine = await vault();
+    const other = await vault();
+    const row = chainEventRow(streamId, { contractId: USDC.contractId, topicsXdr: ["t", topicOf(mine.address)] });
+    const unrelated = chainEventRow(streamId, {
+      contractId: USDC.contractId,
+      topicsXdr: ["t", topicOf(other.address)],
+    });
+    await system.systemTx((tx) => tx.insert(chainEvents).values([row, unrelated]));
+    decodesTo(row, { to: mine.address });
+    decodesTo(unrelated, { to: other.address });
+    await drain();
+
+    const { runs } = await replay(row.ledger, unrelated.ledger, mine.id);
+    expect(runs[0]?.affected).toBe(1);
+    expect(await eventStatus(row.id)).toMatchObject({ status: "pending" });
+    expect(await eventStatus(unrelated.id)).toMatchObject({ status: "processed" });
+    await drain();
+  });
+
+  it("gives a failed event a fresh start after the fix", async () => {
+    const target = await vault();
+    const event = await storeEvent({ to: target.address });
+    const good = outcomes.get(event.eventId);
+    if (good?.status !== "ok") throw new Error("setup");
+    outcomes.set(event.eventId, { status: "ok", event: { ...good.event, txHash: "e".repeat(64) } });
+    for (let i = 0; i < 2; i++) await processNextEvent(system, KEY, decoder, { maxAttempts: 2 });
+    expect(await eventStatus(event.id)).toMatchObject({ status: "failed", attempts: 2 });
+
+    outcomes.set(event.eventId, good); // the bug is fixed
+    await replay(event.ledger, event.ledger);
+    expect(await eventStatus(event.id)).toMatchObject({ status: "pending", attempts: 0, lastError: null });
+    await drain();
+    expect(await depositsOf(event.id)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a reversed range", { ledgerFrom: 10, ledgerTo: 9 }, /must not be after/],
+    ["a range that is too large", { ledgerFrom: 1, ledgerTo: MAX_REPLAY_LEDGERS + 1 }, /at most/],
+    ["a blank reason", { reason: "  " }, /needs a reason/],
+    ["a blank actor", { actorLabel: " " }, /actorLabel/],
+  ])("refuses %s", async (_name, override, message) => {
+    await expect(
+      requestReplay(system, {
+        ...KEY,
+        ledgerFrom: 1,
+        ledgerTo: 2,
+        requestedBy: OPERATOR,
+        actorLabel: "ops@example.test",
+        reason: "test",
+        ...override,
+      }),
+    ).rejects.toThrow(message);
   });
 });

@@ -254,6 +254,9 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
       return true;
     }
 
+    // Set when the RPC refused the cursor although every ledger after it is still kept (V54): the next
+    // fetch reads on from this ledger by number. Re-reading part of a ledger is harmless (TX1).
+    let readFrom: number | null = null;
     while (!signal.aborted) {
       const watches = await store.watches(stream);
       if (watches.length === 0) {
@@ -268,10 +271,14 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
       const filters = watches.map((w) => destinationFilter(w.address));
       let page: EventPage;
       try {
-        page =
-          cursor === null
-            ? await source.fetchEvents({ filters, limit, startLedger: (await source.health()).oldestLedger })
-            : await source.fetchEvents({ filters, limit, cursor });
+        if (readFrom !== null) {
+          page = await source.fetchEvents({ filters, limit, startLedger: readFrom });
+        } else {
+          page =
+            cursor === null
+              ? await source.fetchEvents({ filters, limit, startLedger: (await source.health()).oldestLedger })
+              : await source.fetchEvents({ filters, limit, cursor });
+        }
       } catch (error) {
         if (isChainSourceError(error, "retention_gap")) {
           // A stream that never read anything has lost nothing: the oldest ledger just moved on
@@ -279,6 +286,12 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
           if (cursor === null) continue;
           const needed = error.details.requestedLedger ?? null;
           const oldest = error.details.oldestLedger ?? null;
+          // The RPC starts a cursor request at the cursor's own ledger, so a cursor just before its
+          // window is refused even though nothing after it was lost. Not a gap: read on by number.
+          if (readFrom === null && needed !== null && oldest !== null && needed >= oldest) {
+            readFrom = needed;
+            continue;
+          }
           return halt({
             reason: "halted_gap",
             title: `${label}: ledgers ${needed}–${oldest === null ? "?" : oldest - 1} are no longer kept by the RPC (retention gap)`,
@@ -306,6 +319,7 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
         throw new StaleStreamError(`stream ${stream.id} was advanced by another instance`);
       }
       cursor = page.cursor;
+      readFrom = null; // the stored cursor is inside the RPC's window again
       options.onPage?.({
         streamId: stream.id,
         inserted: result.inserted,

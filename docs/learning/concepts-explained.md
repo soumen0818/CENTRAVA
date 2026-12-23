@@ -204,6 +204,17 @@ is set aside as `failed` with a critical exception, so the events behind it keep
 contracts on the destination's allow-list (checked, real Stellar Asset Contracts) can create
 deposits. Anything else gives at most one warning per vault and contract, never a balance.
 
+### Replay and divergence
+**What:** a replay asks the processor to look at stored chain events again, for a range of
+ledgers. It is how we fix things after the fact: an event that failed because of a bug that is now
+fixed, or a vault that was registered after a payment to it had already been processed.
+**Why it is safe:** the processor compares what it decodes now with what it booked before. Same
+facts → nothing changes, so replaying twice never moves a balance. A vault that has nothing yet
+gets its deposit.
+**Divergence:** if the new decode says something different (another amount, another sender), we
+never quietly rewrite the books. A critical `replay_divergence` exception shows both versions, and
+a person corrects it with a new entry. Every replay needs a reason and leaves an audit record.
+
 ---
 
 ## Accounting

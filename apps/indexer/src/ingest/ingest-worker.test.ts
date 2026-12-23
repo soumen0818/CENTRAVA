@@ -543,6 +543,11 @@ describe("new destinations: watched at once, caught up, never missed (P4-T04)", 
       () => store.events.size === 1,
     );
     expect(store.catchUps[0]?.to).toBe(endOfLedgerCursor(49)); // from the oldest ledger, 50
+    // The RPC refuses a cursor in ledger 49 (before its window) although ledger 50 on is all kept
+    // (V54): that is not a gap. The worker reads on from ledger 50 by number and keeps running.
+    expect(store.status).toBe("running");
+    expect(store.halts).toEqual([]);
+    expect([...store.events.values()].map((e) => e.ledger)).toContain(60);
   });
 
   it("a first ledger the cursor has not reached yet needs no rewind", async () => {

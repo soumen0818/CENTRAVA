@@ -44,6 +44,7 @@ export {
   isChainSourceError,
 } from "./chain/errors.js";
 export {
+  addressTopic,
   destinationFilter,
   type EventFilter,
   eventMatchesFilter,

@@ -22,6 +22,7 @@
     "env:init": "node scripts/init-env.ts",
     "db:migrate": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db migrate",
     "db:seed": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db seed",
+    "db:replay": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db replay",
     "db:generate": "pnpm --filter @centrava/db generate",
     "db:new-migration": "pnpm --filter @centrava/db new-migration",
     "dev:infra": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --wait",

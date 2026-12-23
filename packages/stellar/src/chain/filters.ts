@@ -29,15 +29,23 @@ export const MAX_CONTRACT_IDS_PER_FILTER = 5;
 
 const symbolTopic = (name: string): string => nativeToScVal(name, { type: "symbol" }).toXdr("base64");
 
-/** The filter that returns every token movement into or out of `destination` (a C… or G… address). */
-export function destinationFilter(destination: string): EventFilter {
+/**
+ * The base64 XDR of a base address (C… or G…) as an event topic, exactly as stored in
+ * `chain_events.topics_xdr`. Used for filters and to find a destination's stored events.
+ */
+export function addressTopic(destination: string): string {
   const kind = addressKind(destination);
   if (kind !== "contract" && kind !== "account") {
     throw new DomainError("validation_failed", "a destination is a base address (C… or G…)", {
       details: { field: "destination", reason: "invalid_destination" },
     });
   }
-  const d = new Address(destination).toScVal().toXdr("base64");
+  return new Address(destination).toScVal().toXdr("base64");
+}
+
+/** The filter that returns every token movement into or out of `destination` (a C… or G… address). */
+export function destinationFilter(destination: string): EventFilter {
+  const d = addressTopic(destination);
   return {
     type: "contract",
     topics: [

@@ -74,6 +74,13 @@ export {
   type RawStoredEvent,
   type TokenMovement,
 } from "./processor/process-event.js";
+export {
+  MAX_REPLAY_LEDGERS,
+  type ReplayRequest,
+  type ReplayRun,
+  requestReplay,
+  runPendingReplays,
+} from "./processor/replay.js";
 export * as schema from "./schema/index.js";
 export { DEMO_ORGANIZATION, SeedError, type SeedResult, seedDemo } from "./seed.js";
 export {

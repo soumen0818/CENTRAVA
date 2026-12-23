@@ -178,10 +178,10 @@ Properties:
   marks it `failed` with a critical platform `posting_failed` exception, and later events flow.
   Lost connections (SQLSTATE class 08 or a socket error), serialization failures and deadlocks
   (40), resource errors (53) and shutdowns (57P) are *not* counted against the event.
-- **Known gap (to close with replays, P4-T07):** an event stored for one destination and processed
-  *before* a second destination in the same transfer was registered is not processed again for
-  the second one. Catch-up re-reads the ledgers, but TX1 keeps the existing row. Only transfers
-  between two registered destinations are affected; an audited replay of the range fixes it.
+- **Destinations registered late:** an event stored for one destination and processed *before*
+  a second destination in the same transfer was registered is not processed again on its own
+  (catch-up re-reads the ledgers, but TX1 keeps the existing row). An audited replay of the range
+  (§5) books it for the second destination; proven live in V55.
 
 ## 3. Concurrency
 
@@ -252,16 +252,31 @@ as a separate badge, never mixed into `status`.
 
 ## 5. Replay
 
-- **Scope:** network + ledger range (+ optional destination). Permission:
-  `indexer:replay` (owner/admin, and Centrava platform operators for global streams).
-- **Mechanism:** set `processing_status = 'pending'` for matching `chain_events` (they are
-  already stored). The processor reprocesses them. Unique constraints make already-applied events
-  no-ops. Events whose decoded result has *changed* (e.g. after a decoder fix) are detected by
-  comparing `decoder_version`. They create a `replay_divergence` exception for human review,
-  never an automatic ledger change.
+- **Scope:** network + epoch + ledger range (at most `MAX_REPLAY_LEDGERS` = 500,000), optionally
+  one destination (then only events whose topics name its address, `addressTopic`). Every request
+  needs a non-blank reason and is written to `replay_requests` **and** `audit_logs`
+  (`indexer.replay_requested`) in one transaction (spec §8.5).
+- **Who:** today a Centrava platform operator, with `pnpm db:replay` (system role, see
+  [local development](../engineering/local-development.md)). The tenant API with the
+  `indexer:replay` permission (owner/admin) comes with the API phase.
+- **Mechanism (implemented in P4-T07, `packages/db/src/processor/replay.ts`):** before each batch
+  the processor claims pending requests (`FOR UPDATE SKIP LOCKED`, oldest first), sets the matching
+  stored `chain_events` back to `pending` with `attempts = 0` and no `last_error` (a `failed` event
+  gets a fresh start), and completes the request with `affected_count`. The events are already
+  stored: nothing is fetched again.
+- **Reprocessing compares, never rewrites.** For each destination that already has a deposit or
+  outflow from the event, the new decode is compared fact by fact (amount, asset, sender,
+  receiver, and routing for deposits). Same facts → nothing happens, so replaying a range twice
+  changes no balance. Different facts, or an event that now decodes to nothing or to an error →
+  a critical `replay_divergence` exception per recorded row (details hold both versions,
+  including `decoder_version`), and **no** posting for that event; a human decides and corrects
+  with a new entry. A newer decoder version that decodes to the same facts is not a divergence.
+- **New rows only for destinations that have none:** a destination registered after the first
+  processing gets its deposit or outflow. An internal transfer stays internal; when one side was
+  already booked as a plain outflow or deposit, the other side is booked plainly too, so the money
+  is never counted twice.
 - **Re-ingest** (fetching again from RPC) is a separate, rarer operation: move a stream's cursor
   back, within retention, with audit.
-- Every replay is recorded in `replay_requests` with actor, reason, range and outcome (spec §8.5).
 
 ## 6. Backfill (Beta)
 

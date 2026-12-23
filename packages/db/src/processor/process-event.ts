@@ -39,6 +39,7 @@ import {
   deposits,
   destinationAssets,
   destinations,
+  journalEntries,
   outboxEvents,
   outflows,
 } from "../schema/index.js";
@@ -115,6 +116,8 @@ export type ProcessResult =
       /** Rows already present: the event had been processed before (a replay). */
       readonly duplicates: number;
       readonly exceptions: number;
+      /** Stored rows that today's decoding contradicts (replay_divergence, nothing posted). */
+      readonly divergences: number;
     }
   | { readonly status: "ignored"; readonly eventId: string; readonly reason: string }
   | { readonly status: "failed"; readonly eventId: string; readonly reason: string }
@@ -142,6 +145,27 @@ interface Tally {
   outflows: number;
   duplicates: number;
   exceptions: number;
+  divergences: number;
+}
+
+const emptyTally = (): Tally => ({ deposits: 0, outflows: 0, duplicates: 0, exceptions: 0, divergences: 0 });
+
+/** A deposit or outflow already recorded for the event: a replay compares it with today's decoding. */
+interface RecordedMovement {
+  readonly kind: "deposit" | "outflow";
+  readonly id: string;
+  readonly orgId: Uuid;
+  readonly environment: TenantPrincipal["environment"];
+  readonly destinationId: string;
+  readonly assetId: string;
+  readonly amount: bigint;
+  readonly fromAddress: string | null;
+  readonly toAddress: string | null;
+  readonly routingKind: string | null;
+  readonly routingValue: string | null;
+  readonly decoderVersion: number;
+  /** The journal entry type it was posted with. */
+  readonly entryType: string;
 }
 
 /**
@@ -245,6 +269,17 @@ async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Pro
     valueXdr: row.valueXdr,
   });
 
+  const recorded = await loadRecorded(tx, row.id);
+  if (outcome.status !== "ok" && recorded.length > 0) {
+    // It produced movements before and no longer decodes to one: a person must look.
+    const tally = emptyTally();
+    const decoded = { status: outcome.status, reason: outcome.reason };
+    for (const movement of recorded)
+      await reportDivergence(tx, row, movement, decoded, ["decoding"], decoder.version, tally);
+    await finish(tx, row, "processed", decoder.version, null);
+    return { status: "processed", eventId: row.eventId, ...tally };
+  }
+
   if (outcome.status === "skip") {
     await finish(tx, row, "ignored", decoder.version, null);
     return { status: "ignored", eventId: row.eventId, reason: outcome.reason };
@@ -273,10 +308,15 @@ async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Pro
     return { status: "failed", eventId: row.eventId, reason: outcome.reason };
   }
 
-  return applyMovement(tx, row, outcome.event);
+  return applyMovement(tx, row, outcome.event, recorded);
 }
 
-async function applyMovement(tx: Tx, row: EventRow, movement: TokenMovement): Promise<ProcessResult> {
+async function applyMovement(
+  tx: Tx,
+  row: EventRow,
+  movement: TokenMovement,
+  recorded: readonly RecordedMovement[],
+): Promise<ProcessResult> {
   // The decoder copies these from the stored event; anything else is a bug, never a guess.
   if (
     movement.eventId !== row.eventId ||
@@ -290,11 +330,59 @@ async function applyMovement(tx: Tx, row: EventRow, movement: TokenMovement): Pr
   const amount = rawAmount(movement.amount);
   if (amount <= 0n) throw new DomainError("invariant_violation", `event ${row.eventId} has a non-positive amount`);
 
-  // A transfer to oneself moves nothing: no balance changes, so there is nothing to record.
-  if (movement.from !== null && movement.from === movement.to) {
-    await finish(tx, row, "ignored", movement.decoderVersion, null);
-    return { status: "ignored", eventId: row.eventId, reason: "self_transfer" };
+  // The emitting contract must be a verified catalogue asset (derived SAC ID) to count at all.
+  const [asset] = await tx
+    .select({
+      id: assets.id,
+      contractId: assets.contractId,
+      code: assets.code,
+      decimals: assets.decimals,
+      displaySymbol: assets.displaySymbol,
+    })
+    .from(assets)
+    .where(
+      and(
+        eq(assets.network, row.network),
+        eq(assets.networkEpoch, row.networkEpoch),
+        eq(assets.contractId, row.contractId),
+        eq(assets.verified, true),
+      ),
+    );
+
+  // A replay: what was recorded must still be what the event says. If not, flag it and post nothing.
+  if (recorded.length > 0) {
+    const tally = emptyTally();
+    for (const stored of recorded) {
+      const fields = divergentFields(stored, movement, asset?.id);
+      if (fields.length > 0) {
+        await reportDivergence(
+          tx,
+          row,
+          stored,
+          decodedFacts(movement, asset?.id),
+          fields,
+          movement.decoderVersion,
+          tally,
+        );
+      }
+    }
+    if (tally.divergences > 0) {
+      await finish(tx, row, "processed", movement.decoderVersion, null);
+      return { status: "processed", eventId: row.eventId, ...tally };
+    }
   }
+  /** Nothing (more) to record: ignored, or processed when the event has rows from before. */
+  const nothingToRecord = async (reason: string): Promise<ProcessResult> => {
+    if (recorded.length === 0) {
+      await finish(tx, row, "ignored", movement.decoderVersion, null);
+      return { status: "ignored", eventId: row.eventId, reason };
+    }
+    await finish(tx, row, "processed", movement.decoderVersion, null);
+    return { status: "processed", eventId: row.eventId, ...emptyTally(), duplicates: recorded.length };
+  };
+
+  // A transfer to oneself moves nothing: no balance changes, so there is nothing to record.
+  if (movement.from !== null && movement.from === movement.to) return nothingToRecord("self_transfer");
 
   const parties = [movement.from, movement.to].filter((address): address is string => address !== null);
   const involved = await tx
@@ -317,37 +405,27 @@ async function applyMovement(tx: Tx, row: EventRow, movement: TokenMovement): Pr
     );
   const sender = involved.find((d) => d.address === movement.from) as DestinationRow | undefined;
   const receiver = involved.find((d) => d.address === movement.to) as DestinationRow | undefined;
-  if (sender === undefined && receiver === undefined) {
-    await finish(tx, row, "ignored", movement.decoderVersion, null);
-    return { status: "ignored", eventId: row.eventId, reason: "no_destination" };
-  }
+  if (sender === undefined && receiver === undefined) return nothingToRecord("no_destination");
 
-  // The emitting contract must be a verified catalogue asset (derived SAC ID) to count at all.
-  const [asset] = await tx
-    .select({
-      id: assets.id,
-      contractId: assets.contractId,
-      code: assets.code,
-      decimals: assets.decimals,
-      displaySymbol: assets.displaySymbol,
-    })
-    .from(assets)
-    .where(
-      and(
-        eq(assets.network, row.network),
-        eq(assets.networkEpoch, row.networkEpoch),
-        eq(assets.contractId, row.contractId),
-        eq(assets.verified, true),
-      ),
-    );
   const allowList = asset === undefined ? new Map<string, boolean>() : await loadAllowList(tx, asset.id, involved);
   // Outflows: any entry counts (a disabled asset can still leave). Deposits: only enabled entries.
   const senderAccepts = sender !== undefined && allowList.has(sender.id);
   const receiverAccepts = receiver !== undefined && allowList.get(receiver.id) === true;
+  // On a replay, rows recorded before decide how the transfer is booked, so nothing is posted twice:
+  // a recorded outflow keeps its entry type; a recorded deposit means no internal transfer, and a
+  // sender registered later gets a plain outflow.
+  const recordedOutflow = recorded.find((r) => r.kind === "outflow" && r.destinationId === sender?.id);
+  const recordedDeposit = recorded.some((r) => r.kind === "deposit" && r.destinationId === receiver?.id);
   const internal =
-    senderAccepts && receiverAccepts && sender.orgId === receiver.orgId && sender.environment === receiver.environment;
+    recordedOutflow !== undefined
+      ? recordedOutflow.entryType === "internal_transfer"
+      : !recordedDeposit &&
+        senderAccepts &&
+        receiverAccepts &&
+        sender.orgId === receiver.orgId &&
+        sender.environment === receiver.environment;
 
-  const tally: Tally = { deposits: 0, outflows: 0, duplicates: 0, exceptions: 0 };
+  const tally = emptyTally();
   if (sender !== undefined) {
     if (senderAccepts && asset !== undefined) {
       await recordOutflow(tx, row, movement, amount, sender, asset, internal ? receiver : undefined, tally);
@@ -736,6 +814,117 @@ async function announceException(
     status: "open",
     subject,
   });
+}
+
+/** The deposits and outflows already recorded for an event, with the type of their journal entry. */
+async function loadRecorded(tx: Tx, chainEventId: string): Promise<RecordedMovement[]> {
+  const columns = (t: typeof deposits | typeof outflows) => ({
+    id: t.id,
+    orgId: t.orgId,
+    environment: t.environment,
+    destinationId: t.destinationId,
+    assetId: t.assetId,
+    amount: t.amount,
+    fromAddress: t.fromAddress,
+    toAddress: t.toAddress,
+    decoderVersion: t.decoderVersion,
+    entryType: journalEntries.type,
+  });
+  const depositRows = await tx
+    .select({ ...columns(deposits), routingKind: deposits.routingKind, routingValue: deposits.routingValue })
+    .from(deposits)
+    .innerJoin(journalEntries, eq(journalEntries.id, deposits.journalEntryId))
+    .where(eq(deposits.chainEventId, chainEventId));
+  const outflowRows = await tx
+    .select(columns(outflows))
+    .from(outflows)
+    .innerJoin(journalEntries, eq(journalEntries.id, outflows.journalEntryId))
+    .where(eq(outflows.chainEventId, chainEventId));
+  return [
+    ...depositRows.map((r) => ({ ...r, kind: "deposit" as const, orgId: r.orgId as Uuid })),
+    ...outflowRows.map((r) => ({
+      ...r,
+      kind: "outflow" as const,
+      orgId: r.orgId as Uuid,
+      routingKind: null,
+      routingValue: null,
+    })),
+  ];
+}
+
+/**
+ * The decoded facts a stored movement contradicts. Attribution is not compared: it depends on the
+ * deposit addresses at processing time, and changing it is a person's decision (manual attribution).
+ * A different decoder version alone is not a divergence either; different facts are.
+ */
+function divergentFields(stored: RecordedMovement, movement: TokenMovement, assetId: string | undefined): string[] {
+  const fields: string[] = [];
+  if (stored.amount !== movement.amount) fields.push("amount");
+  if (stored.assetId !== assetId) fields.push("asset");
+  if (stored.fromAddress !== movement.from) fields.push("from");
+  if (stored.toAddress !== movement.to) fields.push("to");
+  if (stored.kind === "deposit") {
+    const routing = routingColumns(movement.routing);
+    if (stored.routingKind !== routing.routingKind || stored.routingValue !== routing.routingValue) {
+      fields.push("routing");
+    }
+  }
+  return fields;
+}
+
+function decodedFacts(movement: TokenMovement, assetId: string | undefined) {
+  return {
+    status: "ok",
+    kind: movement.kind,
+    amount: movement.amount.toString(),
+    asset: assetId ?? null,
+    from: movement.from,
+    to: movement.to,
+    ...routingColumns(movement.routing),
+  };
+}
+
+/** One critical replay_divergence exception per stored row that today's decoding contradicts. */
+async function reportDivergence(
+  tx: Tx,
+  row: EventRow,
+  stored: RecordedMovement,
+  decoded: Record<string, unknown>,
+  fields: readonly string[],
+  decoderVersion: number,
+  tally: Tally,
+): Promise<void> {
+  const tenant: TenantPrincipal = { orgId: stored.orgId, environment: stored.environment };
+  const prefix = stored.kind === "deposit" ? "dep" : "out";
+  const publicId = toPublicId(prefix, stored.id as Uuid);
+  const exception = await openException(tx, {
+    ...tenant,
+    type: "replay_divergence",
+    severity: "critical",
+    title: `Replaying ${row.network} event ${row.eventId} no longer gives the recorded ${stored.kind} (${fields.join(", ")})`,
+    details: {
+      [stored.kind]: publicId,
+      eventId: row.eventId,
+      transactionHash: row.txHash,
+      ledger: row.ledger,
+      fields: [...fields],
+      recorded: {
+        amount: stored.amount.toString(),
+        asset: stored.assetId,
+        from: stored.fromAddress,
+        to: stored.toAddress,
+        routingKind: stored.routingKind,
+        routingValue: stored.routingValue,
+        decoderVersion: stored.decoderVersion,
+      },
+      decoded: { ...decoded, decoderVersion },
+    },
+    dedupeKey: `replay_divergence:${stored.id}`,
+    subject: { type: stored.kind, id: stored.id },
+  });
+  await announceException(tx, tenant, exception, "replay_divergence", "critical", publicId);
+  tally.divergences++;
+  tally.exceptions++;
 }
 
 async function isVerifiedAsset(tx: Tx, row: EventRow): Promise<boolean> {

@@ -5,7 +5,7 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04), Stage 2 processor (P4-T05). Next: metrics and lag (P4-T06) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04), Stage 2 processor (P4-T05), poison events (P4-T06), audited replays (P4-T07). Next: metrics and `/readyz` (P4-T08) ([plan](../../docs/plan/implementation-plan.md)) |
 | **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 

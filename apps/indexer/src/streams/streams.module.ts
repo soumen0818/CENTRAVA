@@ -119,6 +119,7 @@ export class StreamsModule {
               network: `stellar:${env.STELLAR_NETWORK}`,
               databaseUrl: env.DATABASE_URL_SYSTEM,
               onEvent: (event) => logProcessorEvent(logger, event),
+              onReplay: (run) => logger.log({ msg: "replay carried out: events queued again", ...run }),
             });
           },
         },

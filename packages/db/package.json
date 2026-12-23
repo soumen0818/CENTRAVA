@@ -21,6 +21,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
     "seed": "node --env-file-if-exists=../../.env dist/cli/seed.js",
+    "replay": "node --env-file-if-exists=../../.env dist/cli/replay.js",
     "generate": "drizzle-kit generate",
     "new-migration": "drizzle-kit generate --custom",
     "clean": "rm -rf dist .turbo"

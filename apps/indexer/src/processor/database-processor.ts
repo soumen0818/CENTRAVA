@@ -8,10 +8,12 @@ import {
   type NetworkId,
   NotificationListener,
   processPendingEvents,
+  type ReplayRun,
+  runPendingReplays,
   StreamLease,
   type SystemDatabase,
 } from "@centrava/db";
-import { CURRENT_DECODER_VERSION, decodeEvent } from "@centrava/stellar";
+import { addressTopic, CURRENT_DECODER_VERSION, decodeEvent } from "@centrava/stellar";
 import { type ProcessorEvent, ProcessorLoop, type ProcessorLoopOptions } from "./processor-loop.js";
 
 /** The versioned Stellar event decoder (P3-T05), as the TX2 processor expects it. */
@@ -31,6 +33,8 @@ export interface DatabaseProcessorDeps {
   /** URL of the indexer role (centrava_system), for the lease and listener connections. */
   readonly databaseUrl: string;
   readonly onEvent: (event: ProcessorEvent) => void;
+  /** Called for each replay request carried out (its events are processed next). */
+  readonly onReplay?: (run: ReplayRun) => void;
   readonly overrides?: Partial<Pick<ProcessorLoopOptions, "pollIntervalMs" | "leaseRetryMs">>;
 }
 
@@ -47,7 +51,10 @@ export function createDatabaseProcessor(deps: DatabaseProcessorDeps): ProcessorL
     process: async (signal) => {
       // Read every batch: after an operator moves the network to a new epoch, processing follows.
       const networkEpoch = await database.systemTx((tx) => currentNetworkEpoch(tx, network));
-      return processPendingEvents(database, { network, networkEpoch }, stellarEventDecoder, { signal });
+      const key = { network, networkEpoch };
+      // Requested replays first: their events join the queue and are processed in chain order.
+      for (const run of await runPendingReplays(database, key, addressTopic)) deps.onReplay?.(run);
+      return processPendingEvents(database, key, stellarEventDecoder, { signal });
     },
     listen: (onNotify, onClosed) =>
       NotificationListener.connect({

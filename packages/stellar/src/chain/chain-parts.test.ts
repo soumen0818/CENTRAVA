@@ -6,7 +6,7 @@ import { type RpcRawEvent, rawChainEventFromRpc } from "../events/decode-event.j
 import type { RawChainEvent } from "../events/decoded-event.js";
 import { compareCursors, endOfLedgerCursor, isCursor, parseCursor } from "./cursor.js";
 import { ChainSourceError, classifyRpcError } from "./errors.js";
-import { destinationFilter, eventMatchesFilter, filterProblem, groupDestinations } from "./filters.js";
+import { addressTopic, destinationFilter, eventMatchesFilter, filterProblem, groupDestinations } from "./filters.js";
 import { backoffDelay, withRetry } from "./retry.js";
 
 const recorded = (name: string) =>
@@ -89,6 +89,13 @@ describe("destination filters", () => {
     const filter = destinationFilter(VAULT);
     const recordedTopics = t07.request.filters.flatMap((f) => f.topics);
     for (const pattern of recordedTopics) expect(filter.topics).toContainEqual(pattern);
+  });
+
+  it("encodes an address topic exactly as it is stored with a real event", () => {
+    // Every recorded event names the vault in a topic; its stored XDR is the same string.
+    expect(events.length).toBeGreaterThan(0);
+    for (const event of events) expect(event.topicsXdr).toContain(addressTopic(VAULT));
+    expect(() => addressTopic(`W${VAULT.slice(1)}`)).toThrow(/base address/);
   });
 
   it("has five patterns and fits the RPC limits", () => {
