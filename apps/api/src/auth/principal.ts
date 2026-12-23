@@ -16,6 +16,8 @@ export interface UserActor {
   readonly label: string;
   /** When this session was created: a sign-in, with 2FA if enabled (fresh-authentication rule). */
   readonly authenticatedAt: Date;
+  /** Whether the person has 2FA turned on (they cannot require it for others otherwise). */
+  readonly twoFactorEnabled: boolean;
 }
 
 export interface ApiKeyActor {

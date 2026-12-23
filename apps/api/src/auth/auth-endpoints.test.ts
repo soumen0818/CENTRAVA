@@ -31,7 +31,7 @@ describe("the allow-list and the installed Better Auth", () => {
     env,
     database: database.drizzle,
     email: { send: async () => undefined },
-    audit: { recordForUser: async () => undefined },
+    audit: { recordForUser: async () => undefined, recordForOrganization: async () => undefined },
   });
   const served = Object.values(auth.api as Record<string, { path?: string; options?: { method?: string | string[] } }>)
     .filter((endpoint) => typeof endpoint.path === "string")

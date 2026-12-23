@@ -184,6 +184,27 @@ yet) or `unknown` (the network could not be asked). If the indexer is behind, a 
 is probably just not read *yet*. An operator restarts a halted reader with
 `pnpm db:resume-stream`, which is recorded in the audit log.
 
+### Members, roles and the "last owner" rule
+**What:** everyone in an organization is a **member** with one role: owner, admin, developer,
+operator or viewer. Owners and admins invite people, change roles and remove people.
+**The rules:** only an owner can make someone an owner or take the owner role away (so an admin
+cannot promote themselves). There is always at least one owner, because otherwise nobody could
+manage the organization again. To hand over ownership, make the new person an owner first, then
+step down. The API checks this, and the database checks it again with a **trigger** (a rule inside
+PostgreSQL that runs on every change), so no code path can get around it. If two owners try to
+step down at the very same moment, the database makes them take turns, and the second is refused.
+**Fresh sign-in:** inviting, changing a role, removing someone and changing the 2FA rule need a
+sign-in from the last 10 minutes. A stolen, days-old session cookie cannot quietly add an attacker
+as admin.
+
+### Invitations
+**What:** an owner or admin types an email address and a role. Centrava emails a link that works
+for 7 days. The person signs in, or creates an account, **with that same address** and accepts.
+**Safety:** the invitation ID in the link is not a password. Accepting also needs a signed-in,
+verified account with the invited address. If the person who sent the invitation was removed or
+lost the right to grant that role, the invitation stops working. One open invitation per address,
+and at most 50 at once, so nobody can use Centrava to send bulk email.
+
 ### Idempotency-Key (API retries)
 **What:** a random value the client sends with a `POST`. If the network drops the answer and the
 client sends the same request again with the same key, Centrava returns the first answer instead

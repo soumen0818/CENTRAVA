@@ -15,13 +15,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import { AuditService, type RequestOrigin } from "../audit/audit.service.js";
 import { generateApiKey, hashApiKey } from "../auth/api-keys/api-key-format.js";
 import { ApiKeyPeppers } from "../auth/api-keys/peppers.js";
-import type { Principal, UserActor } from "../auth/principal.js";
+import { requireFreshSignIn, signedInMember } from "../auth/fresh-authentication.js";
+import type { Principal } from "../auth/principal.js";
 import { API_ENV, type ApiEnv } from "../config/env.js";
 import { APP_DATABASE } from "../database/database.module.js";
 import { ApiError } from "../http/api-error.js";
 
-/** Sensitive actions need a sign-in this recent (security-architecture.md §1.1). */
-export const FRESH_AUTHENTICATION_MS = 10 * 60 * 1000;
+export { FRESH_AUTHENTICATION_MS } from "../auth/fresh-authentication.js";
 
 type ApiKeyResponse = RouteOutput<typeof revokeApiKeyRoute>;
 
@@ -44,14 +44,6 @@ export function toApiKeyResponse(key: ApiKeyRecord, now = new Date()): ApiKeyRes
   };
 }
 
-/** Keys are managed by people in the dashboard, never by another key. */
-function signedInMember(principal: Principal): UserActor {
-  if (principal.actor.type !== "user") {
-    throw new ApiError("permission_denied", "API keys are managed from the dashboard, not with an API key.");
-  }
-  return principal.actor;
-}
-
 @Injectable()
 export class ApiKeysService {
   private readonly peppers: ApiKeyPeppers;
@@ -68,13 +60,9 @@ export class ApiKeysService {
     principal: Principal,
     body: RouteInput<typeof createApiKey>["body"],
   ): Promise<RouteOutput<typeof createApiKey>> {
-    const member = signedInMember(principal);
-    if (Date.now() - member.authenticatedAt.getTime() > FRESH_AUTHENTICATION_MS) {
-      throw new ApiError(
-        "reauthentication_required",
-        "Sign in again to create an API key (sign-ins older than 10 minutes do not count).",
-      );
-    }
+    // Keys are managed by people in the dashboard, never by another key.
+    const member = signedInMember(principal, "API keys are managed");
+    requireFreshSignIn(member, "create an API key");
     // A member cannot hand a key more than they hold themselves (no escalation through keys).
     const beyond = body.permissions.filter((permission) => !principal.permissions.has(permission));
     if (beyond.length > 0) {
@@ -116,7 +104,7 @@ export class ApiKeysService {
     principal: Principal,
     query: RouteInput<typeof listApiKeysRoute>["query"],
   ): Promise<RouteOutput<typeof listApiKeysRoute>> {
-    signedInMember(principal);
+    signedInMember(principal, "API keys are managed");
     const startingAfter = query.starting_after === undefined ? undefined : parsePublicId("key", query.starting_after);
     const { keys, hasMore } = await this.database.tenantTx(principal, (tx) =>
       listApiKeys(tx, { limit: query.limit ?? DEFAULT_PAGE_SIZE, startingAfter }),
@@ -126,7 +114,7 @@ export class ApiKeysService {
   }
 
   async revoke(principal: Principal, id: string, origin: RequestOrigin): Promise<ApiKeyResponse> {
-    const member = signedInMember(principal);
+    const member = signedInMember(principal, "API keys are managed");
     const result = await this.database.tenantTx(principal, async (tx) => {
       const outcome = await revokeApiKey(tx, id, member.userId);
       if (outcome?.revoked === true) {

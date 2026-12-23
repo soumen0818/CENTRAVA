@@ -105,7 +105,7 @@ role with that password (`docker compose --env-file .env -f infra/compose/docker
 CONNECT ON DATABASE centrava TO centrava_auth"`), then run `pnpm db:migrate`.
 
 **Email in development.** Without `SMTP_URL`, the API does not send email: it writes each message
-(verification and password-reset links included) to its log, so you can open the link from the
+(verification, password-reset and invitation links included) to its log, so you can open the link from the
 terminal. Set `SMTP_URL` (for example a local Mailpit at `smtp://localhost:1025`) to send for real.
 
 ## 5. Networks in development

@@ -68,6 +68,23 @@ export async function loadMemberRole(tx: Tx, orgId: string, userId: string): Pro
   return row?.role;
 }
 
+/**
+ * A user's role in an organization, read as centrava_auth (no tenant context): Better Auth's
+ * invitation hook checks that the inviter may still grant the invited role (P5-T12).
+ */
+export async function loadMemberRoleAsAuth(
+  db: NodePgDatabase<typeof schema>,
+  orgId: string,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ role: members.role })
+    .from(members)
+    .where(and(eq(members.organizationId, orgId), eq(members.userId, userId)))
+    .limit(1);
+  return row?.role;
+}
+
 export interface UserForAudit {
   email: string;
   /** The organizations the user belongs to. */

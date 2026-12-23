@@ -61,3 +61,27 @@ export function passwordResetEmail(to: string, url: string): EmailMessage {
     "If you did not ask for this, ignore this email: your password stays the same.",
   );
 }
+
+export interface InvitationEmailDetails {
+  organizationName: string;
+  inviterEmail: string;
+  role: string;
+  url: string;
+  expiresInDays: number;
+}
+
+/** An invitation to an organization. Names come from users, so the template escapes them (render). */
+export function invitationEmail(to: string, details: InvitationEmailDetails): EmailMessage {
+  // Organization names are typed by users; line breaks must never reach the subject header.
+  const organizationName = details.organizationName.replace(/\p{Cc}+/gu, " ").trim();
+  return render(
+    to,
+    `You are invited to join ${organizationName}`,
+    [
+      `${details.inviterEmail} invited you to join the organization "${organizationName}" on Centrava as ${details.role}.`,
+      `To accept, open the link and sign in, or create an account, with this email address (${to}). The invitation works for ${details.expiresInDays} days.`,
+    ],
+    { label: "Open the invitation", url: details.url },
+    "If you do not know this person or organization, ignore this email: nothing happens unless you accept.",
+  );
+}

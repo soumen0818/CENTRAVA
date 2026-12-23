@@ -23,7 +23,16 @@ import { getException, listExceptions, updateException } from "./exceptions.js";
 import { getHealth, getReadiness } from "./health.js";
 import { getIndexerStatus } from "./indexer.js";
 import { getJournalEntry, listBalances, listCustomerBalances, listJournalEntries } from "./ledger.js";
-import { getOrganization, listAssets } from "./organization.js";
+import {
+  cancelInvitation,
+  createInvitation,
+  getMember,
+  listInvitations,
+  listMembers,
+  removeMember,
+  updateMember,
+} from "./members.js";
+import { getOrganization, listAssets, updateOrganization } from "./organization.js";
 import { getOutflow, listOutflows } from "./outflows.js";
 import { getAuthContext } from "./whoami.js";
 
@@ -99,12 +108,29 @@ export {
   listJournalEntries,
 } from "./ledger.js";
 export {
+  cancelInvitation,
+  createInvitation,
+  getMember,
+  INVITATION_STATUSES,
+  INVITATION_TTL_DAYS,
+  InvitationListSchema,
+  InvitationSchema,
+  listInvitations,
+  listMembers,
+  MAX_OPEN_INVITATIONS,
+  MemberListSchema,
+  MemberSchema,
+  removeMember,
+  updateMember,
+} from "./members.js";
+export {
   AssetListSchema,
   AssetSchema,
   getOrganization,
   listAssets,
   NETWORKS,
   OrganizationSchema,
+  updateOrganization,
 } from "./organization.js";
 export { getOutflow, listOutflows, OutflowListSchema, OutflowSchema } from "./outflows.js";
 export { AuthContextSchema, getAuthContext } from "./whoami.js";
@@ -112,7 +138,15 @@ export { AuthContextSchema, getAuthContext } from "./whoami.js";
 export const ROUTES: readonly RouteContract[] = [
   getAuthContext,
   getOrganization,
+  updateOrganization,
   listAssets,
+  listMembers,
+  getMember,
+  updateMember,
+  removeMember,
+  createInvitation,
+  listInvitations,
+  cancelInvitation,
   createDestination,
   listDestinations,
   getDestination,
@@ -157,7 +191,12 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
   },
   {
     name: "Organization",
-    description: "The organization the credentials belong to, and the asset catalogue of its network.",
+    description: "The organization the credentials belong to, its settings, and the asset catalogue of its network.",
+  },
+  {
+    name: "Members",
+    description:
+      "People in the organization, their roles, and invitations. Managed from the dashboard by owners and admins; an invitee accepts through `/v1/auth/organization/accept-invitation`.",
   },
   {
     name: "Destinations",

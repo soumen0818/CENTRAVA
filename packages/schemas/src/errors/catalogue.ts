@@ -155,6 +155,42 @@ export const ERROR_CATALOGUE = {
     description:
       "The exception is resolved or dismissed, which is final, so its status cannot change. You can still add a note. If the problem happens again, a new exception opens.",
   },
+  last_owner: {
+    status: 409,
+    title: "Last owner",
+    description:
+      "The organization must keep at least one owner, so its only owner cannot be removed or given another role. Make someone else an owner first.",
+  },
+  member_exists: {
+    status: 409,
+    title: "Already a member",
+    description:
+      "The address belongs to someone who is already a member of the organization. Change their role instead.",
+  },
+  invitation_pending: {
+    status: 409,
+    title: "Invitation already pending",
+    description:
+      "This address already has a pending invitation to the organization. Cancel it to send a new one (for example with another role).",
+  },
+  invitation_not_pending: {
+    status: 409,
+    title: "Invitation not pending",
+    description:
+      "The invitation was already accepted or declined, so it cannot be cancelled. Remove the member instead.",
+  },
+  invitation_limit_reached: {
+    status: 409,
+    title: "Too many open invitations",
+    description:
+      "The organization has 50 pending invitations that have not expired. Cancel some, or wait for people to accept, before inviting more.",
+  },
+  two_factor_setup_required: {
+    status: 409,
+    title: "Turn on two-factor authentication first",
+    description:
+      "You cannot require two-factor authentication for the organization before turning it on for your own account: you would lock yourself out.",
+  },
   customer_archived: {
     status: 409,
     title: "Customer archived",

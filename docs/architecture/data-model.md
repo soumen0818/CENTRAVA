@@ -108,18 +108,18 @@ constraints (`organizations` already existed, with Better Auth's column set, V32
 | `two_factors` | id, user_id (unique), secret and backup_codes (both encrypted by Better Auth), verified, failed_verification_count, locked_until |
 | `organizations` | id, name, slug, logo, metadata, **mainnet_enabled bool default false**, **require_2fa bool default false**, created_at. Created in P2-T03 because other tables reference it; RLS policy: `id = app_current_org_id()` |
 | `members` | id, organization_id, user_id, role, created_at. **CHECK: exactly one of `owner`/`admin`/`developer`/`operator`/`viewer`**; unique (organization_id, user_id) |
-| `invitations` | id, organization_id, email, role (same CHECK), status (`pending`/`accepted`/`rejected`/`canceled`), expires_at, inviter_id |
+| `invitations` | id, organization_id, email (**lower-case**, CHECK), role (same CHECK), status (`pending`/`accepted`/`rejected`/`canceled`), expires_at, inviter_id. **One pending invitation per (organization_id, email)** (partial unique index, migration 0023) |
 
 Custom roles are supported by the organization plugin in the pinned version (V59): our five roles
-are defined with its access control, so `members.role` stays in Better Auth's table. What a role may
-do in Better Auth's own organization endpoints is limited to owners and admins managing the
-organization, members and invitations; every other permission is ours (P5-T03).
+are defined with its access control, so `members.role` stays in Better Auth's table. Better Auth's
+own member, invitation and organization-settings endpoints are switched off: our API manages them
+(P5-T12), and Better Auth only creates organizations and lets an invitee accept or decline.
 
 `users`, `sessions`, `accounts`, `verifications` and `two_factors` belong to a person, not a tenant:
 they have no RLS and **only `centrava_auth` has privileges on them**, so no other service can read
 password hashes, session tokens or 2FA secrets. `members` and `invitations` are tenant data: the
-tenant policy (`organization_id = app_current_org_id()`) is enabled and forced, and the API and
-readonly roles may only read them.
+tenant policy (`organization_id = app_current_org_id()`) is enabled and forced. Since P5-T12 the
+API changes them itself, inside a tenant transaction with its audit entry (migration 0024).
 
 | Table | `centrava_auth` (Better Auth) | `centrava_app`, `centrava_readonly` |
 |---|---|---|
@@ -128,13 +128,28 @@ readonly roles may only read them.
 | accounts | SELECT, INSERT; UPDATE password, updated_at | none |
 | verifications | SELECT, INSERT, **DELETE** (used tokens); UPDATE value, expires_at, updated_at | none |
 | two_factors | SELECT, INSERT, **DELETE** (2FA turned off); UPDATE secret, backup_codes, verified, failed_verification_count, locked_until | none |
-| organizations | SELECT, INSERT; UPDATE name, slug, logo, metadata (never `mainnet_enabled`, `require_2fa`) | SELECT (§4.3) |
-| members | SELECT, INSERT; UPDATE role | SELECT |
-| invitations | SELECT, INSERT; UPDATE status | SELECT |
+| organizations | SELECT, INSERT; UPDATE name, slug, logo, metadata (never `mainnet_enabled`, `require_2fa`) | SELECT (§4.3); app: UPDATE name, require_2fa |
+| members | SELECT, INSERT; UPDATE role | SELECT; app: UPDATE role, **DELETE** (removal) |
+| invitations | SELECT, INSERT; UPDATE status | SELECT; app: INSERT, UPDATE status |
 
 Email changes, account deletion and organization deletion have no privileges at all: those Better
-Auth endpoints are also switched off (`apps/api/src/auth/auth-endpoints.ts`). Removing members
-arrives with member management (P5-T12).
+Auth endpoints are also switched off (`apps/api/src/auth/auth-endpoints.ts`).
+
+Member management (P5-T12, migration 0024):
+
+- **At least one owner.** The trigger `members_keep_an_owner` (after a role change or delete of an
+  owner row) refuses the change when no owner would remain (constraint name
+  `members_last_owner`). It takes a per-organization advisory lock first
+  (`lock_organization_members(org)`, which the API also takes before its own checks), so two
+  owners demoting each other at the same moment cannot both succeed. It runs as the caller, for
+  the API and Better Auth alike.
+- **Member list with names.** The API role cannot read `users` (no row-level security there, so a
+  grant would expose every user). `organization_members()` (SECURITY DEFINER) returns the current
+  tenant's members with only `email`, `name` and `two_factor_enabled` from `users`, and raises an
+  error without a tenant context.
+- A removed member's sessions stay valid but no longer resolve to the organization (principal
+  resolution checks the membership on every request). API keys they created belong to the
+  organization and keep working.
 
 ### 4.2 Assets and destinations
 

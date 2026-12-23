@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "invitations_pending_email_unique" ON "invitations" USING btree ("organization_id","email") WHERE "invitations"."status" = 'pending';--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitations_email_lower_check" CHECK ("invitations"."email" = lower("invitations"."email"));

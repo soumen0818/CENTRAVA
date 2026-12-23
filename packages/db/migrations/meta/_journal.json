@@ -162,6 +162,20 @@
       "when": 1798051488311,
       "tag": "0022_indexer-status",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798053204254,
+      "tag": "0023_invitation-pending-unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798053204648,
+      "tag": "0024_member-management",
+      "breakpoints": true
     }
   ]
 }

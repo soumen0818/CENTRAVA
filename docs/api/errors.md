@@ -49,6 +49,12 @@ Every error response is an RFC 9457 problem document, sent with
 | [`destination_archived`](#destination_archived) | 409 | Destination archived |
 | [`destination_paused`](#destination_paused) | 409 | Destination paused |
 | [`exception_closed`](#exception_closed) | 409 | Exception closed |
+| [`last_owner`](#last_owner) | 409 | Last owner |
+| [`member_exists`](#member_exists) | 409 | Already a member |
+| [`invitation_pending`](#invitation_pending) | 409 | Invitation already pending |
+| [`invitation_not_pending`](#invitation_not_pending) | 409 | Invitation not pending |
+| [`invitation_limit_reached`](#invitation_limit_reached) | 409 | Too many open invitations |
+| [`two_factor_setup_required`](#two_factor_setup_required) | 409 | Turn on two-factor authentication first |
 | [`customer_archived`](#customer_archived) | 409 | Customer archived |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
 | [`unsupported_media_type`](#unsupported_media_type) | 415 | Unsupported media type |
@@ -209,6 +215,42 @@ The destination's status is `allocation_paused`: it gives out no new deposit add
 **HTTP 409: Exception closed**
 
 The exception is resolved or dismissed, which is final, so its status cannot change. You can still add a note. If the problem happens again, a new exception opens.
+
+## last_owner
+
+**HTTP 409: Last owner**
+
+The organization must keep at least one owner, so its only owner cannot be removed or given another role. Make someone else an owner first.
+
+## member_exists
+
+**HTTP 409: Already a member**
+
+The address belongs to someone who is already a member of the organization. Change their role instead.
+
+## invitation_pending
+
+**HTTP 409: Invitation already pending**
+
+This address already has a pending invitation to the organization. Cancel it to send a new one (for example with another role).
+
+## invitation_not_pending
+
+**HTTP 409: Invitation not pending**
+
+The invitation was already accepted or declined, so it cannot be cancelled. Remove the member instead.
+
+## invitation_limit_reached
+
+**HTTP 409: Too many open invitations**
+
+The organization has 50 pending invitations that have not expired. Cancel some, or wait for people to accept, before inviting more.
+
+## two_factor_setup_required
+
+**HTTP 409: Turn on two-factor authentication first**
+
+You cannot require two-factor authentication for the organization before turning it on for your own account: you would lock yourself out.
 
 ## customer_archived
 

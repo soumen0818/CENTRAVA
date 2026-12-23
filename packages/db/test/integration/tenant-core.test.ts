@@ -106,7 +106,7 @@ describe("every table is protected", () => {
     }
   });
 
-  it("no service role can delete or truncate anything, except short-lived rows", async () => {
+  it("no service role can delete or truncate anything, except short-lived rows and memberships", async () => {
     const { rows } = await asOwner(
       database,
       `
@@ -117,6 +117,9 @@ describe("every table is protected", () => {
       order by r.role, c.relname`,
     );
     expect(rows).toEqual([
+      // Migration 0024: removing a member (or leaving) deletes the membership, under row-level
+      // security, audited, and never the last owner (trigger). Ledger and evidence never point here.
+      { role: "centrava_app", relname: "members" },
       // Migration 0016: signing out, used verification tokens and turning 2FA off delete rows.
       { role: "centrava_auth", relname: "sessions" },
       { role: "centrava_auth", relname: "two_factors" },

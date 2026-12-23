@@ -23,6 +23,17 @@ export interface AuthAuditSink {
       metadata?: Record<string, unknown>;
     },
   ): Promise<void>;
+  /** One entry in one organization (`AuditService.recordForOrganization`): joining it. */
+  recordForOrganization(
+    orgId: string,
+    userId: string,
+    origin: RequestOrigin,
+    entry: {
+      action: AuditAction;
+      target?: { type: string; id: string } | undefined;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<void>;
 }
 
 /** Our auth route handler copies the request ID into this header (never the client's own value). */
@@ -40,7 +51,11 @@ type DatabaseHooks = NonNullable<BetterAuthOptions["databaseHooks"]>;
 type HookContext = Parameters<NonNullable<NonNullable<NonNullable<DatabaseHooks["user"]>["update"]>["after"]>>[1];
 
 function originOf(ctx: HookContext, clientIpHeader: string): RequestOrigin {
-  const headers = ctx?.headers ?? ctx?.request?.headers;
+  return originFromHeaders(ctx?.headers ?? ctx?.request?.headers, clientIpHeader);
+}
+
+/** Request ID, client address and user agent, from the headers our auth controller set. */
+export function originFromHeaders(headers: Headers | undefined, clientIpHeader: string): RequestOrigin {
   return {
     requestId: headers?.get(REQUEST_ID_FORWARD_HEADER) ?? null,
     ip: headers?.get(clientIpHeader) ?? null,

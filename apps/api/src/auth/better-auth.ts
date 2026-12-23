@@ -15,6 +15,7 @@ import type { ApiEnv } from "../config/env.js";
 import { type AuthAuditSink, auditDatabaseHooks } from "./auth-audit.js";
 import type { EmailSender } from "./email/email-sender.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
+import { invitationHooks } from "./invitation-hooks.js";
 import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
 
@@ -24,6 +25,9 @@ export const AUTH_BASE_PATH = "/v1/auth";
 export const CLIENT_IP_HEADER = "x-centrava-client-ip";
 
 const DAY = 24 * 60 * 60;
+
+/** Members an organization may have. */
+export const MAX_MEMBERS = 100;
 
 /**
  * What Better Auth's organization endpoints allow per role. Only owners and admins manage the
@@ -144,6 +148,10 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         // Ledger and evidence rows reference the organization: it is never deleted.
         disableOrganizationDeletion: true,
         requireEmailVerificationOnInvitation: true,
+        // Checked when an invitation is accepted (Better Auth's default, stated on purpose).
+        membershipLimit: MAX_MEMBERS,
+        // Invitations are created by our API (src/members); accepting goes through Better Auth.
+        organizationHooks: invitationHooks(database, audit, CLIENT_IP_HEADER),
       }),
       twoFactor({
         issuer: env.STELLAR_NETWORK === "mainnet" ? "Centrava" : "Centrava (testnet)",

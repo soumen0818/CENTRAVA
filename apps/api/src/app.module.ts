@@ -30,6 +30,8 @@ import { IndexerStatusController } from "./indexer/indexer-status.controller.js"
 import { LedgerController } from "./ledger/ledger.controller.js";
 import { LedgerService } from "./ledger/ledger.service.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
+import { MembersController } from "./members/members.controller.js";
+import { MembersService } from "./members/members.service.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
 import { MovementsController } from "./movements/movements.controller.js";
 import { MovementsService } from "./movements/movements.service.js";
@@ -82,6 +84,7 @@ export class AppModule {
         ExceptionsController,
         EventsController,
         IndexerStatusController,
+        MembersController,
         ApiKeysController,
       ],
       providers: [
@@ -99,6 +102,7 @@ export class AppModule {
         MovementsService,
         LedgerService,
         ExceptionsService,
+        MembersService,
       ],
     };
   }

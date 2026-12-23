@@ -89,9 +89,16 @@ describe("members and invitations", () => {
     expect(await asTenant(ORG_B, "select organization_id from invitations")).toEqual([{ organization_id: ORG_B }]);
   });
 
-  it("cannot be written by the API role (membership changes go through Better Auth)", async () => {
-    await expect(asTenant(ORG_A, `update members set role = 'viewer'`)).rejects.toMatchObject({ code: DENIED });
+  it("can be written by the API role only where member management needs it (migration 0024)", async () => {
+    // Roles, removals, invitation status and new invitations are allowed (members.test.ts); who a
+    // member is, which organization a row belongs to, and deleting invitations are not.
+    await expect(asTenant(ORG_A, `update members set user_id = '${USER_B}'`)).rejects.toMatchObject({ code: DENIED });
+    await expect(asTenant(ORG_A, "update invitations set role = 'owner'")).rejects.toMatchObject({ code: DENIED });
     await expect(asTenant(ORG_A, "delete from invitations")).rejects.toMatchObject({ code: DENIED });
+    await expect(asTenant(ORG_A, "update organizations set mainnet_enabled = true")).rejects.toMatchObject({
+      code: DENIED,
+    });
+    await expect(asTenant(ORG_A, "update organizations set slug = 'taken'")).rejects.toMatchObject({ code: DENIED });
   });
 
   it("accept only Centrava's roles, one per row", async () => {

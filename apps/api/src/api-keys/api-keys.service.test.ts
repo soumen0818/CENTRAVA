@@ -20,6 +20,7 @@ function member(authenticatedAgoMs: number): Principal {
       role: "owner",
       label: "owner@example.test",
       authenticatedAt: new Date(Date.now() - authenticatedAgoMs),
+      twoFactorEnabled: false,
     },
   };
 }

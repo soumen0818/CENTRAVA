@@ -176,6 +176,7 @@ export class PrincipalResolver {
         role,
         label: current.user.email,
         authenticatedAt: current.session.createdAt,
+        twoFactorEnabled: current.user.twoFactorEnabled === true,
       },
     };
   }

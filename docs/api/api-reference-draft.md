@@ -10,6 +10,13 @@
 | Method | Path | Permission | MVP | Notes |
 |---|---|---|---|---|
 | `GET` | `/v1/organization` | `org:read` | ✅ | current org + environment (spec's `/v1/businesses/me`) |
+| `PATCH` | `/v1/organization` | `org:write` | ✅ | `name`, `require_two_factor` (fresh sign-in, and only with 2FA on yourself); audited |
+| `GET` | `/v1/members` · `/{id}` | `members:read` | ✅ | name, email, role, 2FA state; filter `role` |
+| `PATCH` | `/v1/members/{id}` | `members:write` | ✅ | role; fresh sign-in; owners only for the owner role; last owner kept (`409 last_owner`) |
+| `DELETE` | `/v1/members/{id}` | `members:write` | ✅ | remove or leave; fresh sign-in; returns the member as it was |
+| `POST` | `/v1/invitations` | `members:write` | ✅ | email + role; fresh sign-in; emails a link; 7 days; one pending per address, 50 open max |
+| `GET` | `/v1/invitations` | `members:read` | ✅ | filter `status` (`pending`, `accepted`, `rejected`, `canceled`, `expired`) |
+| `POST` | `/v1/invitations/{id}/cancel` | `members:write` | ✅ | pending (or expired) only; repeat returns it |
 | `GET` | `/v1/assets` | `org:read` | ✅ | catalogue for the environment's network (no separate `assets:read`: the catalogue is public, and every key preset holds `org:read`) |
 | `POST` | `/v1/destinations` | `destinations:write` | ✅ | register vault `C…` (Beta: `G…`); on-chain check; `watch_from_ledger` |
 | `GET` | `/v1/destinations` | `destinations:read` | ✅ | |
@@ -52,8 +59,10 @@
 | `GET` | `/v1/indexer/status` | `indexer:read` | ✅ | the environment's network: status, halt reason, lag in ledgers (platform-level, read-only; resuming a stream is the operator command `pnpm db:resume-stream`) |
 | `POST` | `/v1/indexer/replays` | `indexer:replay` | S | platform operators (MVP) |
 
-Member, invitation and session endpoints are served by Better Auth under `/v1/auth/*`, and
-documented separately. Spec's `/v1/withdrawals` is **removed** (non-custodial, ADR-0003). Beta
+Sign-up, sign-in, sessions, 2FA, creating an organization, and the invitee's side of an
+invitation (`list-user-invitations`, `get-invitation`, `accept-invitation`, `reject-invitation`)
+are served by Better Auth under `/v1/auth/*`, and documented separately. Members, invitations and
+organization settings are managed through the endpoints above. Spec's `/v1/withdrawals` is **removed** (non-custodial, ADR-0003). Beta
 adds `/v1/payouts` for *recording* business-executed payouts.
 
 ## Resource shapes
@@ -232,6 +241,22 @@ happened; read the resource for its current state.
 `gap`, `reset` or `error`), `paused`, `idle` (no destination watched yet) or `unknown` (no RPC
 answer, or nothing read yet). It covers all streams of the network that watch destinations, so
 it reports the slowest one and the worst state; it never names other tenants' destinations.
+
+### Member
+```json
+{ "id": "mem_…", "object": "member", "user": "usr_…", "email": "dana@example.com", "name": "Dana Lee",
+  "role": "admin", "two_factor_enabled": true, "created_at": "…" }
+```
+Members belong to the organization, not to an environment.
+
+### Invitation
+```json
+{ "id": "inv_…", "object": "invitation", "email": "erin@example.com", "role": "developer",
+  "status": "pending", "invited_by": "usr_…", "expires_at": "…", "created_at": "…" }
+```
+The email links to the dashboard's `/invitations/inv_…` page. The person signs in (or signs up)
+with that address and accepts through Better Auth with the invitation's UUID
+(`parsePublicId("inv", id)`).
 
 ### API key (creation response, the only time `secret` appears)
 ```json

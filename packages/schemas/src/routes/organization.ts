@@ -69,6 +69,35 @@ export const getOrganization = defineRoute({
   response: { status: 200, description: "The organization.", schema: OrganizationSchema },
 });
 
+export const updateOrganization = defineRoute({
+  operationId: "updateOrganization",
+  method: "patch",
+  path: "/v1/organization",
+  tag: "Organization",
+  summary: "Change the organization's settings",
+  description:
+    "Dashboard session only. Changing `require_two_factor` needs a sign-in within the last 10 minutes, and you can require it only after turning on two-factor authentication yourself. Members without it are then refused until they turn it on. Audited.",
+  access: { permission: "org:write" },
+  request: {
+    body: z
+      .strictObject({
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .meta({ examples: ["Acme Exchange"] }),
+        require_two_factor: z.boolean().optional(),
+      })
+      .refine((body) => body.name !== undefined || body.require_two_factor !== undefined, {
+        message: "send name, require_two_factor or both",
+      }),
+  },
+  response: { status: 200, description: "The organization after the change.", schema: OrganizationSchema },
+  errors: ["reauthentication_required", "two_factor_setup_required"],
+});
+
 export const listAssets = defineRoute({
   operationId: "listAssets",
   method: "get",

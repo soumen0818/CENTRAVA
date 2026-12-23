@@ -79,6 +79,38 @@ export class AuditService {
   }
 
   /**
+   * A user's action in one organization, done through Better Auth (joining it by accepting an
+   * invitation). Failures are logged, not thrown: Better Auth has already committed the change.
+   */
+  async recordForOrganization(
+    orgId: string,
+    userId: string,
+    origin: RequestOrigin,
+    entry: Omit<AuditEntry, "organizationWide">,
+  ): Promise<void> {
+    try {
+      const user = await loadUserForAudit(this.authDatabase.drizzle, userId);
+      await this.database.tenantTx({ orgId, environment: "testnet" }, (tx) =>
+        insertAuditLog(tx, {
+          id: newUuid(),
+          orgId,
+          environment: null,
+          actorType: "user",
+          actorId: userId,
+          actorLabel: user?.email ?? userId,
+          action: entry.action,
+          targetType: entry.target?.type ?? null,
+          targetId: entry.target?.id ?? null,
+          ...origin,
+          metadata: entry.metadata ?? {},
+        }),
+      );
+    } catch (error) {
+      this.logger.error({ err: error, action: entry.action, userId }, "audit entry could not be written");
+    }
+  }
+
+  /**
    * An account-level action, in every organization the user belongs to. Failures are logged, not
    * thrown: the action itself has already been committed by Better Auth.
    */

@@ -2,9 +2,10 @@
 // endpoints a future Better Auth version adds: each one is enabled here deliberately, by the task
 // that brings its rules (verification log V59 lists them all).
 //
-// Not enabled yet: member and invitation management and organization settings (P5-T12, with our
-// role rules: last owner, fresh authentication), email change, account deletion, social sign-in,
-// email OTP (we use TOTP), and Better Auth's own permission check (ours is P5-T03).
+// Not enabled: member and invitation management and organization settings, which our own API
+// serves with our role rules and audit entries (`/v1/members`, `/v1/invitations`, `PATCH
+// /v1/organization`, P5-T12); email change, account deletion, social sign-in, email OTP (we use
+// TOTP), and Better Auth's own permission check (ours is P5-T03).
 export const AUTH_ENDPOINTS: readonly { method: "GET" | "POST"; path: string | RegExp }[] = [
   // Health of the auth handler itself.
   { method: "GET", path: "/ok" },
@@ -40,6 +41,12 @@ export const AUTH_ENDPOINTS: readonly { method: "GET" | "POST"; path: string | R
   { method: "GET", path: "/organization/get-full-organization" },
   { method: "GET", path: "/organization/get-active-member" },
   { method: "GET", path: "/organization/get-active-member-role" },
+  // Invitations, from the invitee's side (P5-T12): signed in with the invited address, see your
+  // invitations, read one, accept it (with our inviter check, invitation-hooks.ts) or decline it.
+  { method: "GET", path: "/organization/list-user-invitations" },
+  { method: "GET", path: "/organization/get-invitation" },
+  { method: "POST", path: "/organization/accept-invitation" },
+  { method: "POST", path: "/organization/reject-invitation" },
 ];
 
 /** `path` is relative to /v1/auth, e.g. `/sign-in/email`. */

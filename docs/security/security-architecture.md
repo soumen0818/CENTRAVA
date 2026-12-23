@@ -27,8 +27,9 @@ verified behaviour behind each choice is in the verification log (V59).
 - TOTP 2FA (issuer "Centrava (testnet)" outside mainnet) with backup codes. The TOTP secret and
   the backup codes are stored **encrypted** with `BETTER_AUTH_SECRET` (Better Auth stores backup
   codes in plain text by default). 5 wrong codes lock 2FA verification for 15 minutes. The org
-  setting `require_2fa` (forced enrolment at next sign-in) arrives with principal resolution
-  (P5-T03) and the security settings page (P7-T07).
+  setting `require_2fa` refuses members without 2FA on every request (`two_factor_required`,
+  principal resolution, P5-T03); owners and admins change it with `PATCH /v1/organization`
+  (P5-T12); the security settings page follows in P7-T07.
 - Sessions: HTTP-only, `SameSite=Lax` cookie (`centrava.session_token`), `Secure` whenever the
   API runs on HTTPS; 7-day idle timeout (extended at most once a day), and a **30-day absolute
   timeout enforced by a database trigger** (`sessions_cap_lifetime`, migration 0016), because
@@ -44,8 +45,10 @@ verified behaviour behind each choice is in the verification log (V59).
   tables (data-model §4.1). No other service can read password hashes, session tokens or 2FA
   secrets.
 - Sensitive actions require **fresh authentication** (password or 2FA within the last 10 min):
-  role changes, API key creation, webhook secret reveal/rotation, enabling mainnet, ownership
-  transfer. Better Auth applies the same 10-minute rule to its own sensitive endpoints.
+  inviting a member, changing a role (ownership transfer included), removing a member, changing
+  the organization's two-factor requirement, API key creation, webhook secret reveal/rotation,
+  enabling mainnet (`reauthentication_required`, `apps/api/src/auth/fresh-authentication.ts`).
+  Better Auth applies the same 10-minute rule to its own sensitive endpoints.
 - Brute-force protection: Better Auth's rate limits per client address (sign-in and sign-up 3 per
   10 s; password reset and verification emails 3 per minute; other auth endpoints 100 per
   minute), counted per API process. The client address is taken from the connection (Express
@@ -109,7 +112,22 @@ verified behaviour behind each choice is in the verification log (V59).
    An `expand[]` that shows another resource needs that resource's read permission too
    (`customers:read`, `ledger:read`), so expansion never widens what a key can see.
 4. **Object rules.** E.g. you cannot remove the last owner; an operator cannot approve their own
-   manual attribution (Beta).
+   manual attribution (Beta). Member management (P5-T12, `apps/api/src/members`):
+   - only owners grant, change or remove the owner role, or invite an owner (admins cannot make
+     themselves owner);
+   - the organization keeps at least one owner (`409 last_owner`), checked under a per-organization
+     lock and enforced again by a database trigger for every path;
+   - inviting checks the address is not a member yet (`member_exists`), allows one pending
+     invitation per address (`invitation_pending`) and at most 50 open ones per organization
+     (`invitation_limit_reached`, so the API cannot be used to send bulk email); invitations last 7
+     days;
+   - the invitee accepts through Better Auth signed in with the invited address (verified); our
+     hook refuses the acceptance if the inviter may no longer grant that role (removed, demoted, or
+     no longer an owner for an owner invitation);
+   - requiring 2FA for the organization needs 2FA on your own account first
+     (`two_factor_setup_required`), so nobody locks themselves out;
+   - removing someone takes effect on their next request. API keys they created are organization
+     credentials and keep working: review and revoke them when someone leaves.
 
 ### 2.2 Roles
 
@@ -182,10 +200,12 @@ its entry. The list is mirrored in
 | `auth.two_factor.enabled` | 2FA setup confirmed with the first code | recorded |
 | `auth.two_factor.disabled` | 2FA turned off | recorded |
 | `session.revoked` | a session ended by revoking it, or by a password change or reset (not by signing out or expiry) | recorded |
-| `member.invited` | invitation sent | P5-T12 |
-| `member.removed` | member removed | P5-T12 |
-| `member.role_changed` | member's role changed | P5-T12 |
-| `org.settings_changed` | organization settings changed | P5-T12 |
+| `member.invited` | invitation sent | recorded |
+| `member.invitation_canceled` | pending invitation cancelled | recorded |
+| `member.joined` | invitation accepted (written after Better Auth commits, by the accept hook) | recorded |
+| `member.removed` | member removed, or left | recorded |
+| `member.role_changed` | member's role changed | recorded |
+| `org.settings_changed` | organization name or two-factor requirement changed | recorded |
 | `org.mainnet_enabled` | mainnet switched on for the organization | P12 |
 | `api_key.created` | API key created | recorded |
 | `api_key.revoked` | API key revoked (the first time) | recorded |

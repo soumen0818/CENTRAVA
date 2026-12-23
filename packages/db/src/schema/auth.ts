@@ -6,7 +6,7 @@
 // Only the `centrava_auth` role reads and writes these tables (migration 0016): password hashes,
 // session tokens and 2FA secrets are out of reach of every other service.
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, primaryId, timestamptz } from "./columns.js";
 import { organizations } from "./organizations.js";
 
@@ -151,6 +151,11 @@ export const invitations = pgTable(
   },
   (table) => [
     index("invitations_organization_idx").on(table.organizationId),
+    // One pending invitation per address and organization (P5-T12): a second invite is refused.
+    uniqueIndex("invitations_pending_email_unique")
+      .on(table.organizationId, table.email)
+      .where(sql`${table.status} = 'pending'`),
+    check("invitations_email_lower_check", sql`${table.email} = lower(${table.email})`),
     index("invitations_email_idx").on(table.email),
     check("invitations_role_check", sql`${table.role} in (${roleList})`),
     check("invitations_status_check", sql`${table.status} in ('pending', 'accepted', 'rejected', 'canceled')`),

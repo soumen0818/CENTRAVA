@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11) done; members and invitations follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11), members, invitations and organization settings (P5-T12) done; the cross-tenant suite follows |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -131,6 +131,16 @@ HTML reference page) and that every contract in `ROUTES` is mounted once.
 - **Indexer status:** the network-wide aggregate from `indexer_status()` plus the RPC's latest
   ledger (`ChainReader.readLatestLedger`, cached 5 s so polling cannot multiply RPC calls).
   Resuming a stream is not an API action: see `pnpm db:resume-stream`.
+
+## Members and invitations (`src/members`)
+
+Our own endpoints, not Better Auth's: each change is one tenant transaction with its audit entry.
+Owners only for the owner role; at least one owner (`last_owner`, also a database trigger); a
+sign-in from the last 10 minutes to invite, change a role, remove someone or change the 2FA rule
+(`src/auth/fresh-authentication.ts`). Invitation emails link to the dashboard's
+`/invitations/inv_…` page; the invitee accepts through Better Auth, where
+`src/auth/invitation-hooks.ts` checks that the inviter may still grant the role and audits
+`member.joined`.
 
 ## Scripts
 

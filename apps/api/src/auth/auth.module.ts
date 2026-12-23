@@ -75,7 +75,7 @@ export class AuthModule {
         // Deny by default: every route of the application goes through this guard.
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
-      exports: [AUTH, AUTH_DATABASE, AuditService],
+      exports: [AUTH, AUTH_DATABASE, AuditService, EMAIL_SENDER],
     };
   }
 }
