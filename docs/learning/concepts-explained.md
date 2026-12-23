@@ -187,6 +187,22 @@ a stale instance's write changes nothing.
 ### `SKIP LOCKED`
 **What:** a Postgres query option that lets many workers grab *different* jobs from the same
 table without waiting on each other. It is the basis of Postgres job queues like pg-boss.
+**Where we use it:** the processor takes the oldest unprocessed chain event with
+`FOR UPDATE SKIP LOCKED`. Four workers racing over 12 events processed each exactly once. We still
+run only one processor per network (it holds a lease), because then balances change in exactly
+the order the chain changed them.
+
+### Processing one event (TX2)
+**What:** turning one raw chain event into what the business sees: a deposit or outflow, a balanced
+journal entry, an exception if a person must look, and an outbox event for webhooks. All of it
+is written in **one transaction**, so either everything about the event exists or nothing does.
+**Why it is safe to repeat:** the deposit and outflow tables allow one row per event and
+destination. Processing an event again (a replay) stops at that insert and posts nothing twice.
+**Poison event:** an event that fails every time (for example because of a bug). After 5 tries it
+is set aside as `failed` with a critical exception, so the events behind it keep flowing.
+**Fake tokens:** anyone can create a token contract that says "I sent 1 million to your vault". Only
+contracts on the destination's allow-list (checked, real Stellar Asset Contracts) can create
+deposits. Anything else gives at most one warning per vault and contract, never a balance.
 
 ---
 

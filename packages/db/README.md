@@ -5,7 +5,7 @@ the tenant transaction helpers (row-level security context).
 
 | | |
 |---|---|
-| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09), migration CI job (P2-T10), indexer stream manager: leases and supervisor (P4-T01), ingest TX1 (P4-T02), stream halts and the platform organization (P4-T03), destination watch set (P4-T04) ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: foundation (P2-T02), tenant core tables (P2-T03), indexer streams, chain events, replay requests, deposits and outflows (P2-T04), double-entry ledger (P2-T05), exceptions, reconciliation, API keys, webhooks, idempotency keys and the audit log (P2-T06), ledger persistence (P2-T08), development seed and test factories (P2-T09), migration CI job (P2-T10), indexer stream manager: leases and supervisor (P4-T01), ingest TX1 (P4-T02), stream halts and the platform organization (P4-T03), destination watch set (P4-T04), Stage 2 processor TX2 (P4-T05) ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core, ledger (types only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -22,12 +22,16 @@ the tenant transaction helpers (row-level security context).
 | `loadJournalEntry(tx, tenant, entryId)` | worker | A stored entry with its postings, e.g. for `buildReversal`. |
 | `seedDemo(ownerUrl)`, `DEMO_ORGANIZATION`, `SeedError` | `pnpm db:seed` | See [Seed](#seed-local-development). |
 | `currentNetworkEpoch`, `loadLiveStreams`, `ensureLiveStream` | indexer | Stream rows of a network; `ensureLiveStream` is safe under concurrency. |
-| `StreamLease.tryAcquire(streamId, options)`, `streamLockKey` | indexer | One ingester per stream: a session advisory lock on its own connection, checked every 5 s; `onLost` fires when it ends. |
+| `StreamLease.tryAcquire(streamId, options)`, `streamLockKey`, `StreamLease.tryAcquireKey(label, key, options)`, `advisoryLockKey(name)` | indexer | One ingester per stream: a session advisory lock on its own connection, checked every 5 s; `onLost` fires when it ends. |
 | `storePage(db, stream, expectedCursor, page)` | indexer | TX1: insert raw events (`ON CONFLICT DO NOTHING`) and move the cursor optimistically, plus `pg_notify('chain_events')`, in one transaction; `stored`, `cursor_moved` or `not_running`. |
 | `readStreamPosition`, `CHAIN_EVENTS_CHANNEL` | indexer | A stream's stored cursor and status; the NOTIFY channel. |
 | `assignDestinations(db, network, epoch)`, `loadStreamWatches`, `applyCatchUp`, `DESTINATIONS_PER_STREAM` | indexer | The watch set: each destination assigned to one stream once (five per stream, under an advisory lock); catch-up rewinds the cursor and marks watches `watching` in one transaction. |
 | `haltStream(db, stream, expectedCursor, request)` | indexer | Sets `halted_gap` / `halted_reset` and opens a critical platform exception (with its trail), in one transaction; one open exception per stream and reason. |
 | `latestStoredEvent(db, stream)`, `PLATFORM_ORGANIZATION_ID` | indexer | The stream's newest stored event (same-chain check); the organization that owns platform exceptions (migration 0012). |
+| `processNextEvent(db, key, decoder)`, `processPendingEvents(db, key, decoder, options)` | indexer | TX2: claim the oldest pending event (`FOR UPDATE SKIP LOCKED`), decode it with the decoder passed in, write deposits / outflows / journal entries / exceptions / outbox events and the event's status in one transaction. Poison events are set aside after `DEFAULT_MAX_ATTEMPTS` (5). See [indexer-and-processing §2](../../docs/architecture/indexer-and-processing.md#stage-2--process-tx2). |
+| types `EventDecoder`, `DecodeOutcome`, `TokenMovement`, `RawStoredEvent`; `OUTBOX_API_VERSION`, `isTransient` | indexer | The decoder contract (structurally `@centrava/stellar`'s); which errors are not an event's fault. |
+| `openException(tx, exception)` | indexer, worker | Opens an exception with its `opened` trail row, or updates the open one with the same dedupe key. |
+| `NotificationListener.connect(options)` | indexer | `LISTEN` on a connection of its own (the processor's wake-up); reports a dropped connection once. |
 | `StreamSupervisor` | indexer | Leases free running streams every 10 s and runs a worker per held stream; standby takeover, halted streams skipped, cool-down after a failed worker. See [indexer-and-processing §3](../../docs/architecture/indexer-and-processing.md#3-concurrency). |
 | types `TenantPrincipal`, `Environment`, `Tx`, `Database`, `PoolOptions`; `ENVIRONMENTS` | everyone | |
 

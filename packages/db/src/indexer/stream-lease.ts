@@ -11,10 +11,15 @@
 import { createHash } from "node:crypto";
 import pg from "pg";
 
+/** A domain-separated 63-bit advisory lock key for `centrava:<name>`. */
+export function advisoryLockKey(name: string): bigint {
+  const digest = createHash("sha256").update(`centrava:${name}`).digest();
+  return digest.readBigUInt64BE(0) & 0x7fff_ffff_ffff_ffffn;
+}
+
 /** Domain-separated 63-bit key, so it cannot collide with other advisory locks in the database. */
 export function streamLockKey(streamId: string): bigint {
-  const digest = createHash("sha256").update(`centrava:indexer-stream:${streamId}`).digest();
-  return digest.readBigUInt64BE(0) & 0x7fff_ffff_ffff_ffffn;
+  return advisoryLockKey(`indexer-stream:${streamId}`);
 }
 
 export interface StreamLeaseOptions {
@@ -52,8 +57,15 @@ export class StreamLease {
   }
 
   /** Takes the stream if no other session holds it; null when another instance has it. */
-  static async tryAcquire(streamId: string, options: StreamLeaseOptions): Promise<StreamLease | null> {
-    const key = streamLockKey(streamId);
+  static tryAcquire(streamId: string, options: StreamLeaseOptions): Promise<StreamLease | null> {
+    return StreamLease.tryAcquireKey(streamId, streamLockKey(streamId), options);
+  }
+
+  /**
+   * Takes any named lease (e.g. the one processor per network) with the same guarantees.
+   * `label` is what `streamId` reports; `key` should come from `advisoryLockKey`.
+   */
+  static async tryAcquireKey(label: string, key: bigint, options: StreamLeaseOptions): Promise<StreamLease | null> {
     const timeout = options.checkTimeoutMs ?? 5_000;
     const client = new pg.Client({
       connectionString: options.url,
@@ -81,7 +93,7 @@ export class StreamLease {
       throw error;
     }
     client.off("error", early);
-    return new StreamLease(streamId, key, client, options);
+    return new StreamLease(label, key, client, options);
   }
 
   get held(): boolean {

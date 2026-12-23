@@ -2,9 +2,9 @@
 // ledgers a stream needs (retention gap) or is no longer the chain the stream was reading (testnet
 // reset), the indexer never skips ahead. It halts the stream and opens a critical platform
 // exception, in one transaction, and waits for an operator.
-import { newUuid } from "@centrava/core";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { chainEvents, exceptionEvents, exceptions, indexerStreams } from "../schema/index.js";
+import { openException } from "../exceptions.js";
+import { chainEvents, indexerStreams } from "../schema/index.js";
 import type { SystemDatabase } from "../tenant.js";
 import type { StreamKey } from "./ingest.js";
 
@@ -32,7 +32,7 @@ export type HaltResult =
 const EXCEPTION_TYPE = { halted_gap: "indexer_gap", halted_reset: "indexer_reset" } as const;
 
 /** Platform exceptions are per environment: mainnet, or testnet for the test and local networks. */
-function environmentOf(network: StreamKey["network"]): "mainnet" | "testnet" {
+export function environmentOf(network: StreamKey["network"]): "mainnet" | "testnet" {
   return network === "stellar:mainnet" ? "mainnet" : "testnet";
 }
 
@@ -70,36 +70,15 @@ export async function haltStream(
       networkEpoch: stream.networkEpoch,
       cursor: expectedCursor,
     };
-    const [exception] = await tx
-      .insert(exceptions)
-      .values({
-        id: newUuid(),
-        orgId: PLATFORM_ORGANIZATION_ID,
-        environment,
-        type: EXCEPTION_TYPE[request.reason],
-        severity: "critical",
-        title: request.title,
-        details,
-        dedupeKey: `${EXCEPTION_TYPE[request.reason]}:${stream.id}`,
-      })
-      .onConflictDoUpdate({
-        target: [exceptions.orgId, exceptions.environment, exceptions.dedupeKey],
-        targetWhere: sql`${exceptions.status} IN ('open', 'investigating')`,
-        set: { details },
-      })
-      // xmax is 0 for a freshly inserted row and non-zero for an updated one.
-      .returning({ id: exceptions.id, inserted: sql<boolean>`(xmax = 0)` });
-    if (exception === undefined) throw new Error("exception upsert returned no row");
-    if (exception.inserted) {
-      await tx.insert(exceptionEvents).values({
-        id: newUuid(),
-        orgId: PLATFORM_ORGANIZATION_ID,
-        environment,
-        exceptionId: exception.id,
-        actorType: "system",
-        action: "opened",
-      });
-    }
+    const exception = await openException(tx, {
+      orgId: PLATFORM_ORGANIZATION_ID,
+      environment,
+      type: EXCEPTION_TYPE[request.reason],
+      severity: "critical",
+      title: request.title,
+      details,
+      dedupeKey: `${EXCEPTION_TYPE[request.reason]}:${stream.id}`,
+    });
     return { halted: true, exceptionId: exception.id, newException: exception.inserted } as const;
   });
 }

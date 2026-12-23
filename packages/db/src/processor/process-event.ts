@@ -1,0 +1,857 @@
+// Stage 2, processing (indexer-and-processing.md §2, plan P4-T05). Each pending chain event becomes
+// one transaction (TX2):
+//
+//   claim the oldest pending event (chain order) ... FOR UPDATE SKIP LOCKED
+//   decode it (pure, versioned; the decoder is passed in, see EventDecoder)
+//   for each registered destination it involves:
+//     sender    -> asset on the destination's allow-list (a disabled entry counts) -> outflow
+//                  + outflow_detected entry (internal_transfer when the receiver is a destination
+//                  of the same tenant that accepts the asset) + outbox outflow.detected
+//     receiver  -> asset enabled on the allow-list -> deposit, attributed through the routing ID
+//                  (deposit_credit) or unmatched (deposit_suspense + exception) + outbox event
+//     otherwise -> unsupported_asset exception, nothing posted
+//   mark the event processed / ignored / failed
+//   COMMIT
+//
+// Deposits, outflows, journal entries, exceptions, outbox events and the event's status commit
+// together or not at all. Replaying an event is harmless: the unique keys on deposits and outflows
+// (one row per event and destination) stop the second attempt before anything is posted.
+//
+// @centrava/db may not import @centrava/stellar (dependency rules), so the caller passes the
+// decoder in; the types below are structurally the same as @centrava/stellar's.
+import { DomainError, formatAmount, newUuid, rawAmount, toPublicId, type Uuid } from "@centrava/core";
+import {
+  buildDepositCredit,
+  buildDepositSuspense,
+  buildInternalTransfer,
+  buildOutflow,
+  type JournalEntryDraft,
+} from "@centrava/ledger";
+import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { openException } from "../exceptions.js";
+import { environmentOf, PLATFORM_ORGANIZATION_ID } from "../indexer/halt.js";
+import type { NetworkId } from "../indexer/streams.js";
+import { postJournalEntry } from "../ledger.js";
+import {
+  assets,
+  chainEvents,
+  depositAddresses,
+  deposits,
+  destinationAssets,
+  destinations,
+  outboxEvents,
+  outflows,
+} from "../schema/index.js";
+import type { SystemDatabase, TenantPrincipal, Tx } from "../tenant.js";
+
+/** What a payment carried to name its customer (CAP-67 `to_muxed_id`). */
+export type MovementRouting =
+  | { readonly kind: "u64"; readonly value: bigint }
+  | { readonly kind: "text"; readonly value: string }
+  | { readonly kind: "bytes"; readonly hex: string }
+  | { readonly kind: "none" };
+
+/** A decoded token movement (the fields of @centrava/stellar's DecodedTokenEvent that TX2 uses). */
+export interface TokenMovement {
+  readonly decoderVersion: number;
+  readonly kind: "transfer" | "mint" | "burn" | "clawback";
+  readonly eventId: string;
+  readonly ledger: number;
+  readonly txHash: string;
+  readonly operationIndex: number;
+  readonly contractId: string;
+  /** Base address; null for a mint. */
+  readonly from: string | null;
+  /** Base address; null for a burn or clawback. */
+  readonly to: string | null;
+  /** Raw units, ≥ 1. */
+  readonly amount: bigint;
+  readonly routing: MovementRouting;
+}
+
+export type DecodeOutcome =
+  | { readonly status: "ok"; readonly event: TokenMovement }
+  | { readonly status: "skip"; readonly reason: string; readonly detail?: string }
+  | { readonly status: "error"; readonly reason: string; readonly detail: string };
+
+/** A stored event as the decoder reads it (the shape of @centrava/stellar's RawChainEvent). */
+export interface RawStoredEvent {
+  readonly eventId: string;
+  readonly type: string;
+  readonly ledger: number;
+  readonly ledgerClosedAt: string;
+  readonly txHash: string;
+  readonly operationIndex: number;
+  readonly contractId: string;
+  readonly topicsXdr: readonly string[];
+  readonly valueXdr: string;
+}
+
+export interface EventDecoder {
+  /** Recorded on events that are skipped or fail to decode (decoded movements carry their own). */
+  readonly version: number;
+  /** Pure and total: never throws for any event content. */
+  decode(raw: RawStoredEvent): DecodeOutcome;
+}
+
+export interface ProcessorKey {
+  readonly network: NetworkId;
+  readonly networkEpoch: number;
+}
+
+export interface ProcessOptions {
+  /** A failing event is retried this many times in all before it is marked failed. Default 5. */
+  readonly maxAttempts?: number;
+}
+
+export type ProcessResult =
+  /** No pending event (or every pending one is being processed by someone else). */
+  | { readonly status: "idle" }
+  | {
+      readonly status: "processed";
+      readonly eventId: string;
+      readonly deposits: number;
+      readonly outflows: number;
+      /** Rows already present: the event had been processed before (a replay). */
+      readonly duplicates: number;
+      readonly exceptions: number;
+    }
+  | { readonly status: "ignored"; readonly eventId: string; readonly reason: string }
+  | { readonly status: "failed"; readonly eventId: string; readonly reason: string }
+  /** The event threw and stays pending; back off before the next attempt. */
+  | { readonly status: "retry"; readonly eventId: string; readonly attempts: number; readonly error: string };
+
+/** The payload schema version of outbox events written here (webhooks.md §3). */
+export const OUTBOX_API_VERSION = "2026-12-15";
+export const DEFAULT_MAX_ATTEMPTS = 5;
+const I64_MAX = 9_223_372_036_854_775_807n;
+const MAX_ERROR_LENGTH = 1_000;
+
+type EventRow = typeof chainEvents.$inferSelect;
+type AssetRow = Pick<typeof assets.$inferSelect, "id" | "contractId" | "code" | "decimals" | "displaySymbol">;
+interface DestinationRow {
+  readonly id: Uuid;
+  readonly orgId: Uuid;
+  readonly environment: TenantPrincipal["environment"];
+  readonly address: string;
+  readonly label: string;
+}
+
+interface Tally {
+  deposits: number;
+  outflows: number;
+  duplicates: number;
+  exceptions: number;
+}
+
+/**
+ * Processes the oldest pending event of the network epoch in one transaction. An event that throws
+ * (a bug, or data the database refuses) is rolled back and counted; after `maxAttempts` it is
+ * marked `failed` with a critical `posting_failed` exception, so it never blocks later events.
+ * Connection and serialization errors are thrown instead: nothing was counted, retry later.
+ */
+export async function processNextEvent(
+  database: SystemDatabase,
+  key: ProcessorKey,
+  decoder: EventDecoder,
+  options: ProcessOptions = {},
+): Promise<ProcessResult> {
+  let claimed: EventRow | undefined;
+  try {
+    return await database.systemTx(async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(chainEvents)
+        .where(
+          and(
+            eq(chainEvents.network, key.network),
+            eq(chainEvents.networkEpoch, key.networkEpoch),
+            eq(chainEvents.processingStatus, "pending"),
+          ),
+        )
+        // The processor's queue index (chain_events_pending_idx) in chain order.
+        .orderBy(asc(chainEvents.ledger), asc(chainEvents.eventId))
+        .limit(1)
+        .for("update", { skipLocked: true });
+      if (row === undefined) return { status: "idle" } as const;
+      claimed = row;
+      return processClaimed(tx, row, decoder);
+    });
+  } catch (error) {
+    if (claimed === undefined || isTransient(error)) throw error;
+    return recordFailure(database, claimed, error, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
+  }
+}
+
+export interface ProcessBatchResult {
+  readonly processed: number;
+  readonly ignored: number;
+  readonly failed: number;
+  /** Set when the batch stopped at an event that will be retried. */
+  readonly retry?: { readonly eventId: string; readonly attempts: number; readonly error: string };
+  /** True when the queue was empty at the end. */
+  readonly idle: boolean;
+}
+
+/** Processes pending events until the queue is empty, an event must be retried, or `maxEvents`. */
+export async function processPendingEvents(
+  database: SystemDatabase,
+  key: ProcessorKey,
+  decoder: EventDecoder,
+  options: ProcessOptions & { readonly maxEvents?: number; readonly signal?: AbortSignal } = {},
+): Promise<ProcessBatchResult> {
+  const maxEvents = options.maxEvents ?? 100;
+  let processed = 0;
+  let ignored = 0;
+  let failed = 0;
+  for (let i = 0; i < maxEvents; i++) {
+    if (options.signal?.aborted === true) break;
+    const result = await processNextEvent(database, key, decoder, options);
+    switch (result.status) {
+      case "idle":
+        return { processed, ignored, failed, idle: true };
+      case "processed":
+        processed++;
+        break;
+      case "ignored":
+        ignored++;
+        break;
+      case "failed":
+        failed++;
+        break;
+      case "retry":
+        return {
+          processed,
+          ignored,
+          failed,
+          retry: { eventId: result.eventId, attempts: result.attempts, error: result.error },
+          idle: false,
+        };
+    }
+  }
+  return { processed, ignored, failed, idle: false };
+}
+
+async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<ProcessResult> {
+  const outcome = decoder.decode({
+    eventId: row.eventId,
+    type: row.eventType,
+    ledger: row.ledger,
+    ledgerClosedAt: row.ledgerClosedAt.toISOString(),
+    txHash: row.txHash,
+    operationIndex: row.operationIndex,
+    contractId: row.contractId,
+    topicsXdr: row.topicsXdr,
+    valueXdr: row.valueXdr,
+  });
+
+  if (outcome.status === "skip") {
+    await finish(tx, row, "ignored", decoder.version, null);
+    return { status: "ignored", eventId: row.eventId, reason: outcome.reason };
+  }
+
+  if (outcome.status === "error") {
+    const error = truncate(`${outcome.reason}: ${outcome.detail}`);
+    // Anyone can deploy a contract that emits malformed "transfer" events naming our addresses.
+    // Such a contract could never create a deposit, so its events are ignored, not escalated:
+    // otherwise a fake token could flood the exception queue. A verified asset that we cannot
+    // decode is different (a real payment may be hidden): failed, with a critical exception.
+    if (!(await isVerifiedAsset(tx, row))) {
+      await finish(tx, row, "ignored", decoder.version, error);
+      return { status: "ignored", eventId: row.eventId, reason: `untrusted_contract_${outcome.reason}` };
+    }
+    await finish(tx, row, "failed", decoder.version, error);
+    await openException(tx, {
+      orgId: PLATFORM_ORGANIZATION_ID,
+      environment: environmentOf(row.network),
+      type: "decode_failed",
+      severity: "critical",
+      title: `${row.network} event ${row.eventId} of a verified asset could not be decoded (${outcome.reason})`,
+      details: { ...evidence(row), reason: outcome.reason, detail: truncate(outcome.detail) },
+      dedupeKey: `decode_failed:${row.id}`,
+    });
+    return { status: "failed", eventId: row.eventId, reason: outcome.reason };
+  }
+
+  return applyMovement(tx, row, outcome.event);
+}
+
+async function applyMovement(tx: Tx, row: EventRow, movement: TokenMovement): Promise<ProcessResult> {
+  // The decoder copies these from the stored event; anything else is a bug, never a guess.
+  if (
+    movement.eventId !== row.eventId ||
+    movement.txHash !== row.txHash ||
+    movement.ledger !== row.ledger ||
+    movement.operationIndex !== row.operationIndex ||
+    movement.contractId !== row.contractId
+  ) {
+    throw new DomainError("invariant_violation", `decoded event does not match stored event ${row.eventId}`);
+  }
+  const amount = rawAmount(movement.amount);
+  if (amount <= 0n) throw new DomainError("invariant_violation", `event ${row.eventId} has a non-positive amount`);
+
+  // A transfer to oneself moves nothing: no balance changes, so there is nothing to record.
+  if (movement.from !== null && movement.from === movement.to) {
+    await finish(tx, row, "ignored", movement.decoderVersion, null);
+    return { status: "ignored", eventId: row.eventId, reason: "self_transfer" };
+  }
+
+  const parties = [movement.from, movement.to].filter((address): address is string => address !== null);
+  const involved = await tx
+    .select({
+      id: destinations.id,
+      orgId: destinations.orgId,
+      environment: destinations.environment,
+      address: destinations.address,
+      label: destinations.label,
+    })
+    .from(destinations)
+    .where(
+      and(
+        eq(destinations.network, row.network),
+        eq(destinations.networkEpoch, row.networkEpoch),
+        inArray(destinations.address, parties),
+        // Payments count from the destination's first watched ledger (P4-T04).
+        or(isNull(destinations.watchFromLedger), lte(destinations.watchFromLedger, row.ledger)),
+      ),
+    );
+  const sender = involved.find((d) => d.address === movement.from) as DestinationRow | undefined;
+  const receiver = involved.find((d) => d.address === movement.to) as DestinationRow | undefined;
+  if (sender === undefined && receiver === undefined) {
+    await finish(tx, row, "ignored", movement.decoderVersion, null);
+    return { status: "ignored", eventId: row.eventId, reason: "no_destination" };
+  }
+
+  // The emitting contract must be a verified catalogue asset (derived SAC ID) to count at all.
+  const [asset] = await tx
+    .select({
+      id: assets.id,
+      contractId: assets.contractId,
+      code: assets.code,
+      decimals: assets.decimals,
+      displaySymbol: assets.displaySymbol,
+    })
+    .from(assets)
+    .where(
+      and(
+        eq(assets.network, row.network),
+        eq(assets.networkEpoch, row.networkEpoch),
+        eq(assets.contractId, row.contractId),
+        eq(assets.verified, true),
+      ),
+    );
+  const allowList = asset === undefined ? new Map<string, boolean>() : await loadAllowList(tx, asset.id, involved);
+  // Outflows: any entry counts (a disabled asset can still leave). Deposits: only enabled entries.
+  const senderAccepts = sender !== undefined && allowList.has(sender.id);
+  const receiverAccepts = receiver !== undefined && allowList.get(receiver.id) === true;
+  const internal =
+    senderAccepts && receiverAccepts && sender.orgId === receiver.orgId && sender.environment === receiver.environment;
+
+  const tally: Tally = { deposits: 0, outflows: 0, duplicates: 0, exceptions: 0 };
+  if (sender !== undefined) {
+    if (senderAccepts && asset !== undefined) {
+      await recordOutflow(tx, row, movement, amount, sender, asset, internal ? receiver : undefined, tally);
+    } else {
+      await reportUnsupportedAsset(tx, row, movement, sender, "outbound", tally);
+    }
+  }
+  // An internal transfer is recorded once, on the outflow, with both legs in one entry.
+  if (receiver !== undefined && !internal) {
+    if (receiverAccepts && asset !== undefined) {
+      await recordDeposit(tx, row, movement, amount, receiver, asset, tally);
+    } else {
+      await reportUnsupportedAsset(tx, row, movement, receiver, "inbound", tally);
+    }
+  }
+
+  await finish(tx, row, "processed", movement.decoderVersion, null);
+  return { status: "processed", eventId: row.eventId, ...tally };
+}
+
+/** Allow-list entries of the asset on the involved destinations: destination ID → enabled. */
+async function loadAllowList(
+  tx: Tx,
+  assetId: string,
+  involved: readonly { readonly id: string }[],
+): Promise<Map<string, boolean>> {
+  const rows = await tx
+    .select({ destinationId: destinationAssets.destinationId, enabled: destinationAssets.enabled })
+    .from(destinationAssets)
+    .where(
+      and(
+        eq(destinationAssets.assetId, assetId),
+        inArray(
+          destinationAssets.destinationId,
+          involved.map((d) => d.id),
+        ),
+      ),
+    );
+  return new Map(rows.map((r) => [r.destinationId, r.enabled]));
+}
+
+type Attribution =
+  | { readonly status: "attributed"; readonly addressId: Uuid; readonly customerId: Uuid }
+  | {
+      readonly status: "unmatched";
+      readonly reason: "no_routing_id" | "unknown_routing_id" | "address_disabled" | "unsupported_memo_type";
+      readonly addressId: Uuid | null;
+    };
+
+/** Finds whose deposit it is from the routing information the payment carried. */
+async function attribute(tx: Tx, destinationId: string, routing: MovementRouting): Promise<Attribution> {
+  switch (routing.kind) {
+    case "none":
+      return { status: "unmatched", reason: "no_routing_id", addressId: null };
+    case "text":
+    case "bytes":
+      return { status: "unmatched", reason: "unsupported_memo_type", addressId: null };
+    case "u64": {
+      // Routing IDs are allocated below 2^63 (ADR-0004); a larger u64 cannot be one of ours.
+      if (routing.value < 1n || routing.value > I64_MAX) {
+        return { status: "unmatched", reason: "unknown_routing_id", addressId: null };
+      }
+      const [address] = await tx
+        .select({ id: depositAddresses.id, customerId: depositAddresses.customerId, status: depositAddresses.status })
+        .from(depositAddresses)
+        .where(and(eq(depositAddresses.destinationId, destinationId), eq(depositAddresses.routingId, routing.value)));
+      if (address === undefined) return { status: "unmatched", reason: "unknown_routing_id", addressId: null };
+      if (address.status !== "active") {
+        return { status: "unmatched", reason: "address_disabled", addressId: address.id as Uuid };
+      }
+      return { status: "attributed", addressId: address.id as Uuid, customerId: address.customerId as Uuid };
+    }
+  }
+}
+
+function routingColumns(routing: MovementRouting): {
+  routingKind: MovementRouting["kind"];
+  routingValue: string | null;
+} {
+  switch (routing.kind) {
+    case "u64":
+      return { routingKind: "u64", routingValue: routing.value.toString() };
+    case "text":
+      return { routingKind: "text", routingValue: routing.value };
+    case "bytes":
+      return { routingKind: "bytes", routingValue: routing.hex };
+    case "none":
+      return { routingKind: "none", routingValue: null };
+  }
+}
+
+function movementColumns(row: EventRow, movement: TokenMovement, amount: bigint, destination: DestinationRow) {
+  return {
+    orgId: destination.orgId,
+    environment: destination.environment,
+    network: row.network,
+    networkEpoch: row.networkEpoch,
+    destinationId: destination.id,
+    chainEventId: row.id,
+    txHash: row.txHash,
+    operationIndex: row.operationIndex,
+    eventIndex: row.eventIndex,
+    ledgerSeq: row.ledger,
+    ledgerClosedAt: row.ledgerClosedAt,
+    amount: rawAmount(amount),
+    // On Stellar an event from a closed ledger of a successful transaction is final at once.
+    chainStatus: "confirmed" as const,
+    postingStatus: "posted" as const,
+    decoderVersion: movement.decoderVersion,
+  };
+}
+
+async function recordDeposit(
+  tx: Tx,
+  row: EventRow,
+  movement: TokenMovement,
+  amount: bigint,
+  destination: DestinationRow,
+  asset: AssetRow,
+  tally: Tally,
+): Promise<void> {
+  const tenant: TenantPrincipal = { orgId: destination.orgId, environment: destination.environment };
+  const attribution = await attribute(tx, destination.id, movement.routing);
+  const depositId = newUuid();
+  const entryId = newUuid();
+  const routing = routingColumns(movement.routing);
+
+  // The deposit comes first: a replay stops here. Its journal entry foreign key is checked at commit.
+  const inserted = await tx
+    .insert(deposits)
+    .values({
+      id: depositId,
+      ...movementColumns(row, movement, amount, destination),
+      assetId: asset.id,
+      journalEntryId: entryId,
+      depositAddressId: attribution.addressId,
+      customerId: attribution.status === "attributed" ? attribution.customerId : null,
+      fromAddress: movement.from,
+      toAddress: destination.address,
+      ...routing,
+      attributionStatus: attribution.status,
+      unmatchedReason: attribution.status === "unmatched" ? attribution.reason : null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: deposits.id, createdAt: deposits.createdAt });
+  const deposit = inserted[0];
+  if (deposit === undefined) {
+    tally.duplicates++;
+    return;
+  }
+  tally.deposits++;
+
+  const facts = {
+    depositId,
+    destinationId: destination.id,
+    assetId: asset.id as Uuid,
+    amount: rawAmount(amount),
+    ledgerSeq: row.ledger,
+  };
+  const draft: JournalEntryDraft =
+    attribution.status === "attributed"
+      ? buildDepositCredit({ ...facts, customerId: attribution.customerId })
+      : buildDepositSuspense(facts);
+  await postJournalEntry(tx, tenant, draft, { entryId });
+
+  const object = {
+    id: toPublicId("dep", depositId),
+    object: "deposit",
+    status: attribution.status === "attributed" ? "credited" : "unmatched",
+    customer: attribution.status === "attributed" ? toPublicId("cus", attribution.customerId) : null,
+    destination: toPublicId("dst", destination.id),
+    deposit_address: attribution.addressId === null ? null : toPublicId("addr", attribution.addressId),
+    asset: assetObject(asset),
+    amount: amount.toString(),
+    amount_formatted: formatAmount(rawAmount(amount), asset.decimals),
+    network: row.network,
+    transaction_hash: row.txHash,
+    operation_index: row.operationIndex,
+    event_index: row.eventIndex,
+    ledger: row.ledger,
+    ledger_closed_at: row.ledgerClosedAt.toISOString(),
+    from: movement.from,
+    to: destination.address,
+    routing_kind: routing.routingKind,
+    routing_value: routing.routingValue,
+    attribution_status: attribution.status,
+    unmatched_reason: attribution.status === "unmatched" ? attribution.reason : null,
+    created_at: deposit.createdAt.toISOString(),
+  };
+
+  if (attribution.status === "attributed") {
+    await insertOutbox(tx, tenant, "deposit.credited", depositId, object);
+    return;
+  }
+  await insertOutbox(tx, tenant, "deposit.unmatched", depositId, object);
+  const exception = await openException(tx, {
+    ...tenant,
+    type: "unmatched_deposit",
+    severity: "warning",
+    title: `Deposit of ${object.amount_formatted} ${asset.displaySymbol} to ${destination.label} could not be attributed (${attribution.reason})`,
+    details: {
+      deposit: object.id,
+      destination: object.destination,
+      reason: attribution.reason,
+      routingKind: routing.routingKind,
+      routingValue: routing.routingValue,
+      amount: object.amount,
+      asset: asset.contractId,
+      transactionHash: row.txHash,
+      ledger: row.ledger,
+    },
+    dedupeKey: `unmatched_deposit:${depositId}`,
+    subject: { type: "deposit", id: depositId },
+  });
+  await announceException(tx, tenant, exception, "unmatched_deposit", "warning", object.id);
+  tally.exceptions++;
+}
+
+async function recordOutflow(
+  tx: Tx,
+  row: EventRow,
+  movement: TokenMovement,
+  amount: bigint,
+  destination: DestinationRow,
+  asset: AssetRow,
+  receiver: DestinationRow | undefined,
+  tally: Tally,
+): Promise<void> {
+  const tenant: TenantPrincipal = { orgId: destination.orgId, environment: destination.environment };
+  const outflowId = newUuid();
+  const entryId = newUuid();
+  const inserted = await tx
+    .insert(outflows)
+    .values({
+      id: outflowId,
+      ...movementColumns(row, movement, amount, destination),
+      assetId: asset.id,
+      journalEntryId: entryId,
+      fromAddress: destination.address,
+      toAddress: movement.to,
+    })
+    .onConflictDoNothing()
+    .returning({ id: outflows.id, createdAt: outflows.createdAt });
+  const outflow = inserted[0];
+  if (outflow === undefined) {
+    tally.duplicates++;
+    return;
+  }
+  tally.outflows++;
+
+  const facts = {
+    outflowId,
+    destinationId: destination.id,
+    assetId: asset.id as Uuid,
+    amount: rawAmount(amount),
+    ledgerSeq: row.ledger,
+  };
+  const draft =
+    receiver === undefined ? buildOutflow(facts) : buildInternalTransfer({ ...facts, toDestinationId: receiver.id });
+  await postJournalEntry(tx, tenant, draft, { entryId });
+
+  const object = {
+    id: toPublicId("out", outflowId),
+    object: "outflow",
+    kind: movement.kind,
+    destination: toPublicId("dst", destination.id),
+    /** Set when the tokens went to another destination of the same organization. */
+    internal_transfer_to: receiver === undefined ? null : toPublicId("dst", receiver.id),
+    classification_status: "unclassified",
+    asset: assetObject(asset),
+    amount: amount.toString(),
+    amount_formatted: formatAmount(rawAmount(amount), asset.decimals),
+    network: row.network,
+    transaction_hash: row.txHash,
+    operation_index: row.operationIndex,
+    event_index: row.eventIndex,
+    ledger: row.ledger,
+    ledger_closed_at: row.ledgerClosedAt.toISOString(),
+    from: destination.address,
+    to: movement.to,
+    created_at: outflow.createdAt.toISOString(),
+  };
+  await insertOutbox(tx, tenant, "outflow.detected", outflowId, object);
+
+  // The issuer took tokens back: the business did not act, so a person must look (ledger §6.4).
+  if (movement.kind === "clawback") {
+    const exception = await openException(tx, {
+      ...tenant,
+      type: "clawback",
+      severity: "critical",
+      title: `The issuer clawed back ${object.amount_formatted} ${asset.displaySymbol} from ${destination.label}`,
+      details: {
+        outflow: object.id,
+        destination: object.destination,
+        amount: object.amount,
+        asset: asset.contractId,
+        transactionHash: row.txHash,
+        ledger: row.ledger,
+      },
+      dedupeKey: `clawback:${outflowId}`,
+      subject: { type: "outflow", id: outflowId },
+    });
+    await announceException(tx, tenant, exception, "clawback", "critical", object.id);
+    tally.exceptions++;
+  }
+}
+
+/**
+ * Tokens of a contract that is not (or, for deposits, no longer) on the destination's allow-list:
+ * nothing is posted, the tenant is told. One open exception per destination and contract, so a
+ * fake token cannot flood the queue; repeats update its details with the latest event.
+ */
+async function reportUnsupportedAsset(
+  tx: Tx,
+  row: EventRow,
+  movement: TokenMovement,
+  destination: DestinationRow,
+  direction: "inbound" | "outbound",
+  tally: Tally,
+): Promise<void> {
+  const tenant: TenantPrincipal = { orgId: destination.orgId, environment: destination.environment };
+  const exception = await openException(tx, {
+    ...tenant,
+    type: "unsupported_asset",
+    severity: "warning",
+    title: `${direction === "inbound" ? "Received" : "Sent"} tokens of a contract that is not allowed on ${destination.label}`,
+    details: {
+      destination: toPublicId("dst", destination.id),
+      direction,
+      contractId: row.contractId,
+      kind: movement.kind,
+      amount: movement.amount.toString(),
+      latestEvent: toPublicId("cev", row.id as Uuid),
+      latestTransactionHash: row.txHash,
+      latestLedger: row.ledger,
+    },
+    dedupeKey: `unsupported_asset:${destination.id}:${row.contractId}`,
+    subject: { type: "chain_event", id: row.id },
+  });
+  await announceException(tx, tenant, exception, "unsupported_asset", "warning", null);
+  tally.exceptions++;
+}
+
+function assetObject(asset: AssetRow) {
+  return {
+    id: toPublicId("ast", asset.id as Uuid),
+    symbol: asset.displaySymbol,
+    contract_id: asset.contractId,
+    decimals: asset.decimals,
+  };
+}
+
+async function insertOutbox(
+  tx: Tx,
+  tenant: TenantPrincipal,
+  type: string,
+  objectId: string,
+  object: Record<string, unknown>,
+): Promise<void> {
+  await tx.insert(outboxEvents).values({
+    id: newUuid(),
+    ...tenant,
+    type,
+    // Exactly once per object and type (the third idempotency guard).
+    eventKey: `${type}:${objectId}`,
+    apiVersion: OUTBOX_API_VERSION,
+    payload: { object },
+  });
+}
+
+/** `exception.opened`, for a tenant's newly opened exception only (an update is not news). */
+async function announceException(
+  tx: Tx,
+  tenant: TenantPrincipal,
+  exception: { readonly id: string; readonly inserted: boolean },
+  type: string,
+  severity: string,
+  subject: string | null,
+): Promise<void> {
+  if (!exception.inserted) return;
+  await insertOutbox(tx, tenant, "exception.opened", exception.id, {
+    id: toPublicId("exc", exception.id as Uuid),
+    object: "exception",
+    type,
+    severity,
+    status: "open",
+    subject,
+  });
+}
+
+async function isVerifiedAsset(tx: Tx, row: EventRow): Promise<boolean> {
+  const [asset] = await tx
+    .select({ id: assets.id })
+    .from(assets)
+    .where(
+      and(
+        eq(assets.network, row.network),
+        eq(assets.networkEpoch, row.networkEpoch),
+        eq(assets.contractId, row.contractId),
+        eq(assets.verified, true),
+      ),
+    );
+  return asset !== undefined;
+}
+
+async function finish(
+  tx: Tx,
+  row: EventRow,
+  status: "processed" | "ignored" | "failed",
+  decoderVersion: number,
+  lastError: string | null,
+): Promise<void> {
+  await tx
+    .update(chainEvents)
+    .set({
+      processingStatus: status,
+      decoderVersion,
+      processedAt: status === "failed" ? null : sql`now()`,
+      lastError,
+    })
+    .where(eq(chainEvents.id, row.id));
+}
+
+/** Counts a failed attempt; the last allowed attempt marks the event failed and escalates. */
+async function recordFailure(
+  database: SystemDatabase,
+  row: EventRow,
+  error: unknown,
+  maxAttempts: number,
+): Promise<ProcessResult> {
+  const message = truncate(describeError(error));
+  return database.systemTx(async (tx) => {
+    const [counted] = await tx
+      .update(chainEvents)
+      .set({ attempts: sql`${chainEvents.attempts} + 1`, lastError: message })
+      .where(and(eq(chainEvents.id, row.id), eq(chainEvents.processingStatus, "pending")))
+      .returning({ attempts: chainEvents.attempts });
+    // Someone else finished it meanwhile (another worker, or a replay reset): nothing to count.
+    if (counted === undefined) return { status: "retry", eventId: row.eventId, attempts: row.attempts, error: message };
+    if (counted.attempts < maxAttempts) {
+      return { status: "retry", eventId: row.eventId, attempts: counted.attempts, error: message };
+    }
+    await tx.update(chainEvents).set({ processingStatus: "failed" }).where(eq(chainEvents.id, row.id));
+    await openException(tx, {
+      orgId: PLATFORM_ORGANIZATION_ID,
+      environment: environmentOf(row.network),
+      type: "posting_failed",
+      severity: "critical",
+      title: `${row.network} event ${row.eventId} failed ${counted.attempts} times and was set aside`,
+      details: { ...evidence(row), attempts: counted.attempts, error: message },
+      dedupeKey: `posting_failed:${row.id}`,
+    });
+    return { status: "failed", eventId: row.eventId, reason: "processing_error" };
+  });
+}
+
+function evidence(row: EventRow) {
+  return {
+    chainEvent: row.id,
+    eventId: row.eventId,
+    network: row.network,
+    networkEpoch: row.networkEpoch,
+    ledger: row.ledger,
+    transactionHash: row.txHash,
+    contractId: row.contractId,
+  };
+}
+
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+const SOCKET_ERROR = /^E[A-Z]+$/; // ECONNRESET, ECONNREFUSED, ETIMEDOUT, …
+
+/**
+ * The PostgreSQL SQLSTATE or socket error code of a (possibly Drizzle-wrapped) error. Other `code`
+ * properties (such as a DomainError's) are not database codes and are skipped.
+ */
+function sqlState(error: unknown): string | undefined {
+  for (let current = error, depth = 0; current !== undefined && current !== null && depth < 5; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && (SQLSTATE.test(code) || SOCKET_ERROR.test(code))) return code;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/**
+ * Errors that say nothing about the event: lost connections (class 08, or a socket error such as
+ * ECONNRESET), serialization failures and deadlocks (40), lack of resources (53), shutdown (57P).
+ * Everything else counts as an attempt against the event.
+ */
+export function isTransient(error: unknown): boolean {
+  const code = sqlState(error);
+  if (code === undefined) return false;
+  if (SOCKET_ERROR.test(code)) return true;
+  return code.startsWith("08") || code.startsWith("40") || code.startsWith("53") || code.startsWith("57P");
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof DomainError) return `${error.code}: ${error.message}`;
+  const code = sqlState(error);
+  const cause = (error as { cause?: { message?: unknown } }).cause;
+  const detail = typeof cause?.message === "string" ? cause.message : (error as Error).message;
+  return code === undefined ? String(detail) : `${code}: ${String(detail)}`;
+}
+
+function truncate(text: string): string {
+  return text.length <= MAX_ERROR_LENGTH ? text : `${text.slice(0, MAX_ERROR_LENGTH - 1)}…`;
+}

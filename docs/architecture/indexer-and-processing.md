@@ -137,6 +137,52 @@ Properties:
   matters for display, but correctness does not depend on it, because every journal entry is
   independent and balanced.
 
+**Implemented in P4-T05** (`packages/db/src/processor/process-event.ts`: `processNextEvent`,
+`processPendingEvents`; loop in `apps/indexer/src/processor/`):
+
+- **The decoder is passed in.** `@centrava/db` may not import `@centrava/stellar` (module
+  boundaries), so the indexer passes the versioned decoder (`decodeEvent`) as an `EventDecoder`.
+  The decoded event must name the stored event (event ID, hash, ledger, operation, contract);
+  anything else is a bug and fails the transaction.
+- **One event per transaction**, claimed with `ORDER BY ledger, event_id LIMIT 1 FOR UPDATE SKIP
+  LOCKED` (the `chain_events_pending_idx` queue).
+- **Which destinations count:** those of the event's network epoch whose address is the sender or
+  receiver and whose `watch_from_ledger` is not after the event's ledger. Destinations count in
+  every status (paused and archived ones still hold real money).
+- **The asset** must be a verified catalogue asset with the emitting contract ID. Deposits need an
+  *enabled* allow-list entry; outflows need any entry (a disabled asset can still leave). Otherwise
+  nothing is posted and the tenant gets an `unsupported_asset` exception (warning), **one open
+  exception per destination and contract**: repeats update its details, so a fake token cannot
+  flood the queue.
+- **Attribution:** a u64 routing ID is looked up among the destination's own deposit addresses
+  (IDs above 2^63 − 1 cannot be ours → `unknown_routing_id`); a disabled address gives
+  `address_disabled` and the deposit keeps the address for operators; text or bytes memos give
+  `unsupported_memo_type`; nothing gives `no_routing_id`. Unmatched deposits post to suspense and
+  open an `unmatched_deposit` exception (warning, subject = the deposit).
+- **Two destinations in one transfer:** same organization (and environment) and both accept the
+  asset → **one** outflow row on the sender with an `internal_transfer` entry, and no deposit row
+  (spec: recorded once, both legs in one entry). Different organizations → an outflow for one and a
+  deposit for the other. A transfer from a destination to itself moves nothing and is `ignored`.
+- **Clawbacks** are outflows plus a critical `clawback` exception. Burns are plain outflows.
+- **Outbox:** `deposit.credited`, `deposit.unmatched`, `outflow.detected` (with
+  `internal_transfer_to` set for internal transfers), and `exception.opened` for each *newly
+  opened* tenant exception. The payload column holds the envelope's `data` (`{ "object": … }`),
+  with the object in API form (TypeIDs, amounts as strings); event keys are
+  `<type>:<object uuid>`; `api_version` `2026-12-15` (`OUTBOX_API_VERSION`).
+- **Decode errors:** an event of a verified asset that cannot be decoded is `failed` with a
+  critical platform `decode_failed` exception (a real payment may be hidden). The same error from
+  any other contract is `ignored` with `last_error` set: such a contract could never create a
+  deposit, and escalating it would let anyone flood the exception queue.
+- **Poison events:** an event whose transaction throws is rolled back, then `attempts` and
+  `last_error` are recorded in a separate transaction; the 5th failure (`DEFAULT_MAX_ATTEMPTS`)
+  marks it `failed` with a critical platform `posting_failed` exception, and later events flow.
+  Lost connections (SQLSTATE class 08 or a socket error), serialization failures and deadlocks
+  (40), resource errors (53) and shutdowns (57P) are *not* counted against the event.
+- **Known gap (to close with replays, P4-T07):** an event stored for one destination and processed
+  *before* a second destination in the same transfer was registered is not processed again for
+  the second one. Catch-up re-reads the ledgers, but TX1 keeps the existing row. Only transfers
+  between two registered destinations are affected; an audited replay of the range fixes it.
+
 ## 3. Concurrency
 
 - **Ingest:** exactly one active ingester per stream. It holds a Postgres **advisory lock**
@@ -164,6 +210,16 @@ Properties:
 - **Process:** can run N workers safely (`FOR UPDATE SKIP LOCKED`), but the MVP runs 1 worker
   per network for strict ordering. Unique constraints remain the final guard against any
   concurrency bug.
+
+  Implemented in P4-T05: every indexer instance runs a `ProcessorLoop`, but only the holder of the
+  network's **processor lease** processes (a `StreamLease` on the advisory lock
+  `sha256("centrava:processor:<network>")`, checked every 5 s). Standbys try every 10 s, so a
+  standby takes over about 10 s after the holder dies (measured 9.0 s, V53). The holder drains the
+  queue (100 events per batch), then waits for a `chain_events` notification (`LISTEN` on a
+  connection of its own) or 1 s, whichever is first. A notification that arrives during a batch
+  is remembered, and a dropped listener is reconnected while polling covers the gap. An event to
+  retry or a database error backs off (full jitter, 1 s doubling to 30 s). The network epoch is
+  read before every batch.
 
 ## 4. State model
 

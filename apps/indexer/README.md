@@ -5,7 +5,7 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04). Next: Stage 2 processor (P4-T05) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04), Stage 2 processor (P4-T05). Next: metrics and lag (P4-T06) ([plan](../../docs/plan/implementation-plan.md)) |
 | **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 
@@ -37,6 +37,23 @@ a new stream group when needed). A stream's worker reads its watches before ever
 destination is watched within seconds. If the stream's cursor is already past the destination's
 first ledger (`watch_from_ledger`), the worker rewinds and re-reads from there, so a payment made
 right after registration is never missed.
+
+## Processing (Stage 2)
+
+Stored events become deposits, outflows, journal entries, exceptions and outbox events, one event
+per transaction (TX2), in chain order. Only one instance processes a network at a time: it holds
+the network's processor lease, and the others take over within about 10 s if it dies. It wakes up
+on the `chain_events` notification that ingest sends, and polls every second in case one is
+missed. An event that keeps failing is retried with backoff and set aside after 5 attempts with a
+critical exception, so it never blocks the events after it.
+
+| Source | What it does |
+|---|---|
+| `src/processor/processor-loop.ts` | lease, drain, wait for a notification or the poll interval, back off on failures |
+| `src/processor/database-processor.ts` | wiring: `decodeEvent` from `@centrava/stellar`, `processPendingEvents` and the lease from `@centrava/db`, the `LISTEN` connection |
+
+What each event becomes is described in
+[indexer-and-processing §2](../../docs/architecture/indexer-and-processing.md#stage-2--process-tx2).
 
 ## Gaps and resets: halt, never skip
 

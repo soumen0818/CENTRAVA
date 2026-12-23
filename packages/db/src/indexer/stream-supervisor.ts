@@ -124,11 +124,11 @@ export class StreamSupervisor {
         }
       } finally {
         // Whatever ended the worker, give the stream up so it can be taken again (here or elsewhere).
+        // The stream counts as held until its lock is really released.
+        const wasHeld = lease.held;
+        if (wasHeld) await lease.release();
         this.#running.delete(stream.id);
-        if (lease.held) {
-          await lease.release();
-          this.#emit({ type: "released", streamId: stream.id });
-        }
+        if (wasHeld) this.#emit({ type: "released", streamId: stream.id });
       }
     })();
     this.#running.set(stream.id, { lease, controller, done });

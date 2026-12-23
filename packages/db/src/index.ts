@@ -1,4 +1,12 @@
 export {
+  type ExceptionSeverity,
+  type ExceptionToOpen,
+  type ExceptionType,
+  type OpenedException,
+  openException,
+} from "./exceptions.js";
+export {
+  environmentOf,
   type HaltReason,
   type HaltRequest,
   type HaltResult,
@@ -16,7 +24,8 @@ export {
   type StreamKey,
   storePage,
 } from "./indexer/ingest.js";
-export { StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
+export { NotificationListener, type NotificationListenerOptions } from "./indexer/notifications.js";
+export { advisoryLockKey, StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
 export {
   StreamSupervisor,
   type StreamSupervisorOptions,
@@ -49,6 +58,22 @@ export {
   runMigrations,
 } from "./migrate.js";
 export type { PoolOptions } from "./pool.js";
+export {
+  DEFAULT_MAX_ATTEMPTS,
+  type DecodeOutcome,
+  type EventDecoder,
+  isTransient,
+  type MovementRouting,
+  OUTBOX_API_VERSION,
+  type ProcessBatchResult,
+  type ProcessOptions,
+  type ProcessorKey,
+  type ProcessResult,
+  processNextEvent,
+  processPendingEvents,
+  type RawStoredEvent,
+  type TokenMovement,
+} from "./processor/process-event.js";
 export * as schema from "./schema/index.js";
 export { DEMO_ORGANIZATION, SeedError, type SeedResult, seedDemo } from "./seed.js";
 export {
