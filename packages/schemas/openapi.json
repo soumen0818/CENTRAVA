@@ -21,6 +21,10 @@
       "description": "Send an API key as `Authorization: Bearer ck_test_…` (server to server). The dashboard uses a session cookie and `Centrava-Environment`. Sign-up, sign-in and sessions live under `/v1/auth` and follow Better Auth's protocol; they are not listed here."
     },
     {
+      "name": "API keys",
+      "description": "Keys for server-to-server calls. Managed from the dashboard (a signed-in member), never with another key."
+    },
+    {
       "name": "Health",
       "description": "Probes for load balancers and orchestrators."
     }
@@ -96,6 +100,453 @@
           },
           "403": {
             "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/api-keys": {
+      "post": {
+        "operationId": "createApiKey",
+        "summary": "Create an API key",
+        "description": "Dashboard session only, signed in within the last 10 minutes. The key works in the session's environment. It can hold only permissions an API key may have, and only ones the member holds. The secret is returned once.",
+        "tags": [
+          "API keys"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "api_keys:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "What the key is for, to tell keys apart.",
+                    "examples": [
+                      "Backend (production)"
+                    ]
+                  },
+                  "permissions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "org:read",
+                        "destinations:read",
+                        "destinations:write",
+                        "customers:read",
+                        "customers:write",
+                        "deposit_addresses:read",
+                        "deposit_addresses:write",
+                        "deposits:read",
+                        "outflows:read",
+                        "outflows:write",
+                        "balances:read",
+                        "ledger:read",
+                        "reconciliation:read",
+                        "reconciliation:run",
+                        "exceptions:read",
+                        "events:read",
+                        "webhooks:read",
+                        "webhooks:write",
+                        "indexer:read"
+                      ]
+                    },
+                    "description": "What the key may do (see the presets in the dashboard)."
+                  },
+                  "expires_at": {
+                    "description": "When the key stops working. Leave out for no expiry.",
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "examples": [
+                      "2026-12-23T14:35:23.701Z"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "permissions"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new key, with its secret.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauthentication_required`: Recent sign-in required; `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listApiKeys",
+        "summary": "List API keys",
+        "description": "Every key of the organization in the current environment, revoked and expired ones included. Never the secret.",
+        "tags": [
+          "API keys"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "api_keys:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^key_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "key_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of keys.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/api-keys/{id}/revoke": {
+      "post": {
+        "operationId": "revokeApiKey",
+        "summary": "Revoke an API key",
+        "description": "The key stops working on the next request (keys are never cached). Revoking a revoked key changes nothing and returns it.",
+        "tags": [
+          "API keys"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "api_keys:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^key_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `key_`.",
+              "examples": [
+                "key_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `key_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revoked key.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -421,6 +872,7 @@
               "environment_disabled",
               "no_active_organization",
               "two_factor_required",
+              "reauthentication_required",
               "origin_not_allowed",
               "resource_not_found",
               "route_not_found",
@@ -523,6 +975,345 @@
           "message"
         ],
         "description": "One field that failed validation."
+      },
+      "CreatedApiKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^key_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `key_`.",
+            "examples": [
+              "key_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "api_key"
+          },
+          "name": {
+            "type": "string",
+            "examples": [
+              "Backend (production)"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ],
+            "description": "`ck_test_` keys are testnet, `ck_live_` keys mainnet."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "First part of the key, safe to show.",
+            "examples": [
+              "ck_test_7Hq2Lm9x"
+            ]
+          },
+          "last4": {
+            "type": "string",
+            "description": "Last 4 characters of the key.",
+            "examples": [
+              "kP3d"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "org:read",
+                "destinations:read",
+                "destinations:write",
+                "customers:read",
+                "customers:write",
+                "deposit_addresses:read",
+                "deposit_addresses:write",
+                "deposits:read",
+                "outflows:read",
+                "outflows:write",
+                "balances:read",
+                "ledger:read",
+                "reconciliation:read",
+                "reconciliation:run",
+                "exceptions:read",
+                "events:read",
+                "webhooks:read",
+                "webhooks:write",
+                "indexer:read"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked",
+              "expired"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Updated at most once a minute."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "secret": {
+            "type": "string",
+            "description": "The full key. Shown only in this response: store it in your secret manager now.",
+            "examples": [
+              "ck_test_7Hq2Lm9x_Wk1…"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "name",
+          "environment",
+          "prefix",
+          "last4",
+          "permissions",
+          "status",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "revoked_at",
+          "secret"
+        ],
+        "description": "A new API key, including its secret (this one time only)."
+      },
+      "ApiKeyList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKey"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "ApiKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^key_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `key_`.",
+            "examples": [
+              "key_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "api_key"
+          },
+          "name": {
+            "type": "string",
+            "examples": [
+              "Backend (production)"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ],
+            "description": "`ck_test_` keys are testnet, `ck_live_` keys mainnet."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "First part of the key, safe to show.",
+            "examples": [
+              "ck_test_7Hq2Lm9x"
+            ]
+          },
+          "last4": {
+            "type": "string",
+            "description": "Last 4 characters of the key.",
+            "examples": [
+              "kP3d"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "org:read",
+                "destinations:read",
+                "destinations:write",
+                "customers:read",
+                "customers:write",
+                "deposit_addresses:read",
+                "deposit_addresses:write",
+                "deposits:read",
+                "outflows:read",
+                "outflows:write",
+                "balances:read",
+                "ledger:read",
+                "reconciliation:read",
+                "reconciliation:run",
+                "exceptions:read",
+                "events:read",
+                "webhooks:read",
+                "webhooks:write",
+                "indexer:read"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked",
+              "expired"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Updated at most once a minute."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "name",
+          "environment",
+          "prefix",
+          "last4",
+          "permissions",
+          "status",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "revoked_at"
+        ],
+        "description": "An API key, without its secret."
       },
       "Health": {
         "type": "object",

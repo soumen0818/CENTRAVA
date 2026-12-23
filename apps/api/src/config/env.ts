@@ -28,6 +28,11 @@ export const apiEnvSchema = z
     BETTER_AUTH_SECRET: secret(32),
     BETTER_AUTH_URL: httpUrl(),
     API_KEY_PEPPER_V1: secret(32),
+    /**
+     * Pepper rotation: set V2 and new keys are hashed with it, while keys made with V1 keep working.
+     * V1 can be dropped only once no active key uses it.
+     */
+    API_KEY_PEPPER_V2: optional(secret(32)),
     ALLOW_HTTP_WEBHOOKS: flag(false),
     /** Sender of verification and password-reset emails. */
     EMAIL_FROM: z.string().min(3).default("Centrava (testnet) <no-reply@localhost>"),

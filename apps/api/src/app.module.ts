@@ -3,6 +3,8 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import type { DestinationStream } from "pino";
+import { ApiKeysController } from "./api-keys/api-keys.controller.js";
+import { ApiKeysService } from "./api-keys/api-keys.service.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { AUTH_BASE_PATH } from "./auth/better-auth.js";
 import type { EmailSender } from "./auth/email/email-sender.js";
@@ -40,13 +42,14 @@ export class AppModule {
         DatabaseModule.register(env),
         AuthModule.register(env, { emailSender: options.emailSender }),
       ],
-      controllers: [HealthController, ApiReferenceController, WhoamiController],
+      controllers: [HealthController, ApiReferenceController, WhoamiController, ApiKeysController],
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_INTERCEPTOR, useClass: RequestValidationInterceptor },
         ShutdownRegistry,
+        ApiKeysService,
       ],
     };
   }

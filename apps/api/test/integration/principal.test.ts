@@ -17,13 +17,11 @@ import {
   hashApiKey,
   type KeyEnvironment,
 } from "../../src/auth/api-keys/api-key-format.js";
-import type { EmailMessage } from "../../src/auth/email/email-sender.js";
 import { Route } from "../../src/http/route.js";
 import { createTestApp } from "../../src/test-support/app.js";
 import { testApiEnv } from "../../src/test-support/env.js";
+import { APP_URL, Dashboard, Outbox, type TestUser } from "./support/dashboard.js";
 
-const APP_URL = "http://localhost:3000";
-const PASSWORD = "correct horse battery staple";
 const PEPPER = testApiEnv().API_KEY_PEPPER_V1;
 
 const ok = z.object({ ok: z.literal(true) });
@@ -62,35 +60,15 @@ class TestController {
 let database: TestDatabase;
 let admin: pg.Pool;
 let app: NestExpressApplication;
-const sent: EmailMessage[] = [];
+let dashboard: Dashboard;
 
 /** Organization created through Better Auth by `owner`; `viewer` is added as a viewer. */
 const ORG = { id: "" };
 const ORG_B = newUuid();
-let owner: { id: string; cookie: string };
-let viewer: { id: string; cookie: string };
+let owner: TestUser;
+let viewer: TestUser;
 
-function cookiesOf(response: request.Response): string {
-  const setCookie = response.headers["set-cookie"] as unknown as string[] | undefined;
-  return (setCookie ?? []).map((c) => c.split(";")[0]).join("; ");
-}
-
-function authPost(path: string, body: object, cookie?: string) {
-  const req = request(app.getHttpServer()).post(`/v1/auth${path}`).set("Origin", APP_URL).send(body);
-  return cookie === undefined ? req : req.set("Cookie", cookie);
-}
-
-/** Signs up, verifies and signs in a new user through Better Auth. */
-async function newUser(): Promise<{ id: string; cookie: string }> {
-  const email = `user-${newUuid()}@example.test`;
-  expect((await authPost("/sign-up/email", { email, password: PASSWORD, name: "Test" })).status).toBe(200);
-  const link = new URL((sent.findLast((m) => m.to === email)?.text.match(/https?:\/\/\S+/) ?? [""])[0]);
-  expect([200, 302]).toContain((await request(app.getHttpServer()).get(link.pathname + link.search)).status);
-  const signIn = await authPost("/sign-in/email", { email, password: PASSWORD });
-  expect(signIn.status).toBe(200);
-  const { rows } = await admin.query<{ id: string }>("select id from users where email = $1", [email]);
-  return { id: rows[0]?.id as string, cookie: cookiesOf(signIn) };
-}
+const authPost = (path: string, body: object, cookie?: string) => dashboard.auth(path, body, cookie);
 
 function whoami(headers: Record<string, string>) {
   return request(app.getHttpServer()).get("/v1/whoami").set(headers);
@@ -142,13 +120,15 @@ beforeAll(async () => {
   database = await startTestDatabase();
   await runMigrations(database.urls.owner);
   admin = new pg.Pool({ connectionString: database.urls.superuser, max: 2 });
+  const outbox = new Outbox();
   app = await createTestApp({
     env: testApiEnv({ DATABASE_URL_APP: database.urls.app, DATABASE_URL_AUTH: database.urls.auth, APP_URL }),
-    emailSender: { send: async (message) => void sent.push(message) },
+    emailSender: outbox,
     controllers: [TestController],
   });
-  owner = await newUser();
-  viewer = await newUser();
+  dashboard = new Dashboard(app, outbox, admin);
+  owner = await dashboard.newUser();
+  viewer = await dashboard.newUser();
   const created = await authPost("/organization/create", { name: "Acme", slug: `acme-${newUuid()}` }, owner.cookie);
   expect(created.status).toBe(200);
   ORG.id = created.body.id;

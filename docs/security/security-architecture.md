@@ -57,8 +57,8 @@ verified behaviour behind each choice is in the verification log (V59).
 | Why HMAC and not bcrypt | keys are 256-bit random, so brute force is infeasible and a fast keyed hash is sufficient. This keeps per-request verification fast (industry practice for high-entropy tokens). |
 | Lookup | parse and check the checksum → fetch the row by prefix as `centrava_auth` (the only role that may read `secret_hash`, and only the verification columns; migration 0017) → constant-time compare of HMACs. An unknown prefix and a wrong secret get the same answer after the same work; whether a key is revoked or expired is said only after the secret matched. Permissions a key may not hold are ignored even if its row lists them |
 | Scope | one org, one environment, a permission list (§2.3) |
-| Lifecycle | shown once; optional expiry; revoke takes effect immediately (no cache longer than 5 s); `last_used_at` updated asynchronously (at most once per minute) |
-| Creation | dashboard session only, never via API key (no key-mints-key escalation) |
+| Lifecycle | the secret is in the creation response only, never in lists, revokes, logs or audit entries; optional expiry (status `expired` after it); revoke takes effect on the next request (keys are never cached) and is idempotent; `last_used_at` is written after verification without delaying the request, at most once a minute per key across all API processes |
+| Creation | dashboard session only, never via API key (no key-mints-key escalation: `api_keys:*` cannot be granted to a key); the session must be from the last 10 minutes (`reauthentication_required`); the key works in the session's environment; it may hold only permissions an API key may have **and** that the creating member holds (a developer cannot make a key that moves outflows); `api_key.created` and `api_key.revoked` are audited in the same transaction (`apps/api/src/api-keys`) |
 | Leak response | runbook: revoke → audit usage by `key_id` in logs → notify org. Post-launch: register the prefix with GitHub's secret scanning partner program. |
 
 ## 2. Authorization
@@ -135,7 +135,7 @@ also available.
 | Secret | Where it lives | Rotation |
 |---|---|---|
 | DB credentials (per role) | platform secret manager (cloud) / `.env` (local, git-ignored) | 90 days or on incident |
-| `API_KEY_PEPPER` | secret manager | versioned peppers (`pepper_v`) stored per key row, so rotation is possible without invalidating keys |
+| `API_KEY_PEPPER_V1` (`_V2`) | secret manager | versioned: each key row stores the version that hashed it. To rotate, set `API_KEY_PEPPER_V2` on every API process; new keys then use V2 and V1 keys keep working. Remove V1 only after every active V1 key has been replaced and revoked |
 | `WEBHOOK_SECRET_KEK` (key-encryption key) | KMS (cloud) / secret manager | envelope encryption: re-wrap data keys on rotation |
 | Better Auth secret | secret manager | on incident (invalidates sessions) |
 | RPC provider API keys | secret manager | per provider policy |

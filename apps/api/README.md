@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02) and access control (P5-T03) done; API key management and resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03) and API keys (P5-T04) done; idempotency, rate limits and resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -62,6 +62,11 @@ Deny by default ([security architecture §2.1](../../docs/security/security-arch
 | `principal-resolver.ts` | API key or session (+ `Centrava-Environment`) → `Principal` `{ orgId, environment, permissions, actor }` |
 | `principal.ts` | the `Principal` type and `@CurrentPrincipal()` |
 | `api-keys/api-key-format.ts` | key format, checksum, HMAC with the pepper |
+
+API keys (`src/api-keys`): `POST /v1/api-keys` (secret returned once; sign-in within 10 minutes;
+only permissions the member holds), `GET /v1/api-keys` (cursor pages), `POST
+/v1/api-keys/{id}/revoke`. Each change writes its audit entry in the same transaction.
+`ApiKeyUsageRecorder` sets `last_used_at` off the request path, at most once a minute.
 
 A protected handler reads the caller with `@CurrentPrincipal()` and passes it to `tenantTx`, so
 row-level security scopes every query to that organization and environment. `GET /v1/whoami`

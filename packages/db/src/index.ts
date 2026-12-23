@@ -5,6 +5,17 @@ export {
   loadOrganizationSwitches,
   type OrganizationSwitches,
 } from "./access.js";
+export {
+  type ApiKeyRecord,
+  type AuditEntry,
+  findApiKey,
+  insertApiKey,
+  insertAuditLog,
+  listApiKeys,
+  type NewApiKey,
+  recordApiKeyUse,
+  revokeApiKey,
+} from "./api-keys.js";
 export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {
   type ExceptionSeverity,

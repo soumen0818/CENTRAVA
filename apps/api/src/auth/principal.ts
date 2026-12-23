@@ -12,12 +12,18 @@ export interface UserActor {
   /** sessions.id (UUID). */
   readonly sessionId: string;
   readonly role: Role;
+  /** The member's email address, kept in audit entries. */
+  readonly label: string;
+  /** When this session was created: a sign-in, with 2FA if enabled (fresh-authentication rule). */
+  readonly authenticatedAt: Date;
 }
 
 export interface ApiKeyActor {
   readonly type: "api_key";
   /** api_keys.id (UUID). */
   readonly apiKeyId: string;
+  /** The key's prefix (`ck_test_…`), kept in audit entries. */
+  readonly label: string;
 }
 
 export interface Principal extends TenantPrincipal {

@@ -3,6 +3,7 @@ import { type DynamicModule, Inject, Injectable, Module, type OnApplicationShutd
 import { APP_GUARD } from "@nestjs/core";
 import { API_ENV, type ApiEnv } from "../config/env.js";
 import { AccessGuard } from "./access.guard.js";
+import { ApiKeyUsageRecorder } from "./api-keys/api-key-usage.js";
 import { AuthController } from "./auth.controller.js";
 import { createAuth } from "./better-auth.js";
 import { EMAIL_SENDER, type EmailSender, LogEmailSender, SmtpEmailSender } from "./email/email-sender.js";
@@ -54,6 +55,7 @@ export class AuthModule {
             createAuth({ env, database: database.drizzle, email }),
         },
         AuthResources,
+        ApiKeyUsageRecorder,
         PrincipalResolver,
         // Deny by default: every route of the application goes through this guard.
         { provide: APP_GUARD, useClass: AccessGuard },

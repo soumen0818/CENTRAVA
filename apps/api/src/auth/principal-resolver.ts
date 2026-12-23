@@ -23,6 +23,8 @@ import { API_ENV, type ApiEnv } from "../config/env.js";
 import { APP_DATABASE } from "../database/database.module.js";
 import { ApiError } from "../http/api-error.js";
 import { hashApiKey, hashesMatch, parseApiKey } from "./api-keys/api-key-format.js";
+import { ApiKeyUsageRecorder } from "./api-keys/api-key-usage.js";
+import { ApiKeyPeppers } from "./api-keys/peppers.js";
 import type { Auth } from "./better-auth.js";
 import type { Principal } from "./principal.js";
 import { AUTH, AUTH_DATABASE } from "./tokens.js";
@@ -41,8 +43,7 @@ function unauthenticated(detail: string): ApiError {
 @Injectable()
 export class PrincipalResolver {
   private readonly logger = new Logger(PrincipalResolver.name);
-  /** Pepper per version (`api_keys.pepper_version`), so peppers can be rotated. */
-  private readonly peppers: ReadonlyMap<number, string>;
+  private readonly peppers: ApiKeyPeppers;
   private readonly dashboardOrigin: string;
 
   constructor(
@@ -50,8 +51,9 @@ export class PrincipalResolver {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(AUTH_DATABASE) private readonly authDatabase: AuthDatabase,
     @Inject(APP_DATABASE) private readonly appDatabase: AppDatabase,
+    private readonly usage: ApiKeyUsageRecorder,
   ) {
-    this.peppers = new Map([[1, env.API_KEY_PEPPER_V1]]);
+    this.peppers = new ApiKeyPeppers(env);
     this.dashboardOrigin = new URL(env.APP_URL).origin;
   }
 
@@ -73,7 +75,7 @@ export class PrincipalResolver {
     const invalid = unauthenticated("The API key is not valid.");
     if (row === undefined) {
       // Same work as for a known prefix, so response times do not tell the two apart.
-      hashApiKey(parsed.key, this.env.API_KEY_PEPPER_V1);
+      hashApiKey(parsed.key, this.peppers.current().pepper);
       throw invalid;
     }
     const pepper = this.peppers.get(row.pepperVersion);
@@ -104,11 +106,12 @@ export class PrincipalResolver {
     const permissions = new Set<Permission>(
       row.permissions.filter((p): p is Permission => isPermission(p) && API_KEY_PERMISSIONS.has(p)),
     );
+    this.usage.record({ orgId: row.orgId, environment: row.environment }, row.id);
     return {
       orgId: row.orgId,
       environment: row.environment,
       permissions,
-      actor: { type: "api_key", apiKeyId: row.id },
+      actor: { type: "api_key", apiKeyId: row.id, label: parsed.prefix },
     };
   }
 
@@ -166,7 +169,14 @@ export class PrincipalResolver {
       orgId,
       environment,
       permissions: ROLE_PERMISSIONS[role],
-      actor: { type: "user", userId, sessionId: current.session.id, role },
+      actor: {
+        type: "user",
+        userId,
+        sessionId: current.session.id,
+        role,
+        label: current.user.email,
+        authenticatedAt: current.session.createdAt,
+      },
     };
   }
 

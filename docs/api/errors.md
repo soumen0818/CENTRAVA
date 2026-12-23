@@ -36,6 +36,7 @@ Every error response is an RFC 9457 problem document, sent with
 | [`environment_disabled`](#environment_disabled) | 403 | Environment disabled |
 | [`no_active_organization`](#no_active_organization) | 403 | No active organization |
 | [`two_factor_required`](#two_factor_required) | 403 | Two-factor authentication required |
+| [`reauthentication_required`](#reauthentication_required) | 403 | Recent sign-in required |
 | [`origin_not_allowed`](#origin_not_allowed) | 403 | Origin not allowed |
 | [`resource_not_found`](#resource_not_found) | 404 | Resource not found |
 | [`route_not_found`](#route_not_found) | 404 | Route not found |
@@ -123,6 +124,12 @@ The signed-in member has not chosen an organization, or is no longer a member of
 **HTTP 403: Two-factor authentication required**
 
 The organization requires two-factor authentication and the signed-in member has not turned it on. Enable it in the dashboard's security settings, then sign in again.
+
+## reauthentication_required
+
+**HTTP 403: Recent sign-in required**
+
+This action (for example creating an API key) needs a sign-in from the last 10 minutes. Sign in again, then retry.
 
 ## origin_not_allowed
 

@@ -361,6 +361,19 @@ Browsers add an `Origin` header saying which site started the request; for chang
 session cookie only when that origin is our dashboard.
 **Why:** being signed in to Centrava must not let other websites act in your name.
 
+### Fresh authentication
+**What:** for a few dangerous actions (creating an API key, changing roles, enabling mainnet) we
+ask that you signed in within the last 10 minutes, even if your session is still valid.
+**Why:** if someone walks up to an unlocked laptop, or steals a session cookie, they still cannot
+mint a long-lived API key without knowing the password (and the 2FA code).
+
+### Pepper rotation
+**What:** the pepper is a secret mixed into every API key hash, kept outside the database. Each
+stored hash remembers which pepper version made it, so we can add a new pepper (V2) for new keys
+while old keys, hashed with V1, keep working until they are replaced.
+**Why:** a database leak alone is not enough to test guessed keys, and the pepper can be changed
+without breaking every customer's integration at once.
+
 ### API key hashing
 **What:** we store a *fingerprint* (HMAC hash) of each API key, never the key itself. The full key
 is shown once.

@@ -17,6 +17,7 @@ the tenant transaction helpers (row-level security context).
 | `createSystemDatabase(options)` → `{ systemTx, ping, close }` | indexer, worker | Connects as `centrava_system` (`BYPASSRLS`), for processing that spans all tenants. |
 | `createAuthDatabase(options)` → `{ drizzle, ping, close }` | api (authentication only) | Connects as `centrava_auth`, for Better Auth's Drizzle adapter and API key verification (`findApiKeyByPrefix`). That role reaches only the identity tables (users, sessions, accounts, verifications, two_factors, organizations, members, invitations) and the verification columns of `api_keys`. Never use it for anything else. |
 | `findApiKeyByPrefix`, `loadMemberRole`, `loadOrganizationSwitches` | api (`PrincipalResolver`) | The queries behind principal resolution (`src/access.ts`): the first on the auth database, the other two inside `tenantTx`. |
+| `insertApiKey`, `listApiKeys`, `findApiKey`, `revokeApiKey`, `recordApiKeyUse`, `insertAuditLog` | api (`ApiKeysService`, `ApiKeyUsageRecorder`) | API key management inside `tenantTx` (`src/api-keys.ts`). Results never include `secret_hash`; revoking is idempotent and reports whether this call changed the row. |
 | `runMigrations(url)`, `checkMigrationFolder()`, `MigrationError`, `MIGRATIONS_FOLDER` | `pnpm db:migrate` | See [Migrations](#migrations). |
 | `schema` | everyone | Drizzle table and enum definitions. |
 | `postJournalEntry(tx, tenant, draft)` → `{ entryId, accountIds }` | indexer, worker | Stores a draft from `@centrava/ledger`; see [Ledger](#ledger). Needs `systemTx`. |

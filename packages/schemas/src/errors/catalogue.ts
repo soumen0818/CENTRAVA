@@ -79,6 +79,12 @@ export const ERROR_CATALOGUE = {
     description:
       "The organization requires two-factor authentication and the signed-in member has not turned it on. Enable it in the dashboard's security settings, then sign in again.",
   },
+  reauthentication_required: {
+    status: 403,
+    title: "Recent sign-in required",
+    description:
+      "This action (for example creating an API key) needs a sign-in from the last 10 minutes. Sign in again, then retry.",
+  },
   origin_not_allowed: {
     status: 403,
     title: "Origin not allowed",
