@@ -15,7 +15,7 @@ const config: KnipConfig = {
       project: ["src/**/*.ts"],
     },
     "packages/db": {
-      entry: ["src/index.ts", "src/cli/*.ts", "test/integration/**/*.test.ts"],
+      entry: ["src/index.ts", "src/testing/index.ts", "src/cli/*.ts", "test/integration/**/*.test.ts"],
       project: ["src/**/*.ts", "test/**/*.ts"],
       vitest: { config: ["vitest.config.ts", "vitest.integration.config.ts"] },
     },

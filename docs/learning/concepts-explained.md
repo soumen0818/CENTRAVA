@@ -382,6 +382,13 @@ choices come from a fixed starting number, so any failure can be replayed exactl
 **What:** tests start a real Postgres in Docker, so we test real constraints, triggers and RLS,
 not a fake.
 
+### End-to-end test
+**What:** a test that runs the real pieces together, the way they run in production: a real
+Stellar network, a real vault, a real database and the indexer started as its own program. It
+sends real payments and checks what ends up in the books.
+**Why:** unit and integration tests prove each part; only an end-to-end test proves they fit.
+Ours also measures speed: a payment must be credited within 10 seconds (it takes about 1).
+
 ### Licenses: AGPL vs Apache
 **Apache-2.0:** anyone can use, modify and embed it, even in closed products (with a patent
 grant). **AGPL-3.0:** you may use and modify it, but if you offer a modified version *as a

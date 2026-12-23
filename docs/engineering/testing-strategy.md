@@ -57,6 +57,16 @@ kept. Run with `pnpm contracts:test`; CI job "Contracts (Rust)" also runs rustfm
   G destination checks memo routing and the TOID operation bits. `pnpm test:chain` (needs
   `pnpm dev:infra`); CI job "Chain integration (local network)" starts the digest-pinned
   quickstart image from `infra/compose`.
+- **Indexer end to end (P4-T11, done):** `apps/indexer/test/integration/local-network.test.ts`, in
+  the same `pnpm test:chain` run and CI job. Deploys a vault with the real `stellar:deploy-vault`
+  CLI, registers it (watched from the current ledger) with two customers in a throwaway Postgres
+  (`@centrava/db/testing`), and starts the built indexer (`node dist/main.js`) as its own process,
+  as deployed. Then, on the real network: each customer's W-address payment must be a credited
+  deposit within 10 s of the transaction succeeding (measured 0.2–1.0 s locally); an unknown W
+  address and the plain C address become unmatched deposits in suspense with exceptions; the
+  operator's withdrawal must be an outflow with an `outflow_detected` entry within 10 s (1.4 s);
+  vault holdings equal the vault's on-chain SAC balance; the outbox has exactly one event per
+  change; metrics and `/readyz` agree; SIGTERM shuts down cleanly and leaves no advisory lock.
 
 ### 2.3 Backend (spec §17.3)
 - **Cross-tenant suite:** for every endpoint, create resources in org A and access them with

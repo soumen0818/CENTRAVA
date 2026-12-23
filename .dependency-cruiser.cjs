@@ -114,9 +114,20 @@ module.exports = {
       comment: "Production code may not import devDependencies (they are not installed in images).",
       from: {
         path: "^(apps|packages)/[^/]+/(src|app)/",
-        pathNot: ["\\.test\\.tsx?$", "/test-support/"],
+        // src/testing/ holds helpers exported as `<package>/testing` for other packages' tests.
+        pathNot: ["\\.test\\.tsx?$", "/test-support/", "^packages/[^/]+/src/testing/"],
       },
       to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "no-testing-helpers-in-production-code",
+      severity: "error",
+      comment: "`<package>/testing` helpers (fakes, test databases) are for tests only.",
+      from: {
+        path: "^(apps|packages)/[^/]+/(src|app)/",
+        pathNot: ["\\.test\\.tsx?$", "/test-support/", "^packages/[^/]+/src/testing/"],
+      },
+      to: { path: "^packages/[^/]+/(src|dist)/testing/" },
     },
   ],
   options: {

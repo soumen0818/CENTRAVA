@@ -11,6 +11,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
@@ -32,8 +33,11 @@
     "@centrava/config": "workspace:*",
     "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "12.6.3",
+    "@stellar/stellar-sdk": "17.5.0",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "pg": "8.23.1",
     "supertest": "7.3.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
