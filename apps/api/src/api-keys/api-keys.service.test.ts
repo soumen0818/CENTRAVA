@@ -1,11 +1,11 @@
 import type { AppDatabase } from "@centrava/db";
 import { ROLE_PERMISSIONS } from "@centrava/schemas";
 import { describe, expect, it, vi } from "vitest";
+import type { AuditService } from "../audit/audit.service.js";
 import type { Principal } from "../auth/principal.js";
 import { testApiEnv } from "../test-support/env.js";
 import { ApiKeysService, FRESH_AUTHENTICATION_MS, toApiKeyResponse } from "./api-keys.service.js";
 
-const origin = { requestId: "req_test", ip: "127.0.0.1", userAgent: "test" };
 const body = { name: "Backend", permissions: ["org:read" as const] };
 
 function member(authenticatedAgoMs: number): Principal {
@@ -28,20 +28,21 @@ function service() {
   const tenantTx = vi.fn(async () => {
     throw new Error("database reached");
   });
-  return { tenantTx, keys: new ApiKeysService(testApiEnv(), { tenantTx } as unknown as AppDatabase) };
+  return {
+    tenantTx,
+    keys: new ApiKeysService(testApiEnv(), { tenantTx } as unknown as AppDatabase, {} as AuditService),
+  };
 }
 
 describe("ApiKeysService.create", () => {
   it("needs a sign-in from the last 10 minutes, and checks it before touching the database", async () => {
     const { keys, tenantTx } = service();
-    await expect(keys.create(member(FRESH_AUTHENTICATION_MS + 1_000), body, origin)).rejects.toMatchObject({
+    await expect(keys.create(member(FRESH_AUTHENTICATION_MS + 1_000), body)).rejects.toMatchObject({
       code: "reauthentication_required",
     });
     expect(tenantTx).not.toHaveBeenCalled();
     // Within the window the request goes on to the database.
-    await expect(keys.create(member(FRESH_AUTHENTICATION_MS - 60_000), body, origin)).rejects.toThrow(
-      "database reached",
-    );
+    await expect(keys.create(member(FRESH_AUTHENTICATION_MS - 60_000), body)).rejects.toThrow("database reached");
   });
 
   it("refuses an API key as the caller", async () => {
@@ -50,7 +51,7 @@ describe("ApiKeysService.create", () => {
       ...member(0),
       actor: { type: "api_key", apiKeyId: "01890000-0000-7000-8000-000000000004", label: "ck_test_AbCd1234" },
     };
-    await expect(keys.create(principal, body, origin)).rejects.toMatchObject({ code: "permission_denied" });
+    await expect(keys.create(principal, body)).rejects.toMatchObject({ code: "permission_denied" });
     await expect(keys.list(principal, {})).rejects.toMatchObject({ code: "permission_denied" });
   });
 });

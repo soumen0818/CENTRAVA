@@ -27,7 +27,12 @@ describe("the allow-list and the installed Better Auth", () => {
   const env = testApiEnv();
   const database = createAuthDatabase({ url: env.DATABASE_URL_AUTH, applicationName: "test" });
   afterAll(() => database.close());
-  const auth = createAuth({ env, database: database.drizzle, email: { send: async () => undefined } });
+  const auth = createAuth({
+    env,
+    database: database.drizzle,
+    email: { send: async () => undefined },
+    audit: { recordForUser: async () => undefined },
+  });
   const served = Object.values(auth.api as Record<string, { path?: string; options?: { method?: string | string[] } }>)
     .filter((endpoint) => typeof endpoint.path === "string")
     .flatMap((endpoint) => {

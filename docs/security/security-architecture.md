@@ -161,19 +161,54 @@ reviewed in PRs.
 
 ## 4. Audit logging
 
-Actions that MUST be audited (spec §16.3 + additions):
+Actions that MUST be audited (spec §16.3 + additions). **Status** is `recorded` when the API
+writes the entry today (each with an integration test, `apps/api/test/integration/audit.test.ts`),
+or the task that brings the feature and its entry. The list is mirrored in
+`apps/api/src/audit/audit-actions.ts`, and a test keeps the two identical.
 
-```
-auth.sign_in.failed (threshold) · auth.2fa.enabled/disabled · session.revoked
-member.invited · member.removed · member.role_changed · org.settings_changed · org.mainnet_enabled
-api_key.created · api_key.revoked
-webhook_endpoint.created/updated/deleted · webhook_endpoint.secret_rotated · webhook_delivery.manual_retry
-destination.created/updated/archived · destination.asset_allowed/disallowed
-deposit_address.disabled
-deposit.manually_attributed (Beta) · outflow.classified (Beta) · ledger.adjustment_created (Beta)
-reconciliation.run_started · exception.status_changed
-indexer.replay_requested · indexer.stream_resumed
-```
+| Action | When | Status |
+|---|---|---|
+| `auth.sign_in.failed` | repeated failed sign-ins for an account (above a threshold) | Beta |
+| `auth.two_factor.enabled` | 2FA setup confirmed with the first code | recorded |
+| `auth.two_factor.disabled` | 2FA turned off | recorded |
+| `session.revoked` | a session ended by revoking it, or by a password change or reset (not by signing out or expiry) | recorded |
+| `member.invited` | invitation sent | P5-T12 |
+| `member.removed` | member removed | P5-T12 |
+| `member.role_changed` | member's role changed | P5-T12 |
+| `org.settings_changed` | organization settings changed | P5-T12 |
+| `org.mainnet_enabled` | mainnet switched on for the organization | P5-T08 |
+| `api_key.created` | API key created | recorded |
+| `api_key.revoked` | API key revoked (the first time) | recorded |
+| `webhook_endpoint.created` | webhook endpoint created | P6-T01 |
+| `webhook_endpoint.updated` | webhook endpoint changed | P6-T01 |
+| `webhook_endpoint.deleted` | webhook endpoint deleted | P6-T01 |
+| `webhook_endpoint.secret_rotated` | signing secret rotated | P6-T01 |
+| `webhook_delivery.manual_retry` | delivery retried by hand | P6-T06 |
+| `destination.created` | destination added | P5-T08 |
+| `destination.updated` | destination changed | P5-T08 |
+| `destination.archived` | destination archived | P5-T08 |
+| `destination.asset_allowed` | asset allowed on a destination | P5-T08 |
+| `destination.asset_disallowed` | asset removed from a destination | P5-T08 |
+| `deposit_address.disabled` | deposit address disabled | P5-T09 |
+| `deposit.manually_attributed` | deposit attributed by hand | Beta |
+| `outflow.classified` | outflow classified by hand | Beta |
+| `ledger.adjustment_created` | ledger adjustment entry created | Beta |
+| `reconciliation.run_started` | reconciliation run started by hand | P8-T03 |
+| `exception.status_changed` | exception status changed | P5-T11 |
+| `indexer.replay_requested` | replay of a ledger range requested | P5-T11 |
+| `indexer.stream_resumed` | halted stream resumed | P5-T11 |
+
+How entries are written (P5-T07, `apps/api/src/audit`):
+
+- `AuditService` is the only writer. API actions write inside the transaction that makes the
+  change: a route marked `@Audited(...)` runs in one shared transaction, and if the entry cannot
+  be written the change is rolled back. Entries that depend on what happened (a key is "revoked"
+  only the first time) are written with `AuditService.record` in the handler's transaction.
+- Better Auth's actions (2FA, sessions) are recorded by its database hooks, which run after its
+  own transaction commits, once per changed row. They belong to an account rather than one
+  organization, so each of the user's organizations gets an entry without an environment
+  (visible in both). A user with no organization yet has no tenant to hold one. If such an entry
+  cannot be written, the error is logged: the action has already happened.
 
 Each entry: actor (type, id, label), org, environment, action, target, request ID, IP, user agent,
 timestamp, and metadata (field diffs; never secrets or full PII). Append-only (trigger + grants).

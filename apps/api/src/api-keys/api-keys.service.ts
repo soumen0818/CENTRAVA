@@ -1,15 +1,7 @@
 // Creating, listing and revoking API keys (P5-T04, security-architecture.md §1.2). Each change is
 // written together with its audit entry, in one tenant transaction.
 import { newUuid, parsePublicId, toPublicId, type Uuid } from "@centrava/core";
-import {
-  type ApiKeyRecord,
-  type AppDatabase,
-  insertApiKey,
-  insertAuditLog,
-  listApiKeys,
-  revokeApiKey,
-  type Tx,
-} from "@centrava/db";
+import { type ApiKeyRecord, type AppDatabase, insertApiKey, listApiKeys, revokeApiKey } from "@centrava/db";
 import {
   type createApiKey,
   DEFAULT_PAGE_SIZE,
@@ -20,6 +12,7 @@ import {
   type revokeApiKey as revokeApiKeyRoute,
 } from "@centrava/schemas";
 import { Inject, Injectable } from "@nestjs/common";
+import { AuditService, type RequestOrigin } from "../audit/audit.service.js";
 import { generateApiKey, hashApiKey } from "../auth/api-keys/api-key-format.js";
 import { ApiKeyPeppers } from "../auth/api-keys/peppers.js";
 import type { Principal, UserActor } from "../auth/principal.js";
@@ -29,13 +22,6 @@ import { ApiError } from "../http/api-error.js";
 
 /** Sensitive actions need a sign-in this recent (security-architecture.md §1.1). */
 export const FRESH_AUTHENTICATION_MS = 10 * 60 * 1000;
-
-/** Where a request came from, for its audit entry. */
-export interface RequestOrigin {
-  requestId: string | null;
-  ip: string | null;
-  userAgent: string | null;
-}
 
 type ApiKeyResponse = RouteOutput<typeof revokeApiKeyRoute>;
 
@@ -73,6 +59,7 @@ export class ApiKeysService {
   constructor(
     @Inject(API_ENV) env: ApiEnv,
     @Inject(APP_DATABASE) private readonly database: AppDatabase,
+    private readonly audit: AuditService,
   ) {
     this.peppers = new ApiKeyPeppers(env);
   }
@@ -80,7 +67,6 @@ export class ApiKeysService {
   async create(
     principal: Principal,
     body: RouteInput<typeof createApiKey>["body"],
-    origin: RequestOrigin,
   ): Promise<RouteOutput<typeof createApiKey>> {
     const member = signedInMember(principal);
     if (Date.now() - member.authenticatedAt.getTime() > FRESH_AUTHENTICATION_MS) {
@@ -121,12 +107,6 @@ export class ApiKeysService {
         createdBy: member.userId,
         expiresAt,
       });
-      await this.audit(tx, principal, member, origin, "api_key.created", id, {
-        name: body.name,
-        prefix: generated.prefix,
-        permissions: body.permissions,
-        expires_at: body.expires_at ?? null,
-      });
       return created;
     });
     return { ...toApiKeyResponse(key), secret: generated.key };
@@ -150,35 +130,16 @@ export class ApiKeysService {
     const result = await this.database.tenantTx(principal, async (tx) => {
       const outcome = await revokeApiKey(tx, id, member.userId);
       if (outcome?.revoked === true) {
-        await this.audit(tx, principal, member, origin, "api_key.revoked", id, { prefix: outcome.key.prefix });
+        // Only the first revoke is an action; repeating it changes nothing and is not audited.
+        await this.audit.record(tx, principal, origin, {
+          action: "api_key.revoked",
+          target: { type: "api_key", id },
+          metadata: { prefix: outcome.key.prefix },
+        });
       }
       return outcome;
     });
     if (result === undefined) throw new ApiError("resource_not_found", "No API key with this ID.");
     return toApiKeyResponse(result.key);
-  }
-
-  private async audit(
-    tx: Tx,
-    principal: Principal,
-    member: UserActor,
-    origin: RequestOrigin,
-    action: string,
-    targetId: string,
-    metadata: Record<string, unknown>,
-  ): Promise<void> {
-    await insertAuditLog(tx, {
-      id: newUuid(),
-      orgId: principal.orgId,
-      environment: principal.environment,
-      actorType: "user",
-      actorId: member.userId,
-      actorLabel: member.label,
-      action,
-      targetType: "api_key",
-      targetId,
-      ...origin,
-      metadata,
-    });
   }
 }

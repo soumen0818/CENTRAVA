@@ -12,6 +12,7 @@ import { createAccessControl } from "better-auth/plugins/access";
 import { organization } from "better-auth/plugins/organization";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { ApiEnv } from "../config/env.js";
+import { type AuthAuditSink, auditDatabaseHooks } from "./auth-audit.js";
 import type { EmailSender } from "./email/email-sender.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
 import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
@@ -53,11 +54,13 @@ export interface AuthDependencies {
   /** Drizzle on the centrava_auth pool. */
   database: AuthDatabase["drizzle"];
   email: EmailSender;
+  /** Records 2FA changes and session revocations (security-architecture.md §4). */
+  audit: AuthAuditSink;
   /** Undefined: no breached-password check (`PASSWORD_BREACH_CHECK=off`). */
   passwordBreachChecker?: PasswordBreachChecker | undefined;
 }
 
-export function createAuth({ env, database, email, passwordBreachChecker }: AuthDependencies) {
+export function createAuth({ env, database, email, audit, passwordBreachChecker }: AuthDependencies) {
   return betterAuth({
     appName: "Centrava",
     baseURL: env.BETTER_AUTH_URL,
@@ -113,6 +116,8 @@ export function createAuth({ env, database, email, passwordBreachChecker }: Auth
       // keys, roles and mainnet is enforced by our endpoints.
       freshAge: 10 * 60,
     },
+    // Run after Better Auth's transaction commits: an entry is written only for a change that happened.
+    databaseHooks: auditDatabaseHooks(audit, CLIENT_IP_HEADER),
     // Better Auth's stricter built-in rules still apply to sign-in, sign-up and email sending.
     rateLimit: {
       enabled: true,

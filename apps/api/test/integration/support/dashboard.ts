@@ -50,13 +50,26 @@ export class Dashboard {
     return cookie === undefined ? req : req.set("Cookie", cookie);
   }
 
+  /**
+   * Like `auth`, but waits out Better Auth's own limits (sign-up and sign-in: 3 per 10 s per
+   * address), for tests that need many accounts or sessions.
+   */
+  async authPatiently(path: string, body: object, cookie?: string) {
+    let response = await this.auth(path, body, cookie);
+    for (let attempt = 0; response.status === 429 && attempt < 15; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      response = await this.auth(path, body, cookie);
+    }
+    return response;
+  }
+
   /** Signs up, verifies and signs in a new user (Better Auth allows 3 sign-ups per 10 s). */
   async newUser(): Promise<TestUser> {
     const email = `user-${newUuid()}@example.test`;
-    expect((await this.auth("/sign-up/email", { email, password: PASSWORD, name: "Test" })).status).toBe(200);
+    expect((await this.authPatiently("/sign-up/email", { email, password: PASSWORD, name: "Test" })).status).toBe(200);
     const link = this.outbox.lastLinkTo(email);
     expect([200, 302]).toContain((await request(this.app.getHttpServer()).get(link.pathname + link.search)).status);
-    const signIn = await this.auth("/sign-in/email", { email, password: PASSWORD });
+    const signIn = await this.authPatiently("/sign-in/email", { email, password: PASSWORD });
     expect(signIn.status).toBe(200);
     const { rows } = await this.admin.query<{ id: string }>("select id from users where email = $1", [email]);
     return { id: rows[0]?.id as string, email, cookie: cookiesOf(signIn) };

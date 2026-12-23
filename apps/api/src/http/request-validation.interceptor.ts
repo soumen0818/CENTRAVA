@@ -1,8 +1,13 @@
+import type { AppDatabase } from "@centrava/db";
 import type { RouteContract } from "@centrava/schemas";
-import { type CallHandler, type ExecutionContext, Injectable, type NestInterceptor } from "@nestjs/common";
+import { type CallHandler, type ExecutionContext, Inject, Injectable, type NestInterceptor } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Response } from "express";
-import { map, type Observable } from "rxjs";
+import { map, mergeMap, type Observable } from "rxjs";
+import { AuditService, originOf } from "../audit/audit.service.js";
+import { AUDITED, type AuditedOptions } from "../audit/audited.js";
+import { PRINCIPAL, type RequestWithPrincipal } from "../auth/principal.js";
+import { APP_DATABASE } from "../database/database.module.js";
 import { IdempotencyService } from "./idempotency.js";
 import { serializeResponse, validateRequest } from "./request-validation.js";
 import { type RequestWithInput, ROUTE_CONTRACT, ROUTE_EXEMPTION, VALIDATED_INPUT } from "./route.js";
@@ -17,6 +22,8 @@ export class RequestValidationInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
     private readonly idempotency: IdempotencyService,
+    private readonly audit: AuditService,
+    @Inject(APP_DATABASE) private readonly database: AppDatabase,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -30,8 +37,30 @@ export class RequestValidationInterceptor implements NestInterceptor {
     const http = context.switchToHttp();
     const request = http.getRequest<RequestWithInput>();
     request[VALIDATED_INPUT] = validateRequest(contract, request);
-    return this.idempotency.handle(contract, request, http.getResponse<Response>(), () =>
-      next.handle().pipe(map((result: unknown) => serializeResponse(contract, result))),
+    const audited = this.reflector.get<AuditedOptions | undefined>(AUDITED, handler);
+    const respond = () => {
+      const serialized = next.handle().pipe(map((result: unknown) => serializeResponse(contract, result)));
+      return audited === undefined
+        ? serialized
+        : serialized.pipe(mergeMap((body) => this.writeAudit(request, audited, body)));
+    };
+    return this.idempotency.handle(contract, request, http.getResponse<Response>(), respond, {
+      transactional: audited !== undefined,
+    });
+  }
+
+  /** Inside the request's shared transaction: this `tenantTx` joins it. */
+  private async writeAudit(request: RequestWithInput, audited: AuditedOptions, body: unknown): Promise<unknown> {
+    const principal = (request as RequestWithPrincipal)[PRINCIPAL];
+    if (principal === undefined) throw new Error("@Audited is only for routes with a permission");
+    await this.database.tenantTx(principal, (tx) =>
+      this.audit.record(tx, principal, originOf(request), {
+        action: audited.action,
+        target: audited.target(body),
+        metadata: audited.metadata?.(body),
+        organizationWide: audited.organizationWide,
+      }),
     );
+    return body;
   }
 }

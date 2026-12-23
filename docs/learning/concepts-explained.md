@@ -260,6 +260,13 @@ just because a new deposit arrived in between.
 add up to zero, for each token across the whole organization. It cannot be done vault by vault,
 because one customer can pay into several vaults: Alice's balance is not "inside" any one of them.
 
+### Audit log
+**What:** a permanent record of who did what, when and from where: "alice@acme created API key
+ck_test_AbCd from 203.0.113.7 at 10:42". Rows can be added but never changed or deleted.
+**Why:** when something goes wrong (a leaked key, a surprising role change), owners can see exactly
+what happened. We write the record in the same database transaction as the change itself, so
+there is never a change without its record.
+
 ### Append-only / immutable ledger
 **What:** we never edit or delete past entries. To fix a mistake, we add a new correcting entry.
 **Why:** a full, honest history is what auditors and customers trust.

@@ -3,7 +3,9 @@ export {
   findApiKeyByPrefix,
   loadMemberRole,
   loadOrganizationSwitches,
+  loadUserForAudit,
   type OrganizationSwitches,
+  type UserForAudit,
 } from "./access.js";
 export {
   type ApiKeyRecord,

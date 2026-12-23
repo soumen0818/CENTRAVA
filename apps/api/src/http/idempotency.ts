@@ -72,34 +72,55 @@ function samePrint(a: Uint8Array, b: Uint8Array): boolean {
   return Buffer.from(a).equals(Buffer.from(b));
 }
 
+function principalOf(request: Request) {
+  const principal = (request as RequestWithPrincipal)[PRINCIPAL];
+  if (principal === undefined) throw new Error("transactional route reached without a principal");
+  return principal;
+}
+
 @Injectable()
 export class IdempotencyService {
   constructor(@Inject(APP_DATABASE) private readonly database: AppDatabase) {}
+
+  /** Runs the request in one tenant transaction that the handler's `tenantTx` calls join. */
+  private inTransaction(request: Request, respond: () => Observable<unknown>): Observable<unknown> {
+    const principal = principalOf(request);
+    return defer(() =>
+      this.database.sharedTenantTx(principal, () => lastValueFrom(respond(), { defaultValue: undefined })),
+    );
+  }
 
   /**
    * Runs `respond` (the handler, already serialized) under the route's idempotency rules. Call
    * after validation and authorization: a replay is only served to a caller allowed to make the
    * request.
    */
-  handle(contract: RouteContract, request: Request, response: Response, respond: () => Observable<unknown>) {
+  handle(
+    contract: RouteContract,
+    request: Request,
+    response: Response,
+    respond: () => Observable<unknown>,
+    options: { transactional: boolean } = { transactional: false },
+  ) {
     const mode = routeIdempotency(contract);
     const header = request.headers[IDEMPOTENCY_KEY_HEADER];
+    /** Without a key: as is, or in one shared transaction when the route needs it (audited). */
+    const plain = () => (options.transactional ? this.inTransaction(request, respond) : respond());
     if (mode === "unsupported") {
       // Refused, not ignored, on POST: the client must not believe the request is protected.
       if (header !== undefined && contract.method === "post") {
         throw new ApiError("invalid_request", "This endpoint does not accept an Idempotency-Key.");
       }
-      return respond();
+      return plain();
     }
     const key = parseIdempotencyKey(header);
     if (key === undefined) {
       if (mode === "required") {
         throw new ApiError("idempotency_key_missing", "This endpoint requires an Idempotency-Key header.");
       }
-      return respond();
+      return plain();
     }
-    const principal = (request as RequestWithPrincipal)[PRINCIPAL];
-    if (principal === undefined) throw new Error("idempotent route reached without a principal");
+    const principal = principalOf(request);
 
     const path = request.originalUrl.split("?")[0] ?? request.path;
     const idempotent: IdempotentRequest = {

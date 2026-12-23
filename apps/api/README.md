@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05) and rate limits (P5-T06) done; resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06) and audit logging (P5-T07) done; resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -66,6 +66,12 @@ Deny by default ([security architecture §2.1](../../docs/security/security-arch
 API keys (`src/api-keys`): `POST /v1/api-keys` (secret returned once; sign-in within 10 minutes;
 only permissions the member holds), `GET /v1/api-keys` (cursor pages), `POST
 /v1/api-keys/{id}/revoke`. Each change writes its audit entry in the same transaction.
+
+Audit (`src/audit`): `AuditService` writes every entry. Mark a route `@Audited({ action, target,
+metadata })` and its entry is written in the request's transaction (no entry, no change); call
+`AuditService.record(tx, …)` when the entry depends on what happened. Actions are listed in
+`audit-actions.ts`, mirrored in security-architecture §4. Better Auth's 2FA and session changes are
+recorded by its database hooks (`src/auth/auth-audit.ts`).
 `ApiKeyUsageRecorder` sets `last_used_at` off the request path, at most once a minute.
 
 A protected handler reads the caller with `@CurrentPrincipal()` and passes it to `tenantTx`, so

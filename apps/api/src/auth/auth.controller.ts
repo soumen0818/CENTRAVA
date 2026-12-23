@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { ApiError } from "../http/api-error.js";
 import { WithoutContract } from "../http/route.js";
 import { Public } from "./access.js";
+import { REQUEST_ID_FORWARD_HEADER } from "./auth-audit.js";
 import { isAllowedAuthEndpoint } from "./auth-endpoints.js";
 import { AUTH_BASE_PATH, type Auth, CLIENT_IP_HEADER } from "./better-auth.js";
 import { AUTH } from "./tokens.js";
@@ -33,6 +34,9 @@ export class AuthController {
     // whatever the client sent: a client-chosen value would let anyone dodge the rate limit.
     if (request.ip === undefined) delete request.headers[CLIENT_IP_HEADER];
     else request.headers[CLIENT_IP_HEADER] = request.ip;
+    // Audit entries written by Better Auth's hooks carry the request ID (overwritten the same way).
+    if (typeof request.id === "string") request.headers[REQUEST_ID_FORWARD_HEADER] = request.id;
+    else delete request.headers[REQUEST_ID_FORWARD_HEADER];
     // A password change signs out every other session, whatever the client asked for
     // (security-architecture.md §1.1). Better Auth re-serializes the parsed body (V59).
     if (path === "/change-password" && isPlainObject(request.body)) {

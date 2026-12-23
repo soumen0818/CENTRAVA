@@ -111,8 +111,9 @@ export interface AuditEntry {
   actorId: string;
   actorLabel: string;
   action: string;
-  targetType: string;
-  targetId: string;
+  /** Both null for an action without a target object. */
+  targetType: string | null;
+  targetId: string | null;
   requestId: string | null;
   ip: string | null;
   userAgent: string | null;

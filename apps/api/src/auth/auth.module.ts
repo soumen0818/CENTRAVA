@@ -1,6 +1,7 @@
 import { type AuthDatabase, createAuthDatabase } from "@centrava/db";
 import { type DynamicModule, Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
+import { AuditService } from "../audit/audit.service.js";
 import { API_ENV, type ApiEnv } from "../config/env.js";
 import { RateLimiter } from "../http/rate-limit/rate-limiter.js";
 import { AccessGuard } from "./access.guard.js";
@@ -54,12 +55,13 @@ export class AuthModule {
         },
         {
           provide: AUTH,
-          inject: [AUTH_DATABASE, EMAIL_SENDER],
-          useFactory: (database: AuthDatabase, email: EmailSender) =>
+          inject: [AUTH_DATABASE, EMAIL_SENDER, AuditService],
+          useFactory: (database: AuthDatabase, email: EmailSender, audit: AuditService) =>
             createAuth({
               env,
               database: database.drizzle,
               email,
+              audit,
               passwordBreachChecker:
                 options.passwordBreachChecker ??
                 (env.PASSWORD_BREACH_CHECK === "hibp" ? new HibpPasswordChecker() : undefined),
@@ -69,10 +71,11 @@ export class AuthModule {
         ApiKeyUsageRecorder,
         PrincipalResolver,
         RateLimiter,
+        AuditService,
         // Deny by default: every route of the application goes through this guard.
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
-      exports: [AUTH, AUTH_DATABASE],
+      exports: [AUTH, AUTH_DATABASE, AuditService],
     };
   }
 }

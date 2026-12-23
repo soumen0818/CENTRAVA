@@ -3,7 +3,7 @@
 // (as centrava_app, inside the tenant transaction, so RLS limits them to that organization).
 import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { members } from "./schema/auth.js";
+import { members, users } from "./schema/auth.js";
 import { apiKeys } from "./schema/developer.js";
 import type * as schema from "./schema/index.js";
 import { organizations } from "./schema/organizations.js";
@@ -66,4 +66,28 @@ export async function loadMemberRole(tx: Tx, orgId: string, userId: string): Pro
     .where(and(eq(members.organizationId, orgId), eq(members.userId, userId)))
     .limit(1);
   return row?.role;
+}
+
+export interface UserForAudit {
+  email: string;
+  /** The organizations the user belongs to. */
+  orgIds: string[];
+}
+
+/**
+ * Who a user is and which organizations they belong to, read as centrava_auth (before any tenant
+ * is chosen). Account-level audit entries (2FA, sessions) go into each of those organizations.
+ */
+export async function loadUserForAudit(
+  db: NodePgDatabase<typeof schema>,
+  userId: string,
+): Promise<UserForAudit | undefined> {
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  if (user === undefined) return undefined;
+  const rows = await db
+    .select({ orgId: members.organizationId })
+    .from(members)
+    .where(eq(members.userId, userId))
+    .orderBy(members.organizationId);
+  return { email: user.email, orgIds: rows.map((row) => row.orgId) };
 }
