@@ -8,12 +8,14 @@ import {
   type ProcessorLoopOptions,
 } from "./processor-loop.js";
 
-const IDLE: ProcessBatchResult = { processed: 0, ignored: 0, failed: 0, idle: true };
-const BUSY: ProcessBatchResult = { processed: 100, ignored: 0, failed: 0, idle: false };
+const NONE = { attributedDeposits: 0, unmatchedDeposits: 0, divergences: 0 };
+const IDLE: ProcessBatchResult = { processed: 0, ignored: 0, failed: 0, booked: NONE, idle: true };
+const BUSY: ProcessBatchResult = { processed: 100, ignored: 0, failed: 0, booked: NONE, idle: false };
 const RETRY: ProcessBatchResult = {
   processed: 0,
   ignored: 0,
   failed: 0,
+  booked: NONE,
   idle: false,
   retry: { eventId: "0000000000000000001-0000000000", attempts: 1, error: "boom" },
 };

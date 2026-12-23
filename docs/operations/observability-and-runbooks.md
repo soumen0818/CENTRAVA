@@ -35,10 +35,14 @@ We do **not** publish these as an SLA (spec §16.4).
 
 | Alert | Condition | Severity |
 |---|---|---|
-| IndexerStreamHalted | any `centrava_stream_status{status=~"halted_.*"}` | **page** |
-| IndexerLagHigh | lag > 60 ledgers for 5 min | page |
-| RetentionHeadroomLow | headroom < 17,280 ledgers (~1 day) | page |
-| ProcessorFailures | `failed` events > 0 in 10 min | ticket (page if > 10) |
+| IndexerStreamHalted | `max by (network, stream, status) (centrava_stream_status{status=~"halted_.*"}) == 1` | **page** |
+| IndexerLagHigh | `max by (network, stream) (centrava_indexer_lag_ledgers) > 60` for 5 min | page |
+| RetentionHeadroomLow | `min by (network, stream) (centrava_indexer_retention_headroom_ledgers) < 17280` (~1 day) | page |
+| IndexerNoProcessor | `sum by (network) (centrava_indexer_leases_held{lease="processor"}) == 0` for 2 min | page |
+| ProcessorBacklog | `max by (network) (centrava_processor_pending_events) > 1000` for 10 min | ticket |
+| ProcessorFailures | `sum(increase(centrava_processor_events_total{result="failed"}[10m])) > 0` | ticket (page if > 10) |
+| ReplayDivergence | `sum(increase(centrava_processor_replay_divergences_total[1h])) > 0` | ticket |
+| RpcSlow | p95 of `centrava_rpc_request_duration_seconds` > 5 s for 10 min | ticket |
 | ReconciliationDiscrepancy | any run with `discrepancy` | page |
 | WebhookFailureRate | org-agnostic failure rate > 50 % for 15 min | ticket |
 | API5xxRate | > 2 % for 5 min | page |

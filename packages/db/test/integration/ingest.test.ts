@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CHAIN_EVENTS_CHANNEL, type PageEvent, readStreamPosition, storePage } from "../../src/indexer/ingest.js";
+import { readIndexerSnapshot } from "../../src/indexer/monitor.js";
 import { ensureLiveStream, type StreamRow } from "../../src/indexer/streams.js";
 import { runMigrations } from "../../src/migrate.js";
 import { chainEvents, indexerStreams } from "../../src/schema/index.js";
@@ -248,4 +249,44 @@ describe("storePage (TX1)", () => {
 it("the stream row is untouched by readers (sanity: one live stream per group)", async () => {
   const rows = await system.systemTx((tx) => tx.select().from(indexerStreams));
   expect(rows).toHaveLength(1);
+});
+
+describe("readIndexerSnapshot (metrics and readiness, P4-T08)", () => {
+  it("reports the epoch's live streams and counts only that epoch's pending events", async () => {
+    await storePage(system, stream, null, page(LEDGER, [event(LEDGER), event(LEDGER, 2)]));
+    const other = await system.systemTx((tx) =>
+      ensureLiveStream(tx, { network: "stellar:testnet", networkEpoch: 1, destinationGroup: 1 }),
+    );
+    await admin.query("UPDATE indexer_streams SET status = 'halted_gap' WHERE id = $1", [other.id]);
+    // A processed event and an event of another network are not in the queue.
+    await admin.query(
+      "UPDATE chain_events SET processing_status = 'processed', processed_at = now(), decoder_version = 1 WHERE event_id = $1",
+      [event(LEDGER, 2).eventId],
+    );
+    const local = await system.systemTx((tx) =>
+      ensureLiveStream(tx, { network: "stellar:local", networkEpoch: 1, destinationGroup: 0 }),
+    );
+    await storePage(system, local, null, page(10, [event(10)]));
+
+    const snapshot = await readIndexerSnapshot(system, "stellar:testnet");
+    expect(snapshot).toEqual({
+      networkEpoch: 1,
+      streams: [
+        { id: stream.id, destinationGroup: 0, status: "running", cursorLedger: LEDGER, watches: 0 },
+        { id: other.id, destinationGroup: 1, status: "halted_gap", cursorLedger: null, watches: 0 },
+      ],
+      pendingEvents: 1,
+    });
+  });
+
+  it("follows the network to a new epoch after a reset", async () => {
+    await storePage(system, stream, null, page(LEDGER, [event(LEDGER)]));
+    const next = await system.systemTx((tx) =>
+      ensureLiveStream(tx, { network: "stellar:testnet", networkEpoch: 2, destinationGroup: 0 }),
+    );
+    const snapshot = await readIndexerSnapshot(system, "stellar:testnet");
+    expect(snapshot.networkEpoch).toBe(2);
+    expect(snapshot.streams.map((s) => s.id)).toEqual([next.id]);
+    expect(snapshot.pendingEvents).toBe(0);
+  });
 });

@@ -5,8 +5,8 @@ Design: [indexer-and-processing](../../docs/architecture/indexer-and-processing.
 
 | | |
 |---|---|
-| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04), Stage 2 processor (P4-T05), poison events (P4-T06), audited replays (P4-T07). Next: metrics and `/readyz` (P4-T08) ([plan](../../docs/plan/implementation-plan.md)) |
-| **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz`, `/metrics` (internal only) |
+| **Status** | Done: health and metrics endpoints (P1), stream manager with leases and standby takeover (P4-T01), ingest TX1 (P4-T02), gap and reset detection (P4-T03), destination watch set with catch-up (P4-T04), Stage 2 processor (P4-T05), poison events (P4-T06), audited replays (P4-T07), metrics and readiness (P4-T08). Next: property tests for duplicated and reordered events (P4-T09) ([plan](../../docs/plan/implementation-plan.md)) |
+| **Port** | `INDEXER_PORT` (default 4100): `/healthz`, `/readyz` (503 when not ready; a standby is ready), `/metrics` (internal only). See [indexer-and-processing §8](../../docs/architecture/indexer-and-processing.md#8-metrics-prometheus-names) |
 | **Database role** | `centrava_system` (`DATABASE_URL_SYSTEM`) |
 
 ## Running several instances

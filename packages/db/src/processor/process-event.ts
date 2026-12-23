@@ -112,6 +112,8 @@ export type ProcessResult =
       readonly status: "processed";
       readonly eventId: string;
       readonly deposits: number;
+      /** Of `deposits`, those that could not be attributed to a customer (posted to suspense). */
+      readonly unmatched: number;
       readonly outflows: number;
       /** Rows already present: the event had been processed before (a replay). */
       readonly duplicates: number;
@@ -142,13 +144,21 @@ interface DestinationRow {
 
 interface Tally {
   deposits: number;
+  unmatched: number;
   outflows: number;
   duplicates: number;
   exceptions: number;
   divergences: number;
 }
 
-const emptyTally = (): Tally => ({ deposits: 0, outflows: 0, duplicates: 0, exceptions: 0, divergences: 0 });
+const emptyTally = (): Tally => ({
+  deposits: 0,
+  unmatched: 0,
+  outflows: 0,
+  duplicates: 0,
+  exceptions: 0,
+  divergences: 0,
+});
 
 /** A deposit or outflow already recorded for the event: a replay compares it with today's decoding. */
 interface RecordedMovement {
@@ -207,10 +217,18 @@ export async function processNextEvent(
   }
 }
 
+/** What a batch booked, for metrics: new rows only (replayed duplicates are not counted). */
+export interface BookedCounts {
+  readonly attributedDeposits: number;
+  readonly unmatchedDeposits: number;
+  readonly divergences: number;
+}
+
 export interface ProcessBatchResult {
   readonly processed: number;
   readonly ignored: number;
   readonly failed: number;
+  readonly booked: BookedCounts;
   /** Set when the batch stopped at an event that will be retried. */
   readonly retry?: { readonly eventId: string; readonly attempts: number; readonly error: string };
   /** True when the queue was empty at the end. */
@@ -228,14 +246,19 @@ export async function processPendingEvents(
   let processed = 0;
   let ignored = 0;
   let failed = 0;
+  const booked = { attributedDeposits: 0, unmatchedDeposits: 0, divergences: 0 };
+  const counts = () => ({ processed, ignored, failed, booked: { ...booked } });
   for (let i = 0; i < maxEvents; i++) {
     if (options.signal?.aborted === true) break;
     const result = await processNextEvent(database, key, decoder, options);
     switch (result.status) {
       case "idle":
-        return { processed, ignored, failed, idle: true };
+        return { ...counts(), idle: true };
       case "processed":
         processed++;
+        booked.attributedDeposits += result.deposits - result.unmatched;
+        booked.unmatchedDeposits += result.unmatched;
+        booked.divergences += result.divergences;
         break;
       case "ignored":
         ignored++;
@@ -245,15 +268,13 @@ export async function processPendingEvents(
         break;
       case "retry":
         return {
-          processed,
-          ignored,
-          failed,
+          ...counts(),
           retry: { eventId: result.eventId, attempts: result.attempts, error: result.error },
           idle: false,
         };
     }
   }
-  return { processed, ignored, failed, idle: false };
+  return { ...counts(), idle: false };
 }
 
 async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<ProcessResult> {
@@ -577,6 +598,7 @@ async function recordDeposit(
     return;
   }
   tally.deposits++;
+  if (attribution.status === "unmatched") tally.unmatched++;
 
   const facts = {
     depositId,

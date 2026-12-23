@@ -400,6 +400,18 @@ processed"). Prometheus reads them from `/metrics`. The API serves them on a sep
 port (9464) so the public never sees them.
 **Traces:** a timeline of one request across services (OpenTelemetry). Off unless configured.
 
+### Liveness, readiness and lag
+**Liveness** (`/healthz`) answers "is the process alive?". If not, the platform restarts it. It
+checks nothing else, because restarting a healthy process during a database blip only makes
+things worse.
+**Readiness** (`/readyz`) answers "can it do its job right now?": database and RPC reachable,
+and, for the instance that holds a stream, not too far behind the chain. A **standby** is ready
+too: it is waiting to take over, which is its job.
+**Lag** is how many ledgers the indexer is behind the network (one ledger ≈ 5 seconds). 60
+ledgers ≈ 5 minutes: beyond that an alert fires.
+**Retention headroom** is how many ledgers can still close before the RPC forgets the next ledger
+we need to read. If it reaches zero we have a gap, so the alert fires a full day earlier.
+
 ### Multi-stage, non-root Docker images
 **Multi-stage:** the Dockerfile first builds the app in a big "build" image, then copies only
 the finished result into a small "runtime" image. Compilers, dev tools and source code stay

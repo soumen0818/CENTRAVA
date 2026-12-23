@@ -165,7 +165,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P1** | Repository foundation (monorepo, CI, tooling) | ✅ Done ([PR #1](https://github.com/soumen0818/CENTRAVA/pull/1)) |
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
-| **P4** | Indexer | 🚧 In progress (P4-T01 to P4-T07 done) |
+| **P4** | Indexer | 🚧 In progress (P4-T01 to P4-T08 done) |
 | **P5** | API | Planned |
 | **P6** | Webhooks and event log | Planned |
 | **P7** | Dashboard | Planned |

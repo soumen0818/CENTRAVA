@@ -24,6 +24,7 @@ export {
   type StreamKey,
   storePage,
 } from "./indexer/ingest.js";
+export { type IndexerSnapshot, type MonitoredStream, readIndexerSnapshot } from "./indexer/monitor.js";
 export { NotificationListener, type NotificationListenerOptions } from "./indexer/notifications.js";
 export { advisoryLockKey, StreamLease, type StreamLeaseOptions, streamLockKey } from "./indexer/stream-lease.js";
 export {

@@ -17,18 +17,19 @@ export interface AppModuleOptions {
 export class AppModule {
   /** The validated environment is passed in, so tests can supply their own. */
   static register(env: IndexerEnv, options: AppModuleOptions = {}): DynamicModule {
+    const registry = createMetricsRegistry("indexer");
     return {
       module: AppModule,
       imports: [
         LoggerModule.forRoot({
           pinoHttp: [httpLoggerOptions({ service: "indexer", level: env.LOG_LEVEL }), logDestination()],
         }),
-        ...(options.streams === true ? [StreamsModule.register(env)] : []),
+        ...(options.streams === true ? [StreamsModule.register(env, registry)] : []),
       ],
       controllers: [HealthController, MetricsController],
       providers: [
         { provide: INDEXER_ENV, useValue: env },
-        { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("indexer") },
+        { provide: METRICS_REGISTRY, useValue: registry },
         ShutdownRegistry,
       ],
     };

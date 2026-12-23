@@ -176,7 +176,7 @@ whole flow on a fresh local network in CI (P3-T09).
 | P4-T05 ✅ | Stage 2 processor: claim pending events in chain order; TX2 per event; decode → validate (allow-list, amount, destination status) → attribute → deposit/outflow insert → ledger entry → exceptions → outbox → mark processed | T02, P2-T08 | happy path, unmatched (no id / unknown id / disabled address), unsupported asset, outflow, internal transfer, all tested with real Postgres |
 | P4-T06 ✅ | Poison-event handling: attempts counter, `failed` after N, exception, continue | T05 | one bad event does not block later events |
 | P4-T07 ✅ | Replay service: mark range pending (audited `replay_requests`), divergence detection by decoder version → `replay_divergence` exception | T05 | replaying a range twice changes no balances; divergence test |
-| P4-T08 | Metrics + `/readyz` per indexer-and-processing §8 | T02, T05 | metrics visible; readiness reflects lease + lag |
+| P4-T08 ✅ | Metrics + `/readyz` per indexer-and-processing §8 | T02, T05 | metrics visible; readiness reflects lease + lag |
 | P4-T09 | Property test: random duplicated, reordered and replayed event streams → exactly one deposit + one entry per unique event; balances correct | T05 | 1,000 runs pass in CI (seeded) |
 | P4-T10 | Crash-injection suite: throw at each step boundary in TX1/TX2, restart, compare final state with clean run | T05 | identical final state for all injection points |
 | P4-T11 | Local-network e2e: real W transfers → credited deposits within 10 s; outflow from vault → outflow + entry | T05, P3-T09 | runs in CI |

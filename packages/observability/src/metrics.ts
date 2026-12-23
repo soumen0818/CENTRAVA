@@ -3,6 +3,8 @@
 import { createServer, type Server } from "node:http";
 import { collectDefaultMetrics, Registry } from "prom-client";
 
+// Metric types for services, so they share this package's prom-client (one registry class).
+export { Counter, Gauge, Histogram } from "prom-client";
 export type { Registry };
 
 export const METRIC_PREFIX = "centrava_";

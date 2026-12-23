@@ -338,11 +338,38 @@ about an hour and a half (recreate the local database too; see local-development
 | `centrava_processor_pending_events{network}` | gauge | > 1,000 for 10 min |
 | `centrava_processor_events_total{result}` | counter | `failed` rate > 0 |
 | `centrava_deposits_total{network,attribution}` | counter | spike in `unmatched` |
-| `centrava_rpc_request_duration_seconds{method}` | histogram | p95 > 5 s |
+| `centrava_processor_replay_divergences_total{network}` | counter | any increase |
+| `centrava_rpc_request_duration_seconds{method,outcome}` | histogram | p95 > 5 s |
 | `centrava_stream_status{network,stream,status}` | gauge | any `halted_*` |
+| `centrava_indexer_leases_held{network,lease}` | gauge | no processor holder for 2 min |
 
-`GET /healthz` (liveness) and `GET /readyz` (lease held, DB reachable, RPC reachable, lag below
-threshold) on a small internal HTTP port.
+`GET /healthz` (liveness) and `GET /readyz` (readiness) on a small internal HTTP port.
+
+**Implemented in P4-T08** (`apps/indexer/src/metrics/`, `packages/db/src/indexer/monitor.ts`):
+
+- **One sampler, no work per request.** Every 5 s the indexer reads the database (live streams of
+  the current epoch with their watch counts, and the processor queue length) and the RPC
+  (`getHealth`). Scrapes and probes read the last sample, so they never wait on, or add load to,
+  the database or the RPC.
+- **Who reports what.** Gauges about the network and its streams are the same on every instance,
+  holder or standby: use `max()` in alerts. `processor_events_total`, `deposits_total`,
+  `replay_divergences_total`, the RPC histogram and `leases_held` are per instance: use `sum()`.
+  `leases_held` is read at scrape time, so a takeover shows at once. The `stream` label is the
+  destination group (`0`, `1`, …), as in halt titles ("stream 0").
+- **Meanings.** Lag = latest ledger − cursor ledger. Headroom = cursor + 1 − oldest ledger the RPC
+  keeps: how many ledgers can close before the next one to read is gone (negative: already gone).
+  Streams without a cursor have no lag or headroom series. Deposits count new rows only, so a
+  replay that changes nothing adds nothing. RPC durations include the source's own retries and
+  fallbacks (what the indexer waited), labelled `ok` or `error`.
+- **Liveness** (`/healthz`) only says the process runs: a slow database must never get it
+  restarted.
+- **Readiness** (`/readyz`, 200 or 503, JSON with `checks`, `role` and `lagLedgers`): the last
+  database and RPC samples succeeded, the sample is fresh (younger than 15 s), and every stream
+  this instance holds is at most 60 ledgers behind (`READY_MAX_LAG_LEDGERS`). A held stream that
+  watches no destination is idle, not behind. **A standby holding no lease is ready**: "lease
+  held" is reported in `role`, not required, because a rolling deploy waits for the new instance to
+  be ready before stopping the old one, and the new one cannot get the lease while the old one
+  holds it. Error details go to the log, never into the response.
 
 ## 9. Testing requirements (summary; full list in testing-strategy)
 

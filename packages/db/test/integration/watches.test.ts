@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { readStreamPosition, storePage } from "../../src/indexer/ingest.js";
+import { readIndexerSnapshot } from "../../src/indexer/monitor.js";
 import { ensureLiveStream } from "../../src/indexer/streams.js";
 import { applyCatchUp, assignDestinations, loadStreamWatches } from "../../src/indexer/watches.js";
 import { runMigrations } from "../../src/migrate.js";
@@ -94,6 +95,13 @@ describe("assignDestinations", () => {
     const groups = await watchesByGroup();
     expect(groups.get(0)).toEqual(rows.slice(0, 5).map((r) => r.id));
     expect(groups.get(1)).toEqual(rows.slice(5).map((r) => r.id));
+    // The monitor sees the same split (readiness treats a stream watching nothing as idle).
+    const snapshot = await readIndexerSnapshot(system, "stellar:testnet");
+    expect(snapshot.networkEpoch).toBe(epoch);
+    expect(snapshot.streams.map((s) => [s.destinationGroup, s.watches])).toEqual([
+      [0, 5],
+      [1, 2],
+    ]);
   });
 
   it("is stable: assigning again changes nothing, and archiving a destination moves no other", async () => {
