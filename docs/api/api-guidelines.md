@@ -144,12 +144,29 @@ verification log V62). Built in P5-T05 (`apps/api/src/http/idempotency.ts`).
 
 ## 9. Rate limits
 
-- Default per API key: 100 req/s burst, 25 req/s sustained (token bucket). Per IP for
-  unauthenticated routes.
-- Headers: `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (IETF RateLimit header
-  draft), plus `Retry-After` on 429.
-- MVP stores counters in Postgres (or in memory per instance). Redis only if measurements require
-  it.
+Token buckets (P5-T06, `apps/api/src/http/rate-limit`). A bucket holds up to *burst* requests and
+refills at a sustained rate, so a client may send a burst at once and then the sustained rate for
+as long as it likes.
+
+| Policy | Key | Default (env) | Applies to |
+|---|---|---|---|
+| `api_key` | the API key | 100 at once, 25/s (`RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND`) | every request with that key |
+| `member` | signed-in member + organization | same as `api_key` | every dashboard request |
+| `ip` | client address | 60 at once, 10/s (`RATE_LIMIT_IP_BURST`, `RATE_LIMIT_IP_PER_SECOND`) | public routes (reference, OpenAPI, `/v1/auth/*` on top of Better Auth's own limits) |
+| `auth_failure` | client address | same as `ip`, separate bucket | each failed authentication; when empty, the address is refused **before** its credentials are checked |
+
+- Health probes (`/healthz`, `/readyz`) are exempt: their contracts say `rateLimit: { exempt }`.
+  Only public routes can be exempt.
+- Headers (IETF draft-ietf-httpapi-ratelimit-headers-12, which replaced the older
+  `RateLimit-Limit` / `-Remaining` / `-Reset` trio): `RateLimit-Policy: "api_key";q=100;w=4`
+  (quota, seconds to refill from empty) and `RateLimit: "api_key";a=99;w=1` (left now, seconds
+  until full) on limited responses. Refused: `429 rate_limited` with `Retry-After` (seconds).
+- The client address is the TCP peer unless `TRUST_PROXY` names the proxies allowed to report it
+  (`X-Forwarded-For`). Set it when the API runs behind a load balancer or the dashboard's proxy,
+  or every user shares the proxy's budget; never wider than your real proxies.
+- Buckets live in each API process (bounded memory). With several replicas, each enforces its own
+  budget; a shared store (Postgres, or Redis if measurements require it) comes when the API runs
+  more than one replica.
 
 ## 10. Standard headers
 

@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04) and idempotency (P5-T05) done; rate limits and resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05) and rate limits (P5-T06) done; resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -77,6 +77,12 @@ Idempotency (`src/http/idempotency.ts`): a protected POST with `Idempotency-Key`
 savepoints) and the stored response commit together. So inside a handler, run `tenantTx` calls one
 after another, never in `Promise.all`. A retry gets the stored response (`Idempotent-Replayed:
 true`); a failed request leaves nothing, so its retry runs again.
+
+Rate limits (`src/http/rate-limit`): the access guard takes a token per request from the caller's
+bucket (API key or member), or the client address's bucket on public routes; failed
+authentication drains a separate per-address bucket. Responses carry `RateLimit-Policy` /
+`RateLimit`; a refusal is `429 rate_limited` with `Retry-After`. Set `TRUST_PROXY` behind a proxy.
+Breached passwords are refused at sign-up, change and reset (`src/auth/password-breach.ts`).
 
 A route-table test checks that every handler has a contract (or a stated reason not to, like the
 HTML reference page) and that every contract in `ROUTES` is mounted once.

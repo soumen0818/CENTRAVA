@@ -2,7 +2,13 @@
 // `packages/schemas/openapi.json`, served by the API at `/v1/openapi.json`, and checked in CI so the
 // committed file can never drift from the code.
 import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiResponsesObject } from "zod-openapi";
-import { type RouteContract, routeErrorCodes, routeIdempotency, routePermission } from "../contract/route.js";
+import {
+  type RouteContract,
+  routeErrorCodes,
+  routeIdempotency,
+  routePermission,
+  routeRateLimited,
+} from "../contract/route.js";
 import { ERROR_CATALOGUE, type ErrorCode } from "../errors/catalogue.js";
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from "../errors/problem.js";
 import { ROUTE_TAGS, ROUTES } from "../routes/index.js";
@@ -13,6 +19,10 @@ export const API_CONTRACT_VERSION = "0.1.0";
 export type OpenApiDocument = ReturnType<typeof createDocument>;
 
 const REQUEST_ID_HEADER_REF = { $ref: "#/components/headers/RequestId" } as const;
+const RATE_LIMIT_HEADERS = {
+  "RateLimit-Policy": { $ref: "#/components/headers/RateLimitPolicy" },
+  RateLimit: { $ref: "#/components/headers/RateLimit" },
+} as const;
 
 const DESCRIPTION = [
   "Centrava attributes incoming Stellar deposits to your customers, books them in a double-entry ledger and reconciles the ledger with the chain.",
@@ -40,7 +50,12 @@ function errorResponses(codes: readonly ErrorCode[]): ZodOpenApiResponsesObject 
     const list = statusCodes.map((code) => `\`${code}\`: ${ERROR_CATALOGUE[code].title}`).join("; ");
     responses[`${status}` as `4${string}`] = {
       description: list,
-      headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF },
+      headers: {
+        "Centrava-Request-Id": REQUEST_ID_HEADER_REF,
+        ...(status === 429
+          ? { "Retry-After": { $ref: "#/components/headers/RetryAfter" }, ...RATE_LIMIT_HEADERS }
+          : {}),
+      },
       content: { [PROBLEM_CONTENT_TYPE]: { schema: ProblemSchema } },
     };
   }
@@ -64,7 +79,7 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
   const { request, response } = route;
   const success = {
     description: response.description,
-    headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF },
+    headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF, ...(routeRateLimited(route) ? RATE_LIMIT_HEADERS : {}) },
     ...(response.schema === undefined ? {} : { content: { "application/json": { schema: response.schema } } }),
   };
   const permission = routePermission(route);
@@ -153,6 +168,19 @@ export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES):
           IdempotencyKeyRequired: idempotencyKeyParameter(true),
         },
         headers: {
+          RateLimitPolicy: {
+            description:
+              "The rate-limit policy that applies (IETF draft-ietf-httpapi-ratelimit-headers-12): name, quota `q` (requests at once) and window `w` (seconds to refill from empty). Policies: `api_key` and `member` (per key, per signed-in member), `ip` (public routes, per client address), `auth_failure` (failed authentication, per client address).",
+            schema: { type: "string", examples: ['"api_key";q=100;w=4'] },
+          },
+          RateLimit: {
+            description: "Requests left now (`a`) and seconds until the budget is full again (`w`).",
+            schema: { type: "string", examples: ['"api_key";a=99;w=1'] },
+          },
+          RetryAfter: {
+            description: "Seconds to wait before retrying.",
+            schema: { type: "string", examples: ["1"] },
+          },
           RequestId: {
             description: "Unique ID of this request (`req_…`). Also in the logs and in error documents.",
             schema: { type: "string", examples: ["req_01jfzq3v8se6fa5gq2k1v0m3xd"] },

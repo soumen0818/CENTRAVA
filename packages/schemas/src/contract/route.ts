@@ -58,6 +58,11 @@ export interface RouteContract {
   readonly errors?: readonly ErrorCode[];
   /** Only for protected `POST` routes; see `RouteIdempotency`. */
   readonly idempotency?: RouteIdempotency;
+  /**
+   * Every route is rate-limited (api-guidelines.md §9) unless it states why not, for review. Only
+   * public routes can be exempt (health probes); authenticated callers always have a budget.
+   */
+  readonly rateLimit?: { readonly exempt: string };
 }
 
 /** Declares a route contract; the `const` type parameter keeps literal types for inference. */
@@ -99,6 +104,17 @@ export function routeIdempotency(contract: RouteContract): "required" | "optiona
   return contract.idempotency === "required" ? "required" : "unsupported";
 }
 
+/** Whether the route is rate-limited (all but exempt public routes). */
+export function routeRateLimited(contract: RouteContract): boolean {
+  if (contract.rateLimit === undefined) return true;
+  if (routePermission(contract) !== undefined) {
+    throw new Error(`${contract.operationId}: only public routes can be exempt from rate limits`);
+  }
+  if (contract.rateLimit.exempt.trim().length === 0)
+    throw new Error(`${contract.operationId}: exemption needs a reason`);
+  return false;
+}
+
 /** Errors every protected route can return while the caller is authenticated and authorized. */
 export const ACCESS_ERROR_CODES = [
   "unauthenticated",
@@ -132,6 +148,7 @@ export function routeErrorCodes(contract: RouteContract): ErrorCode[] {
     codes.add("idempotency_request_in_progress");
   }
   if (idempotency === "required") codes.add("idempotency_key_missing");
+  if (routeRateLimited(contract)) codes.add("rate_limited");
   codes.add("internal_error");
   return [...codes];
 }

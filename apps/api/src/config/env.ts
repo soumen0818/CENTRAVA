@@ -14,6 +14,43 @@ import {
 } from "@centrava/core/env";
 import { z } from "zod";
 
+/** A positive integer given as a string. */
+function positiveInt(defaultValue: number) {
+  return z.coerce
+    .number({ error: "must be a number" })
+    .int({ error: "must be an integer" })
+    .min(1, { error: "must be at least 1" })
+    .max(1_000_000, { error: "must be at most 1000000" })
+    .default(defaultValue);
+}
+
+const PROXY_NAMES = new Set(["loopback", "linklocal", "uniquelocal"]);
+const IP_OR_CIDR = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]*)(?:\/\d{1,3})?$/i;
+
+/**
+ * Express "trust proxy": which proxies may tell us the client address (X-Forwarded-For). `false`
+ * (default: the TCP peer is the client), a number of proxy hops, or a comma-separated list of
+ * addresses, CIDR ranges and the names loopback, linklocal, uniquelocal. Too wide a setting lets
+ * clients choose their own address and dodge per-address rate limits.
+ */
+function trustProxy() {
+  return z
+    .string()
+    .default("false")
+    .transform((value, ctx): false | number | string[] => {
+      const text = value.trim();
+      if (text === "false" || text === "") return false;
+      if (/^\d{1,2}$/.test(text)) return Number(text);
+      const entries = text.split(",").map((entry) => entry.trim());
+      if (entries.every((entry) => PROXY_NAMES.has(entry) || IP_OR_CIDR.test(entry))) return entries;
+      ctx.addIssue({
+        code: "custom",
+        message: "must be false, a hop count, or a list of addresses, CIDR ranges, loopback, linklocal, uniquelocal",
+      });
+      return z.NEVER;
+    });
+}
+
 export const apiEnvSchema = z
   .object({
     NODE_ENV: nodeEnv,
@@ -46,6 +83,13 @@ export const apiEnvSchema = z
      * the password's SHA-1 hash are sent). `off` for offline or air-gapped deployments, and tests.
      */
     PASSWORD_BREACH_CHECK: z.enum(["hibp", "off"]).default("hibp"),
+    TRUST_PROXY: trustProxy(),
+    /** Per API key and per signed-in member: requests at once, and per second sustained. */
+    RATE_LIMIT_BURST: positiveInt(100),
+    RATE_LIMIT_PER_SECOND: positiveInt(25),
+    /** Per client address, for public routes and failed authentication. */
+    RATE_LIMIT_IP_BURST: positiveInt(60),
+    RATE_LIMIT_IP_PER_SECOND: positiveInt(10),
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(httpUrl()),
     ...stellarEnvShape,
   })

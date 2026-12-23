@@ -379,6 +379,21 @@ ask that you signed in within the last 10 minutes, even if your session is still
 **Why:** if someone walks up to an unlocked laptop, or steals a session cookie, they still cannot
 mint a long-lived API key without knowing the password (and the 2FA code).
 
+### Token bucket (rate limiting)
+**What:** each caller has a bucket of tokens; every request takes one, and the bucket refills at a
+steady rate up to its size. Ours: 100 tokens, refilled 25 per second, per API key.
+**Analogy:** a ticket machine that prints 25 tickets a second into a tray holding at most 100.
+You can grab a handful at once, but over time you get only what the machine prints.
+**Why:** short bursts are normal; endless floods are not. An empty bucket answers `429` with
+`Retry-After`, so well-behaved clients know exactly how long to wait.
+
+### Trusted proxy
+**What:** behind a load balancer, every request seems to come from the balancer's address. The
+balancer writes the real client address into `X-Forwarded-For`, but any client can write that
+header too. `TRUST_PROXY` names the proxies whose word we accept.
+**Why:** without it, every user shares one rate-limit budget; with too wide a setting, attackers
+pick a fresh fake address for every request and are never limited.
+
 ### Breached-password check (k-anonymity)
 **What:** when someone picks a password, we ask Have I Been Pwned whether it appears in a public
 leak, and refuse it if so. We send only the first 5 characters of the password's fingerprint

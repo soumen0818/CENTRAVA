@@ -33,6 +33,7 @@ export {
   routeErrorCodes,
   routeIdempotency,
   routePermission,
+  routeRateLimited,
 } from "./contract/route.js";
 export {
   ERROR_CATALOGUE,

@@ -5,15 +5,22 @@
 import { type CanActivate, type ExecutionContext, Injectable, Logger } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiError } from "../http/api-error.js";
-import { accessOf } from "./access.js";
+import { RateLimiter } from "../http/rate-limit/rate-limiter.js";
+import { accessOf, isRateLimited } from "./access.js";
 import { PRINCIPAL, type RequestWithPrincipal } from "./principal.js";
 import { PrincipalResolver } from "./principal-resolver.js";
+
+/** Failures that cost the client address a token (a wrong, revoked or expired credential). */
+const FAILED_AUTHENTICATION = new Set(["unauthenticated", "api_key_revoked", "api_key_expired"]);
 
 @Injectable()
 export class AccessGuard implements CanActivate {
   private readonly logger = new Logger(AccessGuard.name);
 
-  constructor(private readonly resolver: PrincipalResolver) {}
+  constructor(
+    private readonly resolver: PrincipalResolver,
+    private readonly limits: RateLimiter,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const access = accessOf(context.getHandler());
@@ -21,11 +28,28 @@ export class AccessGuard implements CanActivate {
       this.logger.error(`${context.getClass().name}.${context.getHandler().name} declares no access: denied`);
       throw new ApiError("permission_denied", "This endpoint is not available.");
     }
-    if (access.kind === "public") return true;
-
     const http = context.switchToHttp();
     const request = http.getRequest<RequestWithPrincipal>();
-    const principal = await this.resolver.resolve(request, http.getResponse<Response>());
+    const response = http.getResponse<Response>();
+    if (access.kind === "public") {
+      if (isRateLimited(context.getHandler())) {
+        this.limits.address(request.ip, response);
+      }
+      return true;
+    }
+
+    // An address that keeps failing to authenticate is refused before its credentials are checked.
+    this.limits.checkFailures(request.ip, response);
+    let principal: Awaited<ReturnType<PrincipalResolver["resolve"]>>;
+    try {
+      principal = await this.resolver.resolve(request, response);
+    } catch (error) {
+      if (error instanceof ApiError && FAILED_AUTHENTICATION.has(error.code)) {
+        this.limits.chargeFailure(request.ip, response);
+      }
+      throw error;
+    }
+    this.limits.principal(principal, response);
     if (!principal.permissions.has(access.permission)) {
       throw new ApiError(
         "permission_denied",

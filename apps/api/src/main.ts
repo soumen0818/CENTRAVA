@@ -16,7 +16,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule.register(
   bufferLogs: true,
 });
 app.useLogger(app.get(Logger));
-configureApp(app);
+configureApp(app, { trustProxy: env.TRUST_PROXY });
 
 // Metrics are served on a separate internal-only port, never on the public API port.
 const metricsServer = await startMetricsServer(app.get<Registry>(METRICS_REGISTRY), env.API_METRICS_PORT);

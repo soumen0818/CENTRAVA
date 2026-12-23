@@ -2,6 +2,7 @@ import { type AuthDatabase, createAuthDatabase } from "@centrava/db";
 import { type DynamicModule, Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { API_ENV, type ApiEnv } from "../config/env.js";
+import { RateLimiter } from "../http/rate-limit/rate-limiter.js";
 import { AccessGuard } from "./access.guard.js";
 import { ApiKeyUsageRecorder } from "./api-keys/api-key-usage.js";
 import { AuthController } from "./auth.controller.js";
@@ -67,6 +68,7 @@ export class AuthModule {
         AuthResources,
         ApiKeyUsageRecorder,
         PrincipalResolver,
+        RateLimiter,
         // Deny by default: every route of the application goes through this guard.
         { provide: APP_GUARD, useClass: AccessGuard },
       ],

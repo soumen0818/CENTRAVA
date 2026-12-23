@@ -20,9 +20,10 @@ export async function createTestApp(
     passwordBreachChecker?: PasswordBreachChecker;
   } = {},
 ): Promise<NestExpressApplication> {
+  const env = options.env ?? testApiEnv();
   const moduleRef = await Test.createTestingModule({
     imports: [
-      AppModule.register(options.env ?? testApiEnv(), {
+      AppModule.register(env, {
         logDestination: options.logDestination,
         emailSender: options.emailSender,
         passwordBreachChecker: options.passwordBreachChecker,
@@ -31,7 +32,7 @@ export async function createTestApp(
     controllers: options.controllers ?? [],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);
-  configureApp(app);
+  configureApp(app, { trustProxy: env.TRUST_PROXY });
   await app.init();
   return app;
 }

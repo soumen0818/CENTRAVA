@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testApiEnv } from "../test-support/env.js";
+import { apiEnvSchema } from "./env.js";
 
 describe("email settings", () => {
   it("treat an empty SMTP_URL as not set (emails go to the log)", () => {
@@ -16,5 +17,44 @@ describe("email settings", () => {
   it("require SMTP_URL in production", () => {
     expect(() => testApiEnv({ NODE_ENV: "production" })).toThrow(/SMTP_URL/);
     expect(testApiEnv({ NODE_ENV: "production", SMTP_URL: "smtp://mail.internal:587" }).NODE_ENV).toBe("production");
+  });
+});
+
+describe("TRUST_PROXY", () => {
+  it("defaults to trusting no proxy", () => {
+    expect(testApiEnv().TRUST_PROXY).toBe(false);
+    expect(testApiEnv({ TRUST_PROXY: "false" }).TRUST_PROXY).toBe(false);
+  });
+
+  it("accepts a hop count or a list of addresses, ranges and Express names", () => {
+    expect(testApiEnv({ TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+    expect(testApiEnv({ TRUST_PROXY: "loopback, 10.0.0.0/8, fd00::/8" }).TRUST_PROXY).toEqual([
+      "loopback",
+      "10.0.0.0/8",
+      "fd00::/8",
+    ]);
+  });
+
+  it("refuses anything else", () => {
+    for (const value of ["true", "everyone", "10.0.0.0/8, *"]) {
+      expect(() => testApiEnv({ TRUST_PROXY: value }), value).toThrow(/TRUST_PROXY/);
+    }
+  });
+});
+
+describe("rate limits", () => {
+  it("default to the documented budgets", () => {
+    const shape = apiEnvSchema.shape;
+    expect(shape.RATE_LIMIT_BURST.parse(undefined)).toBe(100);
+    expect(shape.RATE_LIMIT_PER_SECOND.parse(undefined)).toBe(25);
+    expect(shape.RATE_LIMIT_IP_BURST.parse(undefined)).toBe(60);
+    expect(shape.RATE_LIMIT_IP_PER_SECOND.parse(undefined)).toBe(10);
+  });
+
+  it("accept only positive integers", () => {
+    expect(testApiEnv({ RATE_LIMIT_BURST: "250" }).RATE_LIMIT_BURST).toBe(250);
+    for (const value of ["0", "-1", "2.5", "many"]) {
+      expect(() => testApiEnv({ RATE_LIMIT_BURST: value }), value).toThrow(/RATE_LIMIT_BURST/);
+    }
   });
 });

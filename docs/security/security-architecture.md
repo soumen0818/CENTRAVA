@@ -49,8 +49,13 @@ verified behaviour behind each choice is in the verification log (V59).
 - Brute-force protection: Better Auth's rate limits per client address (sign-in and sign-up 3 per
   10 s; password reset and verification emails 3 per minute; other auth endpoints 100 per
   minute), counted per API process. The client address is taken from the connection (Express
-  `req.ip`), never from a header the client can set. Shared limits across replicas and per
-  account come with P5-T06. Generic error messages ("invalid email or password").
+  `req.ip`; behind proxies, only those listed in `TRUST_PROXY`). Our own token buckets come on top
+  (P5-T06, api-guidelines §9): per API key, per member, per address on public routes, and per
+  address for failed authentication (refused before any credential lookup once used up).
+  Per-account sign-in limits are deliberately not used: anyone could lock a victim out by
+  failing sign-ins for their email. The 12-character minimum, the breached-password check and
+  2FA cover targeted guessing. Limits are per API process until the API runs several replicas.
+  Generic error messages ("invalid email or password").
 - Tokens in URLs never reach the logs: request logs keep query keys but not their values, and
   the reset link's token path and redirect `Location` are redacted (`@centrava/observability`).
 - Email: SMTP (`SMTP_URL`) in production, required there; in development the message, with its

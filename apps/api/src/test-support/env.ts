@@ -15,6 +15,11 @@ export function testApiEnv(overrides: Record<string, string> = {}): ApiEnv {
     API_KEY_PEPPER_V1: "test-only-pepper-0123456789abcdef0123456789",
     // Tests never call Have I Been Pwned; password-breach.test.ts injects a fake checker.
     PASSWORD_BREACH_CHECK: "off",
+    // High enough that ordinary tests never meet a limit; rate-limit.test.ts sets its own.
+    RATE_LIMIT_BURST: "100000",
+    RATE_LIMIT_PER_SECOND: "100000",
+    RATE_LIMIT_IP_BURST: "100000",
+    RATE_LIMIT_IP_PER_SECOND: "100000",
     STELLAR_NETWORK: "local",
     STELLAR_RPC_URLS: "http://localhost:8000/rpc",
     STELLAR_NETWORK_PASSPHRASE: STELLAR_PASSPHRASES.local,

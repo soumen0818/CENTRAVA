@@ -1,12 +1,17 @@
 // Who may call each handler. Contract routes carry their access in the contract (`access`); routes
 // without a contract (the reference page, Better Auth's endpoints) must say `@Public(reason)`.
 // Anything else is denied by `AccessGuard`, and the route-table meta-test fails the build.
-import { type Permission, type RouteContract, routePermission } from "@centrava/schemas";
+import { type Permission, type RouteContract, routePermission, routeRateLimited } from "@centrava/schemas";
 import { SetMetadata } from "@nestjs/common";
 import { METHOD_METADATA } from "@nestjs/common/constants.js";
 import { ROUTE_CONTRACT } from "../http/route.js";
 
 export const PUBLIC_ROUTE = "centrava:public-route";
+/** Whether requests to this handler take a rate-limit token (all but contracts that are exempt). */
+export function isRateLimited(handler: object): boolean {
+  const contract = Reflect.getMetadata(ROUTE_CONTRACT, handler) as RouteContract | undefined;
+  return contract === undefined || routeRateLimited(contract);
+}
 
 /** Marks a route without a contract that needs no authentication; the reason is for review. */
 export function Public(reason: string): MethodDecorator {

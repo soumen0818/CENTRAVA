@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineRoute, routeErrorCodes, routeIdempotency } from "../contract/route.js";
+import { defineRoute, routeErrorCodes, routeIdempotency, routeRateLimited } from "../contract/route.js";
 import { ERROR_CATALOGUE } from "../errors/catalogue.js";
 import { ROUTES } from "../routes/index.js";
 import { buildOpenApiDocument } from "./document.js";
@@ -119,6 +119,24 @@ describe("OpenAPI document", () => {
     expect(() => routeIdempotency({ ...sample, access: { public: "test" }, idempotency: "required" })).toThrow(
       /only to protected POST routes/,
     );
+  });
+
+  it("documents rate limits on every route except the exempt health probes", () => {
+    type Response = { headers?: Record<string, unknown> };
+    const doc = JSON.parse(JSON.stringify(buildOpenApiDocument([...ROUTES, sample])));
+    const responses = (path: string, method: string) => doc.paths[path][method].responses as Record<string, Response>;
+    expect(Object.keys(responses("/v1/things/{thing}", "post")["201"]?.headers ?? {})).toEqual(
+      expect.arrayContaining(["RateLimit-Policy", "RateLimit"]),
+    );
+    expect(Object.keys(responses("/v1/things/{thing}", "post")["429"]?.headers ?? {})).toContain("Retry-After");
+    expect(routeErrorCodes(sample)).toContain("rate_limited");
+    const health = ROUTES.find((r) => r.operationId === "getHealth") as typeof sample;
+    expect(routeRateLimited(health)).toBe(false);
+    expect(routeErrorCodes(health)).not.toContain("rate_limited");
+    expect(responses("/healthz", "get")["200"]?.headers).not.toHaveProperty("RateLimit");
+    // Authenticated callers always have a budget, and an exemption must say why.
+    expect(() => routeRateLimited({ ...sample, rateLimit: { exempt: "fast" } })).toThrow(/only public routes/);
+    expect(() => routeRateLimited({ ...health, rateLimit: { exempt: " " } })).toThrow(/needs a reason/);
   });
 
   it("rejects duplicate routes and operation IDs", () => {
