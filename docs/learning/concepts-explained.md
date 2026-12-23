@@ -346,6 +346,21 @@ or keys. And no other service can read passwords, sessions or 2FA secrets.
 **Why:** each part of the system can touch only what it really needs, so a bug in one part cannot
 read another part's data.
 
+### Deny by default (authorization)
+**What:** every endpoint must say who may call it: "needs `deposits:read`" or "public, because …".
+A guard in front of every endpoint refuses anything that says nothing, and a test fails the build
+if any endpoint forgets. Each request is first turned into a *principal*: which organization and
+environment it acts in, and what it may do (from the member's role or the API key's list).
+**Why:** a forgotten check is the most common way data leaks. With deny by default, forgetting
+means "nobody can use it" (noticed at once) instead of "everybody can" (noticed by an attacker).
+
+### CSRF (cross-site request forgery)
+**What:** a browser sends a site's cookies with every request to it, even when another website
+triggers the request. A malicious page could make your browser "click" a button in our dashboard.
+Browsers add an `Origin` header saying which site started the request; for changes, we accept the
+session cookie only when that origin is our dashboard.
+**Why:** being signed in to Centrava must not let other websites act in your name.
+
 ### API key hashing
 **What:** we store a *fingerprint* (HMAC hash) of each API key, never the key itself. The full key
 is shown once.

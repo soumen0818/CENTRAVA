@@ -26,7 +26,7 @@
 | `centrava_owner` | migrations only | owns schema |
 | `centrava_app` | api | DML on tenant tables, **subject to RLS** (`FORCE ROW LEVEL SECURITY`); no UPDATE/DELETE on ledger and audit tables; no access to secret columns (§4.10a) |
 | `centrava_system` | indexer, worker | DML needed for processing; `BYPASSRLS` (global chain processing); same ledger and audit restrictions |
-| `centrava_auth` | api (Better Auth only) | the identity tables of §4.1 and nothing else; `BYPASSRLS`, because sign-up, sign-in and creating an organization happen before any tenant is known |
+| `centrava_auth` | api (authentication only) | the identity tables of §4.1 and the columns needed to verify an API key (§4.10a), nothing else; `BYPASSRLS`, because sign-up, sign-in, creating an organization and verifying a key happen before any tenant is known |
 | `centrava_readonly` | analytics, support (optional) | SELECT on non-secret columns |
 
 The roles are **created outside migrations**, with these fixed names, before the first migration
@@ -539,8 +539,11 @@ also allows `environment IS NULL`).
 
 `idempotency_keys` is the only table here any service may `DELETE` from: the keys are temporary by
 design and record nothing that happened (the other deletes are Better Auth's sessions, used tokens
-and 2FA settings, §4.1). Verifying an API key needs `secret_hash` **before** the
-tenant is known, so no role above can do it; P5 adds a dedicated path (verification log O13).
+and 2FA settings, §4.1). Verifying an API key needs `secret_hash` **before** the tenant is known,
+which RLS forbids for the roles above. Migration `0017` therefore lets `centrava_auth` read exactly
+the verification columns of `api_keys` (`id, org_id, environment, prefix, secret_hash,
+pepper_version, permissions, expires_at, revoked_at`): not the name, creator or `last4`, and no
+writes (`findApiKeyByPrefix` in `packages/db/src/access.ts`).
 
 ### 4.11 Jobs
 

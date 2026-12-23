@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01) and authentication (P5-T02) done; permissions, API keys and resources follow |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02) and access control (P5-T03) done; API key management and resources follow |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -49,7 +49,23 @@ The flow from sign-up to creating an organization:
    (or asks for a TOTP code when 2FA is on).
 4. `POST /v1/auth/organization/create` `{ name, slug }`: the creator becomes its `owner`.
 
-`/readyz` checks the database through the auth pool (503 `service_unavailable` when it is down).
+`/readyz` checks the database on both pools (503 `service_unavailable` when it is down).
+
+## Access control (`src/auth`)
+
+Deny by default ([security architecture §2.1](../../docs/security/security-architecture.md)):
+
+| File | What it holds |
+|---|---|
+| `access.ts` | `@Public(reason)`, `accessOf(handler)`, and `handlersWithoutAccess` used by the meta-test |
+| `access.guard.ts` | the global guard: undeclared → 403; public → open; otherwise resolve the caller and check the contract's permission |
+| `principal-resolver.ts` | API key or session (+ `Centrava-Environment`) → `Principal` `{ orgId, environment, permissions, actor }` |
+| `principal.ts` | the `Principal` type and `@CurrentPrincipal()` |
+| `api-keys/api-key-format.ts` | key format, checksum, HMAC with the pepper |
+
+A protected handler reads the caller with `@CurrentPrincipal()` and passes it to `tenantTx`, so
+row-level security scopes every query to that organization and environment. `GET /v1/whoami`
+returns what the credentials resolve to.
 
 A route-table test checks that every handler has a contract (or a stated reason not to, like the
 HTML reference page) and that every contract in `ROUTES` is mounted once.

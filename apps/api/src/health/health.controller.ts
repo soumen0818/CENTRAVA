@@ -1,7 +1,8 @@
-import type { AuthDatabase } from "@centrava/db";
+import type { AppDatabase, AuthDatabase } from "@centrava/db";
 import { getHealth, getReadiness, type RouteOutput } from "@centrava/schemas";
 import { Controller, Inject } from "@nestjs/common";
 import { AUTH_DATABASE } from "../auth/tokens.js";
+import { APP_DATABASE } from "../database/database.module.js";
 import { ApiError } from "../http/api-error.js";
 import { Route } from "../http/route.js";
 
@@ -24,11 +25,14 @@ async function withinTimeout(check: Promise<void>): Promise<boolean> {
 
 /**
  * Liveness (`/healthz`): the process is up. Readiness (`/readyz`): it can serve traffic, which
- * today means its database answers (through the auth pool, the API's only one so far).
+ * means the database answers on both of the API's connection pools (tenant data and Better Auth).
  */
 @Controller()
 export class HealthController {
-  constructor(@Inject(AUTH_DATABASE) private readonly database: AuthDatabase) {}
+  constructor(
+    @Inject(APP_DATABASE) private readonly appDatabase: AppDatabase,
+    @Inject(AUTH_DATABASE) private readonly authDatabase: AuthDatabase,
+  ) {}
 
   @Route(getHealth)
   healthz(): RouteOutput<typeof getHealth> {
@@ -37,7 +41,8 @@ export class HealthController {
 
   @Route(getReadiness)
   async readyz(): Promise<RouteOutput<typeof getReadiness>> {
-    if (!(await withinTimeout(this.database.ping()))) {
+    const pools = await Promise.all([withinTimeout(this.appDatabase.ping()), withinTimeout(this.authDatabase.ping())]);
+    if (pools.includes(false)) {
       // Generic on purpose: probes are unauthenticated.
       throw new ApiError("service_unavailable", "A dependency of this process is not available.");
     }

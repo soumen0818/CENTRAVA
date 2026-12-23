@@ -3,6 +3,7 @@
 // document is generated from them, and the SDK and dashboard get their types from them
 // (ADR-0011: code-first, single source).
 import type { z } from "zod";
+import type { Permission } from "../access/permissions.js";
 import type { ErrorCode } from "../errors/catalogue.js";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
@@ -21,6 +22,13 @@ export interface RouteResponse {
   readonly schema?: z.ZodType;
 }
 
+/**
+ * Who may call a route. Protected routes name the one permission they need (security-architecture
+ * §2.3); the caller is a signed-in member (session cookie + `Centrava-Environment`) or an API key.
+ * Public routes state why they need no authentication, for review.
+ */
+export type RouteAccess = { readonly permission: Permission } | { readonly public: string };
+
 export interface RouteContract {
   /** Unique, camelCase; becomes the OpenAPI operationId and the SDK method name. */
   readonly operationId: string;
@@ -29,6 +37,8 @@ export interface RouteContract {
   readonly path: `/${string}`;
   readonly tag: string;
   readonly summary: string;
+  /** Required: there is no default, so a route cannot be left open by accident. */
+  readonly access: RouteAccess;
   readonly description?: string;
   readonly request?: RouteRequest;
   readonly response: RouteResponse;
@@ -59,10 +69,28 @@ export type RouteOutput<C extends RouteContract> = C["response"]["schema"] exten
   ? z.input<C["response"]["schema"]>
   : undefined;
 
+/** The permission a protected route needs; undefined for public routes. */
+export function routePermission(contract: RouteContract): Permission | undefined {
+  return "permission" in contract.access ? contract.access.permission : undefined;
+}
+
+/** Errors every protected route can return while the caller is authenticated and authorized. */
+export const ACCESS_ERROR_CODES = [
+  "unauthenticated",
+  "api_key_revoked",
+  "api_key_expired",
+  "permission_denied",
+  "environment_disabled",
+  "no_active_organization",
+  "two_factor_required",
+  "origin_not_allowed",
+] as const satisfies readonly ErrorCode[];
+
 /** Error codes a route can return: its own plus the automatic ones (see `RouteContract.errors`). */
 export function routeErrorCodes(contract: RouteContract): ErrorCode[] {
   const codes = new Set<ErrorCode>(contract.errors ?? []);
   const request = contract.request;
+  if (routePermission(contract) !== undefined) for (const code of ACCESS_ERROR_CODES) codes.add(code);
   // Every route rejects query parameters it does not declare, and a body it does not take.
   codes.add("invalid_request");
   codes.add("unknown_parameter");

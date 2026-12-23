@@ -5,6 +5,7 @@
 import { buildOpenApiDocument, type OpenApiDocument } from "@centrava/schemas";
 import { Controller, Get, Res } from "@nestjs/common";
 import type { Response } from "express";
+import { Public } from "../auth/access.js";
 import { WithoutContract } from "../http/route.js";
 
 /** Pinned build of `@scalar/api-reference` (dist/browser/standalone.js, MIT). */
@@ -65,12 +66,14 @@ export class ApiReferenceController {
 
   @Get("/v1/openapi.json")
   @WithoutContract("serves the contract itself")
+  @Public("the API contract is public documentation")
   openApi(): OpenApiDocument {
     return this.document;
   }
 
   @Get("/v1/reference")
   @WithoutContract("HTML page, not a JSON endpoint")
+  @Public("the API reference is public documentation")
   reference(@Res() response: Response): void {
     response.setHeader("Content-Security-Policy", REFERENCE_CSP);
     response.type("html").send(this.page);

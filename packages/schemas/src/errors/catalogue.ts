@@ -16,7 +16,7 @@ export const ERROR_CATALOGUE = {
     status: 400,
     title: "Invalid request",
     description:
-      "The request could not be read: the body is not valid JSON, or a header is malformed. Fix the request before retrying.",
+      "The request could not be read: the body is not valid JSON, or a header is malformed or missing (a dashboard session must send `Centrava-Environment: testnet` or `mainnet`). Fix the request before retrying.",
   },
   validation_failed: {
     status: 400,
@@ -66,6 +66,24 @@ export const ERROR_CATALOGUE = {
     status: 403,
     title: "Environment disabled",
     description: "The environment (for example mainnet) is not enabled for this organization.",
+  },
+  no_active_organization: {
+    status: 403,
+    title: "No active organization",
+    description:
+      "The signed-in member has not chosen an organization, or is no longer a member of it. Choose one with `POST /v1/auth/organization/set-active`.",
+  },
+  two_factor_required: {
+    status: 403,
+    title: "Two-factor authentication required",
+    description:
+      "The organization requires two-factor authentication and the signed-in member has not turned it on. Enable it in the dashboard's security settings, then sign in again.",
+  },
+  origin_not_allowed: {
+    status: 403,
+    title: "Origin not allowed",
+    description:
+      "A request that changes data was sent with the session cookie from a page outside the Centrava dashboard. Browsers send the `Origin` header; it must be the dashboard's address. Server integrations should use an API key instead.",
   },
   resource_not_found: {
     status: 404,

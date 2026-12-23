@@ -18,6 +18,7 @@ const createThing = defineRoute({
   path: "/v1/test-things/{thing}",
   tag: "Health",
   summary: "Test route",
+  access: { public: "test route" },
   request: {
     params: z.strictObject({ thing: z.string().regex(/^thg_[a-z0-9]{4,}$/) }),
     query: z.strictObject({ "created[gte]": z.string().optional(), mode: z.enum(["a", "b"]).optional() }),
@@ -32,6 +33,7 @@ const failThing = defineRoute({
   path: "/v1/test-failures/{kind}",
   tag: "Health",
   summary: "Throws on purpose",
+  access: { public: "test route" },
   request: { params: z.strictObject({ kind: z.string() }) },
   response: { status: 200, description: "Never.", schema: z.object({ ok: z.boolean() }) },
 });

@@ -166,7 +166,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
 | **P4** | Indexer | ✅ Done |
-| **P5** | API | 🚧 In progress (P5-T01 HTTP foundation, P5-T02 authentication done) |
+| **P5** | API | 🚧 In progress (P5-T01 HTTP foundation, P5-T02 authentication, P5-T03 access control done) |
 | **P6** | Webhooks and event log | Planned |
 | **P7** | Dashboard | Planned |
 | **P8** | Reconciliation and exception workflows | Planned |

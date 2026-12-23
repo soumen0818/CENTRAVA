@@ -3,7 +3,7 @@
   "info": {
     "title": "Centrava API",
     "version": "0.1.0",
-    "description": "Centrava attributes incoming Stellar deposits to your customers, books them in a double-entry ledger and reconciles the ledger with the chain.\n\n**Status:** pre-release and testnet only. Do not use it with real funds.\n\n- Amounts are strings of raw integer units (`\"amount\": \"1250000000\"`), never JSON numbers.\n- Errors are RFC 9457 problem documents (`application/problem+json`) with a stable `code`; see the error catalogue.\n- Every response has a `Centrava-Request-Id` header. Quote it when you report a problem.",
+    "description": "Centrava attributes incoming Stellar deposits to your customers, books them in a double-entry ledger and reconciles the ledger with the chain.\n\n**Status:** pre-release and testnet only. Do not use it with real funds.\n\n- Amounts are strings of raw integer units (`\"amount\": \"1250000000\"`), never JSON numbers.\n- Errors are RFC 9457 problem documents (`application/problem+json`) with a stable `code`; see the error catalogue.\n- Every response has a `Centrava-Request-Id` header. Quote it when you report a problem.\n- Authenticate with an API key: `Authorization: Bearer ck_test_…`. Each operation names the permission it needs (`x-centrava-permission`).",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -17,11 +17,116 @@
   ],
   "tags": [
     {
+      "name": "Authentication",
+      "description": "Send an API key as `Authorization: Bearer ck_test_…` (server to server). The dashboard uses a session cookie and `Centrava-Environment`. Sign-up, sign-in and sessions live under `/v1/auth` and follow Better Auth's protocol; they are not listed here."
+    },
+    {
       "name": "Health",
       "description": "Probes for load balancers and orchestrators."
     }
   ],
   "paths": {
+    "/v1/whoami": {
+      "get": {
+        "operationId": "getAuthContext",
+        "summary": "Who am I",
+        "description": "Returns the organization, environment and permissions of the API key or session that sent the request. Every API key and every member holds `org:read`, so this works for any valid credentials.",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "org:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's organization, environment and permissions.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "operationId": "getHealth",
@@ -30,6 +135,7 @@
         "tags": [
           "Health"
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The process is up.",
@@ -87,6 +193,7 @@
         "tags": [
           "Health"
         ],
+        "security": [],
         "responses": {
           "200": {
             "description": "The process can serve traffic.",
@@ -154,18 +261,132 @@
   },
   "components": {
     "schemas": {
-      "Health": {
+      "AuthContext": {
         "type": "object",
         "properties": {
-          "status": {
+          "object": {
             "type": "string",
-            "const": "ok"
+            "const": "auth_context"
+          },
+          "organization": {
+            "type": "string",
+            "description": "Organization ID.",
+            "examples": [
+              "org_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ],
+            "description": "Environment every request is scoped to."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "user"
+                  },
+                  "user": {
+                    "type": "string",
+                    "description": "User ID.",
+                    "examples": [
+                      "usr_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "developer",
+                      "operator",
+                      "viewer"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "user",
+                  "role"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "api_key"
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "description": "API key ID.",
+                    "examples": [
+                      "key_01jfzq3v8se6fa5gq2k1v0m3xd"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "api_key"
+                ]
+              }
+            ],
+            "description": "A signed-in member (dashboard session) or an API key.",
+            "type": "object"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "org:read",
+                "org:write",
+                "org:enable_mainnet",
+                "members:read",
+                "members:write",
+                "destinations:read",
+                "destinations:write",
+                "customers:read",
+                "customers:write",
+                "deposit_addresses:read",
+                "deposit_addresses:write",
+                "deposits:read",
+                "deposits:attribute",
+                "outflows:read",
+                "outflows:write",
+                "balances:read",
+                "ledger:read",
+                "reconciliation:read",
+                "reconciliation:run",
+                "exceptions:read",
+                "exceptions:write",
+                "events:read",
+                "webhooks:read",
+                "webhooks:write",
+                "api_keys:read",
+                "api_keys:write",
+                "audit:read",
+                "indexer:read",
+                "indexer:replay"
+              ]
+            },
+            "description": "Every permission the caller holds, in the order of the permission table."
           }
         },
         "required": [
-          "status"
+          "object",
+          "organization",
+          "environment",
+          "actor",
+          "permissions"
         ],
-        "description": "The process is up."
+        "description": "What the credentials of this request resolve to."
       },
       "Problem": {
         "type": "object",
@@ -198,6 +419,9 @@
               "api_key_expired",
               "permission_denied",
               "environment_disabled",
+              "no_active_organization",
+              "two_factor_required",
+              "origin_not_allowed",
               "resource_not_found",
               "route_not_found",
               "conflict",
@@ -300,6 +524,19 @@
         ],
         "description": "One field that failed validation."
       },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "The process is up."
+      },
       "Readiness": {
         "type": "object",
         "properties": {
@@ -335,6 +572,34 @@
             "req_01jfzq3v8se6fa5gq2k1v0m3xd"
           ]
         }
+      }
+    },
+    "parameters": {
+      "Environment": {
+        "name": "Centrava-Environment",
+        "in": "header",
+        "required": false,
+        "description": "Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "testnet",
+            "mainnet"
+          ]
+        }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API key (`ck_test_…` for testnet, `ck_live_…` for mainnet), created in the dashboard. The key decides the organization and environment."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "centrava.session_token",
+        "description": "The dashboard's session (from `/v1/auth/sign-in/email`). Requests must also send `Centrava-Environment`, and requests that change data must come from the dashboard's origin."
       }
     }
   }

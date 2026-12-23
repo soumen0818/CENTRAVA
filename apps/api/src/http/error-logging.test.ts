@@ -15,6 +15,7 @@ const crash = defineRoute({
   path: "/v1/test-crash",
   tag: "Health",
   summary: "Throws on purpose",
+  access: { public: "test route" },
   response: { status: 200, description: "Never.", schema: z.object({}) },
 });
 

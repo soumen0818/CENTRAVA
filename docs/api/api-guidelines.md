@@ -20,9 +20,15 @@
 - Server-to-server: `Authorization: Bearer ck_test_…`. Keys are scoped to org + environment +
   permissions (see security-architecture §3).
 - Dashboard: HTTP-only, `Secure`, `SameSite=Lax` session cookie from Better Auth, through the
-  same-origin proxy. Mutating requests require a CSRF token (double-submit) or `Origin` check.
-- Unauthenticated → `401`. Authenticated but not permitted → `403`. A resource in another tenant
-  → **`404`** (never confirm existence).
+  same-origin proxy. Mutating requests must carry the dashboard's `Origin` (checked by the API; no CSRF token needed).
+- Unauthenticated → `401` with `WWW-Authenticate: Bearer realm="Centrava"`. Authenticated but
+  not permitted → `403`. A resource in another tenant → **`404`** (never confirm existence).
+- Every operation states its permission (`x-centrava-permission` in OpenAPI) or that it is
+  public (`security: []`). `GET /v1/whoami` shows what the current credentials resolve to.
+- A dashboard session must send `Centrava-Environment` (missing or invalid → `400
+  invalid_request`), act in its active organization (`no_active_organization` otherwise), and send
+  changes from the dashboard's origin (`origin_not_allowed` otherwise). With an API key the header
+  may be left out; if sent, it must match the key.
 - Sign-up, sign-in, sessions, 2FA and creating an organization live under **`/v1/auth`** and
   follow **Better Auth's own protocol** (ADR-0009), which the dashboard uses through Better Auth's
   client: its request and response shapes and its error bodies (`{ "code", "message" }`), not our
@@ -102,7 +108,7 @@ Centrava-Request-Id: req_01jfz…
 |---|---|
 | 400 | `invalid_request`, `validation_failed`, `unknown_parameter` |
 | 401 | `unauthenticated`, `api_key_revoked`, `api_key_expired` |
-| 403 | `permission_denied`, `environment_disabled` (mainnet not enabled) |
+| 403 | `permission_denied`, `environment_disabled` (mainnet not enabled), `no_active_organization`, `two_factor_required`, `origin_not_allowed` |
 | 404 | `resource_not_found` |
 | 409 | `conflict`, `idempotency_key_reused`, `idempotency_request_in_progress`, `external_ref_taken` |
 | 422 | `destination_not_found_on_chain`, `asset_not_allowed`, `routing_strategy_unsupported` |

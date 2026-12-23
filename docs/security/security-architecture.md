@@ -52,10 +52,10 @@ verified behaviour behind each choice is in the verification log (V59).
 
 | Property | Design |
 |---|---|
-| Format | `ck_{test\|live}_{publicId(8)}_{secret(32 bytes base62)}`, plus a CRC32 checksum suffix for offline validity checks and secret scanning |
+| Format | `ck_{test\|live}_{publicId(8)}_{secret(43)}{checksum(6)}`, all base62: 8 random characters of public ID, 43 random characters of secret (≈ 256 bits, each drawn with `crypto.randomInt`), and the CRC32 of everything before it, so mistyped or made-up keys are rejected without a database lookup and secret scanners can recognise real keys (`apps/api/src/auth/api-keys/api-key-format.ts`). Changing `test` to `live` breaks the checksum |
 | Storage | only `prefix` (`ck_test_{publicId}`), `last4`, and `HMAC-SHA256(pepper, full_key)`. The pepper lives outside the DB (env / KMS). |
 | Why HMAC and not bcrypt | keys are 256-bit random, so brute force is infeasible and a fast keyed hash is sufficient. This keeps per-request verification fast (industry practice for high-entropy tokens). |
-| Lookup | parse `publicId` → fetch row by prefix → constant-time compare of HMACs |
+| Lookup | parse and check the checksum → fetch the row by prefix as `centrava_auth` (the only role that may read `secret_hash`, and only the verification columns; migration 0017) → constant-time compare of HMACs. An unknown prefix and a wrong secret get the same answer after the same work; whether a key is revoked or expired is said only after the secret matched. Permissions a key may not hold are ignored even if its row lists them |
 | Scope | one org, one environment, a permission list (§2.3) |
 | Lifecycle | shown once; optional expiry; revoke takes effect immediately (no cache longer than 5 s); `last_used_at` updated asynchronously (at most once per minute) |
 | Creation | dashboard session only, never via API key (no key-mints-key escalation) |
@@ -65,9 +65,22 @@ verified behaviour behind each choice is in the verification log (V59).
 
 ### 2.1 Layers
 
-1. **Route guard.** Every controller method declares a permission
-   (`@RequirePermission('deposits:read')`). A global guard denies by default if none is declared,
-   and a CI lint fails on unannotated routes.
+1. **Route guard.** Every route contract declares its `access`: the one permission it needs, or
+   why it is public; the field is required, so there is no default to forget. Routes without a
+   contract (reference page, Better Auth) use `@Public(reason)`. The global `AccessGuard`
+   (`apps/api/src/auth/access.guard.ts`) denies any handler that declares nothing, and the
+   route-table meta-test fails CI on it. The guard resolves the caller once per request
+   (`PrincipalResolver`) into `{ orgId, environment, permissions, actor }`:
+   - **API key** (`Authorization: Bearer ck_…`, wins over a cookie): organization, environment
+     (`ck_test_` → testnet, `ck_live_` → mainnet) and permissions come from the key. A
+     `Centrava-Environment` header, if sent, must match.
+   - **Dashboard session** (cookie): the session's active organization, re-checked against
+     `members` on every request (removal and role changes apply immediately); permissions from the
+     role (§2.3); `Centrava-Environment` is required. Requests that change data must carry the
+     dashboard's `Origin` (CSRF protection; the dashboard's proxy must forward it). If the
+     organization sets `require_2fa`, members without 2FA get `two_factor_required`.
+   - **Mainnet** needs the platform switch (`FEATURE_MAINNET`) and the organization's
+     `mainnet_enabled`; otherwise `environment_disabled`.
 2. **Tenant scope.** `org_id` and `environment` come only from the authenticated principal
    (session + `Centrava-Environment`, or API key). Never from request bodies or paths.
 3. **Database RLS.** Transaction-local `app.org_id` / `app.environment`; policies `USING` +

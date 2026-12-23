@@ -15,7 +15,8 @@ the tenant transaction helpers (row-level security context).
 |---|---|---|
 | `createAppDatabase(options)` → `{ tenantTx, ping, close }` | api | Connects as `centrava_app`. Every query runs inside `tenantTx`, under row-level security. |
 | `createSystemDatabase(options)` → `{ systemTx, ping, close }` | indexer, worker | Connects as `centrava_system` (`BYPASSRLS`), for processing that spans all tenants. |
-| `createAuthDatabase(options)` → `{ drizzle, ping, close }` | api (Better Auth only) | Connects as `centrava_auth`, for Better Auth's Drizzle adapter. That role reaches only the identity tables (users, sessions, accounts, verifications, two_factors, organizations, members, invitations). Never use it for anything else. |
+| `createAuthDatabase(options)` → `{ drizzle, ping, close }` | api (authentication only) | Connects as `centrava_auth`, for Better Auth's Drizzle adapter and API key verification (`findApiKeyByPrefix`). That role reaches only the identity tables (users, sessions, accounts, verifications, two_factors, organizations, members, invitations) and the verification columns of `api_keys`. Never use it for anything else. |
+| `findApiKeyByPrefix`, `loadMemberRole`, `loadOrganizationSwitches` | api (`PrincipalResolver`) | The queries behind principal resolution (`src/access.ts`): the first on the auth database, the other two inside `tenantTx`. |
 | `runMigrations(url)`, `checkMigrationFolder()`, `MigrationError`, `MIGRATIONS_FOLDER` | `pnpm db:migrate` | See [Migrations](#migrations). |
 | `schema` | everyone | Drizzle table and enum definitions. |
 | `postJournalEntry(tx, tenant, draft)` → `{ entryId, accountIds }` | indexer, worker | Stores a draft from `@centrava/ledger`; see [Ledger](#ledger). Needs `systemTx`. |
@@ -172,7 +173,7 @@ migrations grant privileges to them by name.
 | `centrava_owner` | `LOGIN`, owns the database | migrations only |
 | `centrava_app` | `LOGIN NOINHERIT` | api (subject to RLS) |
 | `centrava_system` | `LOGIN NOINHERIT BYPASSRLS` | indexer, worker |
-| `centrava_auth` | `LOGIN NOINHERIT BYPASSRLS` | api, Better Auth only (identity tables only) |
+| `centrava_auth` | `LOGIN NOINHERIT BYPASSRLS` | api, authentication only (identity tables, API key verification columns) |
 | `centrava_readonly` | `NOLOGIN` (group role) | grant to a person's own login for read-only access |
 
 Locally, [`infra/compose/postgres/create-roles.sh`](../../infra/compose/postgres/create-roles.sh)

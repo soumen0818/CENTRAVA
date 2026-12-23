@@ -15,6 +15,7 @@ them ([ADR-0011](../../docs/decisions/0011-rest-api-zod-code-first-openapi.md)).
 |---|---|
 | `src/contract/route.ts` | `defineRoute()`: one endpoint described once (method, path, request and response schemas, error codes); `RouteInput` / `RouteOutput` types for handlers |
 | `src/routes/` | every route of the public API; `ROUTES` is the list the server must mount and the document lists |
+| `src/access/permissions.ts` | permissions, roles, what each role and API keys may hold (security-architecture §2.3), key presets |
 | `src/errors/catalogue.ts` | every error `code` with its HTTP status, title and description |
 | `src/errors/problem.ts` | the RFC 9457 problem document schema and field error codes |
 | `src/errors/field-errors.ts` | Zod issues → stable field errors (never echoing rejected values) |
@@ -24,7 +25,9 @@ them ([ADR-0011](../../docs/decisions/0011-rest-api-zod-code-first-openapi.md)).
 ## Adding an endpoint
 
 1. Write the contract with `defineRoute` in `src/routes/<area>.ts`. Request objects must be
-   `z.strictObject` (a test walks every contract). Give fields descriptions and examples.
+   `z.strictObject` (a test walks every contract). Give fields descriptions and examples. Set
+   `access`: `{ permission: "…" }` (one permission from `src/access/permissions.ts`) or, rarely,
+   `{ public: "why" }`.
 2. Add it to `ROUTES` (and its tag to `ROUTE_TAGS` if new).
 3. In `apps/api`, mount the handler with `@Route(contract)` and read input with `@Input()`.
 4. Run `pnpm api:contract` and commit `openapi.json` and `docs/api/errors.md`.

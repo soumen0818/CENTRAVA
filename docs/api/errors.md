@@ -34,6 +34,9 @@ Every error response is an RFC 9457 problem document, sent with
 | [`api_key_expired`](#api_key_expired) | 401 | API key expired |
 | [`permission_denied`](#permission_denied) | 403 | Permission denied |
 | [`environment_disabled`](#environment_disabled) | 403 | Environment disabled |
+| [`no_active_organization`](#no_active_organization) | 403 | No active organization |
+| [`two_factor_required`](#two_factor_required) | 403 | Two-factor authentication required |
+| [`origin_not_allowed`](#origin_not_allowed) | 403 | Origin not allowed |
 | [`resource_not_found`](#resource_not_found) | 404 | Resource not found |
 | [`route_not_found`](#route_not_found) | 404 | Route not found |
 | [`conflict`](#conflict) | 409 | Conflict |
@@ -53,7 +56,7 @@ Every error response is an RFC 9457 problem document, sent with
 
 **HTTP 400: Invalid request**
 
-The request could not be read: the body is not valid JSON, or a header is malformed. Fix the request before retrying.
+The request could not be read: the body is not valid JSON, or a header is malformed or missing (a dashboard session must send `Centrava-Environment: testnet` or `mainnet`). Fix the request before retrying.
 
 ## validation_failed
 
@@ -108,6 +111,24 @@ The API key or member does not have the permission this endpoint requires.
 **HTTP 403: Environment disabled**
 
 The environment (for example mainnet) is not enabled for this organization.
+
+## no_active_organization
+
+**HTTP 403: No active organization**
+
+The signed-in member has not chosen an organization, or is no longer a member of it. Choose one with `POST /v1/auth/organization/set-active`.
+
+## two_factor_required
+
+**HTTP 403: Two-factor authentication required**
+
+The organization requires two-factor authentication and the signed-in member has not turned it on. Enable it in the dashboard's security settings, then sign in again.
+
+## origin_not_allowed
+
+**HTTP 403: Origin not allowed**
+
+A request that changes data was sent with the session cookie from a page outside the Centrava dashboard. Browsers send the `Origin` header; it must be the dashboard's address. Server integrations should use an API key instead.
 
 ## resource_not_found
 

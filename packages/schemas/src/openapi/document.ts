@@ -2,7 +2,7 @@
 // `packages/schemas/openapi.json`, served by the API at `/v1/openapi.json`, and checked in CI so the
 // committed file can never drift from the code.
 import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiResponsesObject } from "zod-openapi";
-import { type RouteContract, routeErrorCodes } from "../contract/route.js";
+import { type RouteContract, routeErrorCodes, routePermission } from "../contract/route.js";
 import { ERROR_CATALOGUE, type ErrorCode } from "../errors/catalogue.js";
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from "../errors/problem.js";
 import { ROUTE_TAGS, ROUTES } from "../routes/index.js";
@@ -22,7 +22,11 @@ const DESCRIPTION = [
   '- Amounts are strings of raw integer units (`"amount": "1250000000"`), never JSON numbers.',
   "- Errors are RFC 9457 problem documents (`application/problem+json`) with a stable `code`; see the error catalogue.",
   "- Every response has a `Centrava-Request-Id` header. Quote it when you report a problem.",
+  "- Authenticate with an API key: `Authorization: Bearer ck_test_…`. Each operation names the permission it needs (`x-centrava-permission`).",
 ].join("\n");
+
+/** API key or dashboard session: either satisfies a protected operation. */
+const PROTECTED_SECURITY = [{ apiKey: [] }, { session: [] }];
 
 /** One response per error status; the description lists the codes so the reference shows them. */
 function errorResponses(codes: readonly ErrorCode[]): ZodOpenApiResponsesObject {
@@ -50,11 +54,16 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
     headers: { "Centrava-Request-Id": REQUEST_ID_HEADER_REF },
     ...(response.schema === undefined ? {} : { content: { "application/json": { schema: response.schema } } }),
   };
+  const permission = routePermission(route);
   return {
     operationId: route.operationId,
     summary: route.summary,
     ...(route.description === undefined ? {} : { description: route.description }),
     tags: [route.tag],
+    security: permission === undefined ? [] : PROTECTED_SECURITY,
+    ...(permission === undefined
+      ? {}
+      : { "x-centrava-permission": permission, parameters: [{ $ref: "#/components/parameters/Environment" }] }),
     ...(request?.params === undefined && request?.query === undefined
       ? {}
       : {
@@ -98,6 +107,31 @@ export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES):
       tags: [...ROUTE_TAGS],
       paths,
       components: {
+        securitySchemes: {
+          apiKey: {
+            type: "http",
+            scheme: "bearer",
+            description:
+              "An API key (`ck_test_…` for testnet, `ck_live_…` for mainnet), created in the dashboard. The key decides the organization and environment.",
+          },
+          session: {
+            type: "apiKey",
+            in: "cookie",
+            name: "centrava.session_token",
+            description:
+              "The dashboard's session (from `/v1/auth/sign-in/email`). Requests must also send `Centrava-Environment`, and requests that change data must come from the dashboard's origin.",
+          },
+        },
+        parameters: {
+          Environment: {
+            name: "Centrava-Environment",
+            in: "header",
+            required: false,
+            description:
+              "Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.",
+            schema: { type: "string", enum: ["testnet", "mainnet"] },
+          },
+        },
         headers: {
           RequestId: {
             description: "Unique ID of this request (`req_…`). Also in the logs and in error documents.",

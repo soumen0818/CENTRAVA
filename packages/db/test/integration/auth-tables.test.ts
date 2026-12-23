@@ -1,9 +1,12 @@
 // The auth tables (P5-T02, migrations 0015–0016): tenant isolation of members and invitations, the
 // role checks and the 30-day session cap. Better Auth itself is exercised in apps/api's tests.
 import { newUuid } from "@centrava/core";
+import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findApiKeyByPrefix } from "../../src/access.js";
 import { runMigrations } from "../../src/migrate.js";
+import * as schema from "../../src/schema/index.js";
 import { MEMBER_ROLES } from "../../src/schema/index.js";
 import { CHECK, DENIED } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
@@ -49,6 +52,17 @@ afterAll(async () => {
   await app?.end();
   await database?.stop();
 });
+
+/** Runs `text` as the superuser (test setup the service roles must not be able to do). */
+async function asSuperuser(text: string, values: unknown[]): Promise<void> {
+  const client = new pg.Client({ connectionString: database.urls.superuser });
+  await client.connect();
+  try {
+    await client.query(text, values);
+  } finally {
+    await client.end();
+  }
+}
 
 /** Runs `text` as centrava_app inside one organization's tenant context. */
 async function asTenant<T extends pg.QueryResultRow>(orgId: string, text: string): Promise<T[]> {
@@ -119,5 +133,33 @@ describe("sessions", () => {
       [newUuid(), USER_A, `token-${newUuid()}`],
     );
     expect(Number(rows[0]?.lifetime_days)).toBe(7);
+  });
+});
+
+describe("API key verification (migration 0017)", () => {
+  it("lets Better Auth's role find a key by prefix and read only what verification needs", async () => {
+    const id = newUuid();
+    const prefix = "ck_test_AbCd1234";
+    await asSuperuser(
+      `insert into api_keys (id, org_id, environment, name, prefix, secret_hash, pepper_version, last4, permissions, created_by)
+       values ($1, $2, 'testnet', 'secret name', $3, decode(repeat('ab', 32), 'hex'), 1, 'wxyz', '{org:read}', $4)`,
+      [id, ORG_A, prefix, USER_A],
+    );
+    const row = await findApiKeyByPrefix(drizzle({ client: auth, schema }), prefix);
+    expect(row).toMatchObject({
+      id,
+      orgId: ORG_A,
+      environment: "testnet",
+      pepperVersion: 1,
+      permissions: ["org:read"],
+    });
+    expect(row?.secretHash).toHaveLength(32);
+    expect(await findApiKeyByPrefix(drizzle({ client: auth, schema }), "ck_test_ZZZZZZZZ")).toBeUndefined();
+
+    for (const column of ["name", "created_by", "last4", "*"]) {
+      await expect(auth.query(`select ${column} from api_keys`)).rejects.toMatchObject({ code: DENIED });
+    }
+    await expect(auth.query("update api_keys set revoked_at = now()")).rejects.toMatchObject({ code: DENIED });
+    await expect(auth.query("delete from api_keys")).rejects.toMatchObject({ code: DENIED });
   });
 });

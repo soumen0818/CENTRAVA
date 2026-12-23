@@ -1,3 +1,10 @@
+export {
+  type ApiKeyForVerification,
+  findApiKeyByPrefix,
+  loadMemberRole,
+  loadOrganizationSwitches,
+  type OrganizationSwitches,
+} from "./access.js";
 export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {
   type ExceptionSeverity,

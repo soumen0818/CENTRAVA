@@ -1,14 +1,28 @@
 // @centrava/schemas: the API contract. Zod schemas for every route, the error catalogue and the
 // OpenAPI document generated from them (ADR-0011).
 export {
+  API_KEY_PERMISSIONS,
+  API_KEY_PRESETS,
+  isPermission,
+  isRole,
+  PERMISSIONS,
+  type Permission,
+  ROLE_PERMISSIONS,
+  ROLES,
+  type Role,
+} from "./access/permissions.js";
+export {
+  ACCESS_ERROR_CODES,
   defineRoute,
   type HttpMethod,
+  type RouteAccess,
   type RouteContract,
   type RouteInput,
   type RouteOutput,
   type RouteRequest,
   type RouteResponse,
   routeErrorCodes,
+  routePermission,
 } from "./contract/route.js";
 export {
   ERROR_CATALOGUE,

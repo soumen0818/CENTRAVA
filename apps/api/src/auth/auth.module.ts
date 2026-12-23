@@ -1,9 +1,12 @@
 import { type AuthDatabase, createAuthDatabase } from "@centrava/db";
 import { type DynamicModule, Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
-import type { ApiEnv } from "../config/env.js";
+import { APP_GUARD } from "@nestjs/core";
+import { API_ENV, type ApiEnv } from "../config/env.js";
+import { AccessGuard } from "./access.guard.js";
 import { AuthController } from "./auth.controller.js";
 import { createAuth } from "./better-auth.js";
 import { EMAIL_SENDER, type EmailSender, LogEmailSender, SmtpEmailSender } from "./email/email-sender.js";
+import { PrincipalResolver } from "./principal-resolver.js";
 import { AUTH, AUTH_DATABASE } from "./tokens.js";
 
 @Injectable()
@@ -31,6 +34,7 @@ export class AuthModule {
       module: AuthModule,
       controllers: [AuthController],
       providers: [
+        { provide: API_ENV, useValue: env },
         {
           provide: AUTH_DATABASE,
           // Connections open lazily, on the first query.
@@ -50,6 +54,9 @@ export class AuthModule {
             createAuth({ env, database: database.drizzle, email }),
         },
         AuthResources,
+        PrincipalResolver,
+        // Deny by default: every route of the application goes through this guard.
+        { provide: APP_GUARD, useClass: AccessGuard },
       ],
       exports: [AUTH, AUTH_DATABASE],
     };

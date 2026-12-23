@@ -7,12 +7,14 @@ import { AuthModule } from "./auth/auth.module.js";
 import { AUTH_BASE_PATH } from "./auth/better-auth.js";
 import type { EmailSender } from "./auth/email/email-sender.js";
 import { API_ENV, type ApiEnv } from "./config/env.js";
+import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
 import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
 import { ApiReferenceController } from "./reference/api-reference.controller.js";
+import { WhoamiController } from "./whoami/whoami.controller.js";
 
 @Module({})
 export class AppModule {
@@ -35,9 +37,10 @@ export class AppModule {
             options.logDestination ?? logDestination(),
           ],
         }),
+        DatabaseModule.register(env),
         AuthModule.register(env, { emailSender: options.emailSender }),
       ],
-      controllers: [HealthController, ApiReferenceController],
+      controllers: [HealthController, ApiReferenceController, WhoamiController],
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },

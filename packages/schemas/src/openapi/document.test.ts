@@ -16,6 +16,7 @@ const sample = defineRoute({
   path: "/v1/things/{thing}",
   tag: "Health",
   summary: "Sample",
+  access: { permission: "customers:write" },
   request: {
     params: z.strictObject({ thing: z.string() }),
     query: z.strictObject({ limit: z.string().optional() }),
@@ -70,6 +71,24 @@ describe("OpenAPI document", () => {
     expect(response).not.toHaveProperty("additionalProperties");
     expect(response?.properties?.["inner"]).toBeDefined();
     expect(response?.properties?.["inner"]).not.toHaveProperty("additionalProperties");
+  });
+
+  it("states the security of every operation: public, or an API key or session with one permission", () => {
+    type Operation = { security: unknown[]; "x-centrava-permission"?: string; parameters?: unknown[] };
+    const doc = JSON.parse(JSON.stringify(buildOpenApiDocument([...ROUTES, sample])));
+    const op = (path: string, method: string) => doc.paths[path][method] as Operation;
+    expect(op("/healthz", "get").security).toEqual([]);
+    expect(op("/healthz", "get")).not.toHaveProperty("x-centrava-permission");
+    const thing = op("/v1/things/{thing}", "post");
+    expect(thing.security).toEqual([{ apiKey: [] }, { session: [] }]);
+    expect(thing["x-centrava-permission"]).toBe("customers:write");
+    expect(thing.parameters).toContainEqual({ $ref: "#/components/parameters/Environment" });
+    expect(Object.keys(doc.components.securitySchemes)).toEqual(["apiKey", "session"]);
+    // Protected operations document the authentication and authorization errors.
+    expect(routeErrorCodes(sample)).toEqual(expect.arrayContaining(["unauthenticated", "permission_denied"]));
+    expect(routeErrorCodes(ROUTES.find((r) => r.operationId === "getHealth") as typeof sample)).not.toContain(
+      "unauthenticated",
+    );
   });
 
   it("rejects duplicate routes and operation IDs", () => {

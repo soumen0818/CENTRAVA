@@ -33,7 +33,7 @@ truth):
 | `centrava_owner` | migrations | owns the `centrava` database |
 | `centrava_app` | api | none: every query goes through row-level security |
 | `centrava_system` | indexer, worker | `BYPASSRLS` (processes chain data for all tenants) |
-| `centrava_auth` | api (Better Auth only) | `BYPASSRLS`, but granted only the identity tables (sign-in happens before a tenant is known) |
+| `centrava_auth` | api (authentication only) | `BYPASSRLS`, but granted only the identity tables and the columns that verify an API key (sign-in and key checks happen before a tenant is known) |
 | `centrava_readonly` | analytics, support (optional) | `NOLOGIN` group role; grant it to a separate login when needed |
 
 The script refuses `DATABASE_URL_*` values whose user names differ from the fixed role names,

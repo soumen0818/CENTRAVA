@@ -1,11 +1,12 @@
 // Meta-test: what the server mounts and what the contract (OpenAPI) says must be the same set.
-// Every handler has a `@Route` contract or an explicit `@WithoutContract` reason, and every contract
-// in ROUTES is mounted exactly once, at its method and path.
+// Every handler has a `@Route` contract or an explicit `@WithoutContract` reason, declares its
+// access (permission or public), and every contract in ROUTES is mounted exactly once.
 import { ROUTES, type RouteContract } from "@centrava/schemas";
 import { METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../app.module.js";
+import { handlersWithoutAccess } from "../auth/access.js";
 import { createTestApp } from "../test-support/app.js";
 import { testApiEnv } from "../test-support/env.js";
 import { ROUTE_CONTRACT, ROUTE_EXEMPTION, toExpressPath } from "./route.js";
@@ -64,6 +65,11 @@ describe("route table", () => {
       expect(handler.contract !== undefined || (handler.exemption?.length ?? 0) > 0, handler.name).toBe(true);
       expect(handler.contract !== undefined && handler.exemption !== undefined, handler.name).toBe(false);
     }
+  });
+
+  it("every handler declares who may call it: a contract permission or a public reason", () => {
+    // Deny by default (security-architecture.md §2.1): an undeclared handler fails here, in CI.
+    expect(handlersWithoutAccess(controllers)).toEqual([]);
   });
 
   it("the contracts mounted are exactly the contracts in ROUTES (the OpenAPI document)", () => {

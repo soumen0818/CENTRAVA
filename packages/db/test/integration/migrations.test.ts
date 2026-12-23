@@ -106,7 +106,7 @@ describe("database roles", () => {
     await expect(query(database.urls.system, "create table sneaky (id int)")).rejects.toThrow(/permission denied/);
   });
 
-  it("the auth role reaches only the identity tables, and cannot create objects or become another role", async () => {
+  it("the auth role reaches only the identity tables and API key verification, and cannot create objects or become another role", async () => {
     await expect(query(database.urls.auth, "create table sneaky (id int)")).rejects.toThrow(/permission denied/);
     await expect(query(database.urls.auth, "set role centrava_owner")).rejects.toThrow(/permission denied/);
     const tables = await query<{ relname: string }>(
@@ -119,6 +119,7 @@ describe("database roles", () => {
     );
     expect(tables.map((t) => t.relname)).toEqual([
       "accounts",
+      "api_keys",
       "invitations",
       "members",
       "organizations",
