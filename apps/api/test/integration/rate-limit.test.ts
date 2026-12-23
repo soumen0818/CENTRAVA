@@ -5,7 +5,7 @@
 // Users, the organization and keys are made through a normal app; the limits are tested on a
 // second app on the same database, with tiny budgets (3 at once, 1 per second).
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
 import request from "supertest";
@@ -62,7 +62,7 @@ afterAll(async () => {
   await setupApp?.close();
   await limited?.close();
   await behindProxy?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

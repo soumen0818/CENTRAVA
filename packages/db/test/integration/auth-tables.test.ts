@@ -8,6 +8,7 @@ import { findApiKeyByPrefix } from "../../src/access.js";
 import { runMigrations } from "../../src/migrate.js";
 import * as schema from "../../src/schema/index.js";
 import { MEMBER_ROLES } from "../../src/schema/index.js";
+import { closePool } from "../../src/testing/pools.js";
 import { CHECK, DENIED } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { insertOrganization } from "../support/tenants.js";
@@ -48,8 +49,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await auth?.end();
-  await app?.end();
+  await closePool(auth);
+  await closePool(app);
   await database?.stop();
 });
 

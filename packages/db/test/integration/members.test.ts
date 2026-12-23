@@ -22,6 +22,7 @@ import {
 } from "../../src/members.js";
 import { runMigrations } from "../../src/migrate.js";
 import { type AppDatabase, createAppDatabase, type TenantPrincipal } from "../../src/tenant.js";
+import { closePool } from "../../src/testing/pools.js";
 import { DENIED } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { insertOrganization } from "../support/tenants.js";
@@ -63,7 +64,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await auth?.end();
+  await closePool(auth);
   await app?.close();
   await database?.stop();
 });

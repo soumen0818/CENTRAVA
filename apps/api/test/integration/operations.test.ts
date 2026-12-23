@@ -17,7 +17,7 @@ import {
   schema,
   type TokenMovement,
 } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { EventSchema, ExceptionSchema, IndexerStatusSchema } from "@centrava/schemas";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
@@ -150,7 +150,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await system?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

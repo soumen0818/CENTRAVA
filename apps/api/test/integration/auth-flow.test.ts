@@ -2,7 +2,7 @@
 // create organization flow, and the security choices around it (security-architecture.md §1.1).
 import { Writable } from "node:stream";
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
 import request from "supertest";
@@ -53,7 +53,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

@@ -2,7 +2,7 @@
 // chosen (sign-up, change, reset), never consulted on sign-in, and an outage lets the password
 // through. A fake checker stands in for HIBP: tests never call the real service.
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -47,7 +47,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

@@ -3,7 +3,7 @@
 // (verification, revocation, expiry, environments, permissions).
 import { newUuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { defineRoute } from "@centrava/schemas";
 import { Controller } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -137,7 +137,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

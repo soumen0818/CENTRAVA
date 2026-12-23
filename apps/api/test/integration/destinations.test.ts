@@ -3,7 +3,7 @@
 // audit entries, other tenants' IDs as 404, and the catch-up replay after registration (O15).
 import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { addressTopic } from "@centrava/stellar";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
@@ -186,7 +186,7 @@ beforeEach(() => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

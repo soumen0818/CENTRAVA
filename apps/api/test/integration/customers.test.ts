@@ -4,7 +4,7 @@
 // as 404.
 import { newUuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { decodeMuxedContract } from "@centrava/stellar";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
@@ -82,7 +82,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

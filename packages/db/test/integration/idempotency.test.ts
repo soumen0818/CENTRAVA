@@ -12,6 +12,7 @@ import {
 } from "../../src/idempotency.js";
 import { runMigrations } from "../../src/migrate.js";
 import { type AppDatabase, createAppDatabase, type TenantPrincipal, type Tx } from "../../src/tenant.js";
+import { closePool } from "../../src/testing/pools.js";
 import { DENIED, expectPgError } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { insertOrganization } from "../support/tenants.js";
@@ -76,7 +77,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

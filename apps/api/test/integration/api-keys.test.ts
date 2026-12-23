@@ -3,7 +3,7 @@
 // keys, audit entries, pagination and `last_used_at`.
 import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
 import request from "supertest";
@@ -54,7 +54,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 

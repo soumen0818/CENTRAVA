@@ -16,7 +16,7 @@ import {
   schema,
   type TokenMovement,
 } from "@centrava/db";
-import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { DepositSchema, JournalEntrySchema, OutflowSchema } from "@centrava/schemas";
 import { addressKind } from "@centrava/stellar";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -166,7 +166,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await system?.close();
-  await admin?.end();
+  await closePool(admin);
   await database?.stop();
 });
 
