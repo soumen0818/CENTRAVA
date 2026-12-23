@@ -2,6 +2,7 @@
   "name": "@centrava/web",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Centrava dashboard (operations console).",
   "type": "module",
   "scripts": {

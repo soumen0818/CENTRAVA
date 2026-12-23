@@ -19,7 +19,7 @@ Format: lightweight [MADR](https://adr.github.io/madr/). Learn more in
 | [0010](0010-standard-webhooks.md) | Webhooks follow the Standard Webhooks spec | Proposed |
 | [0011](0011-rest-api-zod-code-first-openapi.md) | REST /v1 with Zod code-first OpenAPI and RFC 9457 errors | Proposed |
 | [0012](0012-integer-amounts.md) | Integer amounts: NUMERIC(39,0), bigint, strings in JSON | Proposed |
-| [0013](0013-licensing.md) | Licensing: AGPL-3.0 apps + Apache-2.0 libraries | Deferred until before the repo goes public · ⚑ |
+| [0013](0013-licensing.md) | Licensing: AGPL-3.0 apps + Apache-2.0 libraries | Accepted (2026-12-23) |
 | [0014](0014-typescript-6-pin.md) | Pin TypeScript 6.0.x until NestJS supports TS 7 | Proposed |
 | [0015](0015-nextjs-dashboard-same-origin-proxy.md) | Next.js dashboard talks to the API through a same-origin proxy | Proposed |
 | [0016](0016-testing-toolchain.md) | Testing toolchain: Vitest, Testcontainers, Stellar quickstart, Playwright | Proposed |

@@ -1,7 +1,7 @@
 # Vault Contract (Soroban) — Open-Source Template
 
 > **Status:** Implemented (P3-T07, 2026-12-22): **testnet only, unaudited** · **Related:** ADR-0003 (non-custodial), threat-model §5
-> **Location:** `contracts/centrava-vault/` · **License:** Apache-2.0 (proposed, ADR-0013)
+> **Location:** `contracts/centrava-vault/` · **License:** Apache-2.0 (ADR-0013)
 > **Toolchain:** Rust stable, `soroban-sdk = "=30.0.0"`, `stellar-cli >= 30.0.1`
 
 ## 1. Purpose and boundary

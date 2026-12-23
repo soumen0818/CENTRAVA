@@ -1,6 +1,6 @@
 # ADR-0018: Publish @centrava/stellar as an ESM-only tsdown bundle
 
-- **Status:** Accepted (P3-T10, 2026-12-22); publishing itself waits for ADR-0013 (licence)
+- **Status:** Accepted (P3-T10, 2026-12-22). Licence latches removed 2026-12-23 after ADR-0013 was accepted; publishing is a manual founder step
 - **Date:** 2026-12-22
 
 ## Context

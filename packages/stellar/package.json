@@ -2,6 +2,7 @@
   "name": "@centrava/stellar",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Stellar codec, routing strategies, versioned event decoders and chain sources.",
   "type": "module",
   "exports": {

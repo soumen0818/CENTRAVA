@@ -2,6 +2,7 @@
   "name": "@centrava/api",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Centrava REST API (/v1).",
   "type": "module",
   "scripts": {

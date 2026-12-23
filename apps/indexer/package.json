@@ -2,6 +2,7 @@
   "name": "@centrava/indexer",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Centrava indexer: reads Stellar events (ingest, TX1) and processes them into deposits and ledger entries (TX2).",
   "type": "module",
   "scripts": {

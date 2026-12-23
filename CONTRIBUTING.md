@@ -3,11 +3,13 @@
 Thank you for your interest in Centrava! This guide explains how the project works and how to
 take part.
 
-> **Status: pre-alpha, testnet only.** Centrava has **not chosen a license yet**
-> ([ADR-0013](docs/decisions/0013-licensing.md)). Until it has, we **cannot accept code
-> contributions** from outside the core team, because without a license nobody, including us,
-> can clearly say how your code could be used. Issues, ideas, questions and documentation
-> feedback are very welcome now. This notice will be removed once the license is in place.
+> **Status: pre-alpha, testnet only.** Contributions are welcome under the project's licences
+> ([ADR-0013](docs/decisions/0013-licensing.md)): the apps and internal packages are
+> **AGPL-3.0-only**; `packages/core`, `packages/sdk`, `packages/stellar` and `contracts/` are
+> **Apache-2.0**; the docs are **CC BY 4.0**. Your contribution is licensed under the licence of
+> the folder you change. Every commit needs a DCO sign-off (`git commit -s`): with it you certify
+> that you wrote the change or have the right to submit it
+> ([Developer Certificate of Origin](https://developercertificate.org/)).
 
 ## Ways to help
 

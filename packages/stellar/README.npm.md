@@ -88,3 +88,7 @@ Error messages never repeat the input, so a secret key pasted into an address fi
 - [Source and full documentation](https://github.com/soumen0818/CENTRAVA/tree/main/packages/stellar)
 - [Stellar integration design](https://github.com/soumen0818/CENTRAVA/blob/main/docs/architecture/stellar-integration.md)
 - [Security policy](https://github.com/soumen0818/CENTRAVA/blob/main/SECURITY.md)
+
+## License
+
+Apache-2.0. See [LICENSE](./LICENSE).

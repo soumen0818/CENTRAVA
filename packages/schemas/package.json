@@ -2,6 +2,7 @@
   "name": "@centrava/schemas",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Zod API contracts and the error catalogue; source of openapi.json.",
   "type": "module",
   "exports": {

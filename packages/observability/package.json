@@ -2,6 +2,7 @@
   "name": "@centrava/observability",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Logger factory with redaction, request IDs, metrics registry, optional OpenTelemetry.",
   "type": "module",
   "exports": {

@@ -19,6 +19,7 @@ rm -rf "$out"
 pnpm exec tsdown --log-level warn
 node scripts/write-publish-manifest.ts "$out"
 cp README.npm.md "$out/README.md"
+cp LICENSE "$out/LICENSE"
 
 echo "== pack"
 (cd "$out" && pnpm pack --pack-destination "$out" >/dev/null)
@@ -27,16 +28,17 @@ echo "$tarball ($(du -h "$tarball" | cut -f1))"
 
 echo "== check contents"
 tar -tzf "$tarball" | sort >"$out/contents.txt"
-unexpected="$(grep -vE '^package/(package\.json|README\.md|dist/.+\.(mjs|d\.mts|mjs\.map|d\.mts\.map))$' "$out/contents.txt" || true)"
+unexpected="$(grep -vE '^package/(package\.json|README\.md|LICENSE|dist/.+\.(mjs|d\.mts|mjs\.map|d\.mts\.map))$' "$out/contents.txt" || true)"
 if [ -n "$unexpected" ]; then echo "error: unexpected files in the tarball:" >&2; echo "$unexpected" >&2; exit 1; fi
-for required in package/package.json package/README.md package/dist/index.mjs package/dist/index.d.mts \
+for required in package/package.json package/README.md package/LICENSE package/dist/index.mjs package/dist/index.d.mts \
   package/dist/testing/index.mjs package/dist/testing/index.d.mts; do
   grep -qx "$required" "$out/contents.txt" || { echo "error: $required missing from the tarball" >&2; exit 1; }
 done
-# Publishing stays blocked until the licence is decided (ADR-0013): see write-publish-manifest.ts.
-tar -xzOf "$tarball" package/package.json | grep -q '"private": true' || {
-  echo "error: the packed manifest lost its \"private\" safety latch" >&2; exit 1
-}
+# The licence must survive packing (ADR-0013), and nothing may mark the package private again.
+manifest="$(tar -xzOf "$tarball" package/package.json)"
+grep -q '"license": "Apache-2.0"' <<<"$manifest" || { echo "error: the packed manifest has no Apache-2.0 licence" >&2; exit 1; }
+if grep -q '"private"' <<<"$manifest"; then echo "error: the packed manifest is marked private" >&2; exit 1; fi
+cmp -s LICENSE <(tar -xzOf "$tarball" package/LICENSE) || { echo "error: the packed LICENSE differs from packages/stellar/LICENSE" >&2; exit 1; }
 unpacked="$out/unpacked"
 mkdir -p "$unpacked" && tar -xzf "$tarball" -C "$unpacked"
 # Code, declarations and manifest only: the source maps embed the original sources, which do import

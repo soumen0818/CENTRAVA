@@ -396,10 +396,17 @@ docs/
 
 ## 12. Contributing and license
 
-- **Contributions:** issues, ideas and documentation feedback are welcome. Code contributions
-  open once the license is chosen. How we work: [CONTRIBUTING.md](CONTRIBUTING.md). Everyone
-  follows the [Code of Conduct](CODE_OF_CONDUCT.md).
-- **License:** not chosen yet ([ADR-0013](docs/decisions/0013-licensing.md)). Until a `LICENSE`
-  file is added, default copyright applies: you may read the code, but you may not reuse it.
+- **Contributions:** issues, ideas, documentation and code are welcome. How we work:
+  [CONTRIBUTING.md](CONTRIBUTING.md). Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+- **License** ([ADR-0013](docs/decisions/0013-licensing.md)):
+
+  | What | License |
+  |---|---|
+  | Apps (`apps/*`) and internal packages | [AGPL-3.0-only](LICENSE) |
+  | `packages/core`, `packages/sdk`, `packages/stellar`, `contracts/` (code you embed in your own systems) | [Apache-2.0](packages/stellar/LICENSE) |
+  | Documentation (`docs/`) | [CC BY 4.0](docs/LICENSE) |
+
+  In short: build the SDK, the Stellar helpers and the vault contract into anything, including
+  closed products. If you run a modified Centrava platform as a service, share your changes.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) and carry a
   DCO sign-off (`git commit -s`).

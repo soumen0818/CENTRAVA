@@ -2,6 +2,7 @@
   "name": "@centrava/core",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Foundations shared by every package: IDs, money (bigint), errors, environment parsing.",
   "type": "module",
   "exports": {

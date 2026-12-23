@@ -2,6 +2,7 @@
   "name": "@centrava/ledger",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Pure double-entry domain and reconciliation math. No I/O.",
   "type": "module",
   "exports": {

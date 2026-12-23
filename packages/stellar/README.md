@@ -6,7 +6,8 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 |---|---|
 | **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09), publish-ready packaging (P3-T10). Phase 3 done ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
-| **Visibility** | internal (`private: true`); publish-ready build in `publish/` (ADR-0018), not published until the licence is decided (ADR-0013) |
+| **Visibility** | workspace copy is `private: true`; the publish-ready build in `publish/` (ADR-0018) is Apache-2.0 and not published yet |
+| **Licence** | Apache-2.0 ([LICENSE](LICENSE), ADR-0013) |
 
 ## What it provides
 
@@ -105,11 +106,9 @@ The published package is built separately from the monorepo build (ADR-0018): ES
 22.12+, one dependency (`@stellar/stellar-sdk`), the private `@centrava/core` parts it uses bundled
 in, and its own README (`README.npm.md`). CI runs `pnpm pack:publish` on every push.
 
-Publishing is blocked on purpose until the licence is decided (ADR-0013): the packed manifest has
-`"private": true` and `publish/package.json` a failing `prepublishOnly`. To release later: decide
-the licence, remove both latches and add `license` plus a LICENSE file in
-`scripts/write-publish-manifest.ts`, run `pnpm pack:publish`, then `npm publish` from
-`packages/stellar/publish/` (with npm provenance from CI).
+Publishing is a manual step for the founder, not done by CI or agents: run `pnpm pack:publish`
+(it checks that the tarball carries the Apache-2.0 licence and `LICENSE` and is not marked
+private), then `npm publish` from `packages/stellar/publish/` (with npm provenance from CI).
 
 ## Scripts
 

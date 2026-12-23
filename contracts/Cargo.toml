@@ -6,6 +6,7 @@ members = ["centrava-vault"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 # Exact pin (vault-contract.md). 30.1.0 (2026-12-18) has only bug fixes we do not depend on;

@@ -2,6 +2,7 @@
   "name": "@centrava/spike-p0-protocol-proof",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Phase 0 protocol proof on Stellar testnet (throwaway quality, kept as evidence).",
   "type": "module",
   "engines": {

@@ -12,3 +12,7 @@ Commands (from the repository root): `pnpm contracts:lint`, `pnpm contracts:buil
 `pnpm contracts:test`, `scripts/contracts.sh verify` (reproducible build against the published hash),
 `pnpm stellar:deploy-vault` (checked deployment). CI runs lint, build, test and verify in the
 "Contracts (Rust)" job.
+
+## Licence
+
+Apache-2.0 ([LICENSE](LICENSE), ADR-0013): you may deploy and adapt the vault in your own systems.

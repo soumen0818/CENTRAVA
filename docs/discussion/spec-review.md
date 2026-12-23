@@ -305,7 +305,7 @@ expensively later.
 |---|---|---|---|---|
 | **D1** | Custody model (✅ **confirmed** by founder 2026-12-16) | **Non-custodial**: business owns vault and keys; Centrava watches and accounts | Centrava-operated custodial vault | 0003 |
 | **D2** | Routing strategies (✅ **confirmed** by founder 2026-12-16) | **W in MVP; M + memo before pilots** | W only; all three in MVP | 0004 |
-| **D3** | Open-source license (⏸ **deferred** by founder 2026-12-15; decide before the repo goes public) | **AGPL-3.0** for apps (api, indexer, worker, web) + **Apache-2.0** for libraries (SDK, contracts, `packages/stellar`) | Apache-2.0 everywhere; MIT everywhere | 0013 |
+| **D3** | Open-source license (✅ **accepted** by founder 2026-12-23, after a deferral on 2026-12-15) | **AGPL-3.0** for apps (api, indexer, worker, web) + **Apache-2.0** for libraries (SDK, contracts, `packages/stellar`) | Apache-2.0 everywhere; MIT everywhere | 0013 |
 | **D4** | Dashboard auth (✅ **confirmed** by founder 2026-12-15) | **Better Auth** (self-hosted, in our DB) | Supabase Auth; Auth.js; Clerk (SaaS) | 0009 |
 | **D5** | Hosting for our cloud | Fly.io or Railway for services + Supabase or Neon for Postgres | AWS (ECS + RDS); a single VPS with Docker Compose | — (Phase 10) |
 | **D6** | Brand clearance | Run trademark/domain checks before public launch, not before coding | — | — |

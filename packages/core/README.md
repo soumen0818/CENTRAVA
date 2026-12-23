@@ -5,6 +5,7 @@ Foundations shared by every package: IDs, money (bigint), errors, environment pa
 | | |
 |---|---|
 | **Status** | IDs, money, errors, `Result` (P2-T01) and environment parsing (P1-T04) implemented ([plan](../../docs/plan/implementation-plan.md)). |
+| **Licence** | Apache-2.0 ([LICENSE](LICENSE), ADR-0013): bundled into the published `@centrava/stellar` |
 | **May import** | imports nothing internal ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 

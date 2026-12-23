@@ -2,6 +2,7 @@
   "name": "@centrava/db",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Drizzle schema, SQL migrations, seeds and the tenant transaction helper (RLS context).",
   "type": "module",
   "exports": {

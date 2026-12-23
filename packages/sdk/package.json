@@ -2,6 +2,7 @@
   "name": "@centrava/sdk",
   "version": "0.0.0",
   "private": false,
+  "license": "Apache-2.0",
   "description": "@centrava/sdk: the public TypeScript client for the Centrava API.",
   "type": "module",
   "exports": {

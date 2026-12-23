@@ -1,20 +1,22 @@
 # Open-Source Governance
 
-> **Status:** Proposed · **Related:** ADR-0013 (license, ⚑ founder decision)
+> **Status:** Licensing accepted (ADR-0013, 2026-12-23); the rest of this document is a plan
 
-## 1. Licensing (proposed, pending founder decision)
+## 1. Licensing (accepted, ADR-0013)
 
 | Component | License | Reason |
 |---|---|---|
 | `apps/*` (api, indexer, worker, web, docs) | **AGPL-3.0-only** | anyone offering a modified Centrava as a network service must share changes; protects the project from closed re-hosting |
-| `packages/sdk`, `packages/stellar`, `contracts/*`, `examples/*` | **Apache-2.0** | embedded in *other people's* code, so permissive + patent grant removes adoption friction |
+| `packages/sdk`, `packages/stellar`, `packages/core` (bundled into `stellar`), `contracts/*`, `examples/*` | **Apache-2.0** | embedded in *other people's* code, so permissive + patent grant removes adoption friction |
 | Other `packages/*` (internal) | AGPL-3.0-only | only used by the apps |
 | Docs content | CC BY 4.0 | reusable with attribution |
 
-Each package declares its license in `package.json`, and each source file carries an SPDX header
-(`// SPDX-License-Identifier: Apache-2.0`). A CI check verifies headers and third-party license
-compatibility (no GPL-incompatible dependencies in Apache packages). *Not legal advice; confirm
-with counsel before the first public release.*
+Each package declares its license in `package.json` (contracts: `Cargo.toml`), and the folder's
+`LICENSE` file holds the full text (root `LICENSE` = AGPL-3.0 for everything not listed).
+`pnpm lint:licenses` (in `pnpm lint` and CI) verifies the declarations and third-party license
+compatibility: permissive only in Apache packages; LGPL, MPL-2.0 and GPL-3.0-compatible licenses
+are also allowed in AGPL packages; unknown licenses fail until reviewed. Per-file SPDX headers are
+not used for now. *Not legal advice; confirm with counsel before the first stable release.*
 
 ## 2. Contribution model
 

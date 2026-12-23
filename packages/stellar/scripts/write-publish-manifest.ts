@@ -28,9 +28,7 @@ const manifest = {
   homepage: "https://github.com/soumen0818/CENTRAVA/tree/main/packages/stellar#readme",
   bugs: { url: "https://github.com/soumen0818/CENTRAVA/issues" },
   repository: { type: "git", url: "git+https://github.com/soumen0818/CENTRAVA.git", directory: "packages/stellar" },
-  // Safety latch: the licence is not decided yet (ADR-0013, proposed Apache-2.0). npm refuses to
-  // publish a private package; remove this line together with adding `license` and a LICENSE file.
-  private: true,
+  license: "Apache-2.0", // ADR-0013; LICENSE is copied next to this manifest
   type: "module",
   sideEffects: false,
   engines: { node: ">=22.12.0" },
@@ -41,14 +39,6 @@ const manifest = {
     "./package.json": "./package.json",
   },
   files: ["dist"],
-  // Second latch, for publishing from publish/ (the intended way): npm runs prepublishOnly there
-  // before every publish, dry runs included, and never on install. `pnpm pack` leaves it out of
-  // the tarball, where `private` is the latch; `npm publish --dry-run` does not check `private`
-  // (npm 11.21, V47), so this one is the latch that can be tested.
-  scripts: {
-    prepublishOnly:
-      "node -e \"console.error('@centrava/stellar: publishing is blocked until the licence is decided (ADR-0013)'); process.exit(1)\"",
-  },
   dependencies,
   publishConfig: { access: "public", provenance: true },
 };
