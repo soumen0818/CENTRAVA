@@ -70,6 +70,20 @@ kept. Run with `pnpm contracts:test`; CI job "Contracts (Rust)" also runs rustfm
 - Webhook signing matches Standard Webhooks reference vectors; retries reuse event ID.
 - Authorization guard: unannotated route fails the build (meta-test).
 - Audit events created for every action listed in security-architecture §4.
+- **Indexer pipeline property (P4-T09)**, `packages/db/test/integration/processor-property.test.ts`:
+  1,000 seeded runs against real Postgres. Each run makes 1–8 unique movements (attributed and
+  unmatched deposits of every reason, outflows, internal and cross-organization transfers, a fake
+  token, a self-transfer, a non-payment), delivers them 1–3 times each, shuffled and split into
+  pages through TX1, and processes them in small and concurrent batches while pages still
+  arrive, with whole-range and per-destination replays in between. It then checks against a
+  model: exactly the expected deposit and outflow rows, one journal entry each, exact balance
+  changes per account and nothing else, every event settled, no replay divergence, one webhook
+  event per deposit, and all postings summing to zero. About 100 s locally. Reproduce a failure
+  with `PROPERTY_SEED=<seed> PROPERTY_RUNS=<n>` (fast-check prints the seed and the shrunk case).
+  Sabotages it caught: self-transfers booked, cross-organization transfers booked as internal,
+  disabled addresses credited, routing IDs looked up across vaults, duplicates posted twice, TX1
+  without `ON CONFLICT`. A destination registered after a payment is not modelled; the replay
+  tests in `processor.test.ts` cover it.
 
 ### 2.4 Frontend (spec §17.4)
 Auth and onboarding · theme switching (persisted, no flash) · org and environment switching (URL

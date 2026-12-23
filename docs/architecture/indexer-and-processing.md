@@ -374,7 +374,8 @@ about an hour and a half (recreate the local database too; see local-development
 ## 9. Testing requirements (summary; full list in testing-strategy)
 
 - Property-based tests: random sequences of duplicate, out-of-order and replayed events produce
-  exactly one deposit and one journal entry per unique event, and all balances sum correctly.
+  exactly one deposit and one journal entry per unique event, and all balances sum correctly
+  (implemented in P4-T09; details in testing-strategy §2.3).
 - Crash-injection tests: kill the process (or throw) at every step boundary in TX1/TX2; after
   restart, the end state equals the no-crash end state.
 - Gap test: a fake `ChainSource` whose `oldestLedger` passes the cursor → stream halts, exception

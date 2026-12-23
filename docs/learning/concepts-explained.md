@@ -367,6 +367,11 @@ balance") and the tool generates thousands of random cases trying to break it.
 **How we know the ledger is right:** the test keeps its own simple copy of "what the chain
 holds" and checks that reconciliation agrees with it. It also deletes or repeats one random
 event and checks that reconciliation *always* notices.
+**How we know the indexer is right:** a second property test sends random payments through the
+real pipeline in the worst possible way: every payment delivered up to three times, in random
+order, processed by two workers at once, replayed in the middle. A thousand times. Each time, the
+books must show every payment exactly once, with the exact balances. "Seeded" means the random
+choices come from a fixed starting number, so any failure can be replayed exactly.
 
 ### Testcontainers
 **What:** tests start a real Postgres in Docker, so we test real constraints, triggers and RLS,
