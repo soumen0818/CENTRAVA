@@ -161,22 +161,50 @@ animation on financial data. Respect `prefers-reduced-motion`. Numbers never "co
 
 ## 8. Status vocabulary (single source: `packages/ui/src/status.ts`)
 
+Keys are the API's values. A test in `apps/web` fails if the API gains a status without a label
+here, or loses one. Icons are Lucide 1.x names. `StatusBadge` renders icon + label, with the
+explanation in a tooltip.
+
 | Status | Label | Icon (Lucide) | Tone | Explanation (tooltip / docs) |
 |---|---|---|---|---|
-| deposit `credited` | Credited | `circle-check` | success | Funds arrived on-chain and were added to the customer's balance in the ledger. |
-| deposit `unmatched` | Unmatched | `circle-help` | warning | Funds arrived on-chain but could not be safely assigned to a customer. They are held in suspense for review. |
-| deposit `failed` | Failed | `circle-x` | danger | Centrava could not process this event. Funds are not credited. See the exception. |
-| reconciliation `reconciled` | Reconciled | `scale` | success | Included in a reconciliation run where on-chain holdings matched the ledger. |
-| reconciliation `unreconciled` | Not yet reconciled | `clock` | neutral | Not covered by a completed reconciliation run yet. |
-| reconciliation `discrepancy` | Discrepancy | `triangle-alert` | danger | A reconciliation run covering this record found a mismatch. |
-| exception `open` / `investigating` / `resolved` / `dismissed` | as named | `circle-dot` / `search` / `check` / `minus-circle` | warning / info / success / neutral | |
-| webhook delivery `succeeded` / `failed_retrying` / `dead` | Delivered / Retrying / Failed permanently | `check` / `refresh-cw` / `octagon-x` | success / warning / danger | |
-| indexer `running` / `lagging` / `halted` | Healthy / Delayed / Stopped | `activity` / `timer` / `octagon-alert` | success / warning / danger | |
+| deposit `credited` | Credited | `CircleCheck` | success | Funds arrived on-chain and were added to the customer's balance in the ledger. |
+| deposit `unmatched` | Unmatched | `CircleQuestionMark` | warning | Funds arrived on-chain but could not be safely assigned to a customer. They are held in suspense for review. |
+| deposit `failed` | Failed | `CircleX` | danger | Centrava could not process this event. Funds are not credited. See the exception. |
+| reconciliation `reconciled` | Reconciled | `Scale` | success | Included in a reconciliation run where on-chain holdings matched the ledger. |
+| reconciliation `unreconciled` | Not yet reconciled | `Clock` | neutral | Not covered by a completed reconciliation run yet. |
+| reconciliation `discrepancy` | Discrepancy | `TriangleExclamationPoint` | danger | A reconciliation run covering this record found a mismatch. |
+| exception `open` / `investigating` / `resolved` / `dismissed` | Open / Investigating / Resolved / Dismissed | `CircleDot` / `Search` / `Check` / `CircleMinus` | warning / info / success / neutral | Needs someone · someone is looking · fixed · closed without action (closing is final) |
+| webhook delivery `pending` | Queued | `Hourglass` | neutral | Waiting to be sent (new, or retried by hand). |
+| webhook delivery `succeeded` | Delivered | `Check` | success | The endpoint answered 2xx. |
+| webhook delivery `failed_retrying` | Retrying | `RefreshCw` | warning | Retried automatically for about 27 hours. |
+| webhook delivery `failed` | Failed | `CircleX` | danger | Refused by the receiver (4xx other than 408/429, or a redirect), or a manual retry failed. |
+| webhook delivery `dead` | Failed permanently | `OctagonX` | danger | Failed 8 times over about 27 hours. |
+| indexer `ok` / `behind` / `halted` | Healthy / Delayed / Stopped | `Activity` / `Timer` / `OctagonExclamationPoint` | success / warning / danger | real time · late but nothing lost · stopped for safety, an operator must act |
+| indexer `paused` / `idle` / `unknown` | Paused / Idle / Unknown | `CirclePause` / `CircleMinus` / `CircleQuestionMark` | neutral / neutral / warning | paused by an operator · no destination watched yet · position could not be read |
 
 ## 9. Component inventory
 
-Built on shadcn/ui primitives (Radix-based, accessible), restyled with our tokens. Domain
-components live in `packages/ui/src/domain/`.
+Built on shadcn/ui primitives (Radix-based, accessible), restyled with our tokens. Primitives live
+in `packages/ui/src/primitives/` (Button, Badge, Card, Input, Label, Dialog, AlertDialog, Tooltip,
+Tabs, Skeleton, Alert, CopyButton), domain components in `packages/ui/src/domain/`; all are
+exported from `@centrava/ui/react`. Run `pnpm --filter @centrava/web dev` and open
+`/dev/ui` to see every component in both themes (development only: production builds answer 404
+and do not bundle the gallery).
+
+**Implemented in P7-T02:** `StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`,
+`HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`,
+`StaleDataNotice`, `PermissionGate`. The others arrive with the pages that need them (P7-T03+).
+
+Decisions worth knowing:
+- `AmountDisplay` formats with integer string arithmetic (via `@centrava/core`), groups thousands,
+  uses a real minus sign (−), and becomes focusable only when a list view trimmed digits, so the
+  exact value is reachable by keyboard without adding a tab stop to every amount.
+- `AddressDisplay` / `HashDisplay` show the short form to sighted users and the full value to
+  screen readers; explorer links come from the API (`explorer_url`), never built in the UI.
+- `PermissionGate` disables with `aria-disabled` (not `disabled`), so the action stays focusable and
+  its reason is announced and shown in a tooltip.
+- `SecretReveal` never puts the secret in an attribute, warns before leaving the page unconfirmed,
+  and removes the secret from the page after "Done".
 
 | Component | Purpose | Key requirements |
 |---|---|---|

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AA_NON_TEXT, AA_TEXT, contrastRatio } from "./contrast.js";
 import {
@@ -7,12 +8,15 @@ import {
   colorTokens,
   STATUS_TINT_PAIRS,
   SURFACE_TOKENS,
+  TEXT_ON_TINT_TOKENS,
   TEXT_TOKENS,
   THEME_NAMES,
+  TINT_TOKENS,
   UI_TOKENS,
 } from "./tokens.js";
 
-const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
+// A path, not a URL object: under jsdom the global URL class is not Node's.
+const css = readFileSync(fileURLToPath(import.meta.url).replace(/tokens\.test\.ts$/, "theme.css"), "utf8");
 
 /** Custom properties declared in the first rule whose selector list ends with `selector`. */
 function declaredColors(selector: string): Record<string, string> {
@@ -45,6 +49,13 @@ describe.each(THEME_NAMES)("%s theme", (theme) => {
     "control/accent %s on %s reaches 3:1",
     (fg, bg) => {
       expect(ratio(fg, bg)).toBeGreaterThanOrEqual(AA_NON_TEXT);
+    },
+  );
+
+  it.each(TEXT_ON_TINT_TOKENS.flatMap((fg) => TINT_TOKENS.map((bg) => [fg, bg] as const)))(
+    "alert text %s on %s reaches 4.5:1",
+    (fg, bg) => {
+      expect(ratio(fg, bg)).toBeGreaterThanOrEqual(AA_TEXT);
     },
   );
 

@@ -49,10 +49,9 @@ describe("randomRoutingId with the real CSPRNG", () => {
   const ids = Array.from({ length: SAMPLES }, () => randomRoutingId());
 
   it("never returns 0 or anything above 2^63-1", () => {
-    for (const id of ids) {
-      expect(typeof id).toBe("bigint");
-      expect(id >= ROUTING_ID_MIN && id <= ROUTING_ID_MAX).toBe(true);
-    }
+    // One assertion over all draws (200,000 expect() calls were slow enough to time out under load).
+    const outOfRange = ids.filter((id) => typeof id !== "bigint" || id < ROUTING_ID_MIN || id > ROUTING_ID_MAX);
+    expect(outOfRange).toEqual([]);
   });
 
   it("never repeats (a repeat in 100,000 draws has probability about 5e-10)", () => {

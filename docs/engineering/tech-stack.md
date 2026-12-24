@@ -69,8 +69,9 @@
 | UI library | **React** | 19.3.1 | |
 | Styling | **Tailwind CSS v4** (`@tailwindcss/turbopack` loader) | 4.3.5 | token-driven via `@theme` in `@centrava/ui/theme.css`; no runtime CSS-in-JS |
 | Fonts | Inter + Geist Mono via `next/font/local` (`@fontsource-variable/inter`, `@fontsource-variable/geist-mono`, OFL) | 5.3.2 / 5.3.1 | self-hosted variable fonts; no requests to Google at build or run time |
-| Components | **shadcn/ui** (copied into `packages/ui`) on Radix primitives | CLI at P7 | accessible primitives we own and restyle |
-| Icons | Lucide (`lucide-react`) | 1.92.0 | spec §12.1 |
+| Components | **shadcn/ui** patterns (adapted by hand into `packages/ui/src/primitives`, MIT) on Radix primitives (`radix-ui`) + `class-variance-authority`, `clsx`, `tailwind-merge` (taught our theme's class names) | radix-ui 1.9.1 · cva 0.7.1 · clsx 2.1.1 · tailwind-merge 3.7.3 | accessible primitives we own and restyle; no shadcn CLI (it would rewrite app config) |
+| Icons | Lucide (`lucide-react`) | 1.96.0 | spec §12.1; 1.x names (`TriangleExclamationPoint`, `CircleQuestionMark`) |
+| Component tests | Vitest + jsdom + Testing Library (`@testing-library/react`, `user-event`) | jsdom 31.3.0 · RTL 16.3.3 · user-event 14.6.15 | keyboard, focus and clipboard behaviour in `packages/ui` |
 | Server state | TanStack Query | 5.108.7 | caching, retries, polling for live deposit status |
 | Tables | TanStack Table | 9.3.1 | headless, server-side pagination and sorting *(v9 is new; confirm API at P7)* |
 | Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API |

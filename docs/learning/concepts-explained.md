@@ -755,3 +755,30 @@ after loading, a dark-mode user would see a white flash on every page load.
 **How:** a tiny script inside `<head>` reads the saved choice (or the OS setting) and sets
 `data-theme` on `<html>` immediately; the CSS variables switch with that attribute. We proved it
 in a real browser by blocking all of React: the saved dark theme still appeared.
+
+### Component library (shadcn/ui and Radix)
+**What:** **Radix** provides the hard, invisible part of interactive widgets: a dialog that traps
+keyboard focus and gives it back on close, a tooltip that opens on keyboard focus, tabs that move
+with the arrow keys. **shadcn/ui** is a set of example components built on Radix that you copy
+into your own code instead of installing.
+**Why:** accessibility done right is hard to build from scratch; owning the copied code means we
+can restyle everything with our tokens and nobody's update can change our dashboard unexpectedly.
+**In our code:** `packages/ui/src/primitives/` (Button, Dialog, Tooltip, …) and the Centrava
+components built from them in `src/domain/` (StatusBadge, AmountDisplay, SecretReveal, …). Open
+`/dev/ui` in development to see them all in both themes.
+
+### Testing components like a user
+**What:** component tests render a component into a simulated browser (jsdom) and use it the way
+a person would: Tab to it, type, press Esc, click Copy, then check what is on screen. Testing
+Library finds elements by their accessible name ("the button called Copy address"), the same way a
+screen reader does.
+**Why:** a test that finds things by accessible name also proves they *have* one. One of our tests
+caught a code block whose label screen readers would never have announced.
+**In our code:** `packages/ui/src/domain/*.test.tsx`. Example: after "Done", the secret is gone from
+the page, and it never appeared in an HTML attribute.
+
+### `disabled` versus `aria-disabled`
+A `disabled` button can't be focused, so keyboard and screen-reader users can't find out *why*
+they can't use it. For actions blocked by your role, `PermissionGate` uses `aria-disabled`
+instead: the button stays focusable, is announced as dimmed, ignores clicks, and shows the reason
+("Only admins and owners can revoke API keys"). The server still checks every permission.

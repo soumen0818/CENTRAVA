@@ -1,2 +1,50 @@
+// React components. Primitives are adapted from shadcn/ui (MIT) and restyled with our tokens;
+// domain components follow docs/design/design-system.md §7–§9.
+
+export { AddressDisplay, type AddressDisplayProps } from "../domain/address-display.js";
+export { AmountDisplay, type AmountDisplayProps } from "../domain/amount-display.js";
+export { AssetBadge, type AssetBadgeProps } from "../domain/asset-badge.js";
+export { type CodeSample, CodeSnippet, type CodeSnippetProps } from "../domain/code-snippet.js";
+export { ConfirmActionDialog, type ConfirmActionDialogProps } from "../domain/confirm-action-dialog.js";
+export { ENVIRONMENT_LABELS, type EnvironmentName } from "../domain/environment.js";
+export { HashDisplay, type HashDisplayProps } from "../domain/hash-display.js";
+export { PermissionGate, type PermissionGateProps } from "../domain/permission-gate.js";
+export { SecretReveal, type SecretRevealProps } from "../domain/secret-reveal.js";
+export {
+  EmptyState,
+  type EmptyStateProps,
+  ErrorState,
+  type ErrorStateProps,
+  StaleDataNotice,
+  type StaleDataNoticeProps,
+} from "../domain/states.js";
+export { StatusBadge, type StatusBadgeProps } from "../domain/status-badge.js";
+export { cn } from "../lib/cn.js";
+export { Alert, AlertDescription, type AlertProps, AlertTitle, alertVariants } from "../primitives/alert.js";
+export { Badge, type BadgeProps, badgeVariants } from "../primitives/badge.js";
+export { Button, type ButtonProps, buttonVariants } from "../primitives/button.js";
+export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../primitives/card.js";
+export { CopyButton, type CopyButtonProps } from "../primitives/copy-button.js";
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../primitives/dialog.js";
+export { Input } from "../primitives/input.js";
+export { Label } from "../primitives/label.js";
+export { Skeleton } from "../primitives/skeleton.js";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "../primitives/tabs.js";
+export { Tooltip, TooltipContent, TooltipTrigger, WithTooltip } from "../primitives/tooltip.js";
 export { ThemeScript, type ThemeScriptProps } from "./theme-script.js";
 export { ThemeSwitcher, type ThemeSwitcherProps } from "./theme-switcher.js";

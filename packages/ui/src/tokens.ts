@@ -124,6 +124,12 @@ export const STATUS_TINT_PAIRS = [
   ["danger-text", "danger-tint"],
 ] as const satisfies ReadonlyArray<readonly [ColorToken, ColorToken]>;
 
+/** Tinted backgrounds that alerts and badges use; body text sits on them too. */
+export const TINT_TOKENS = ["success-tint", "warning-tint", "danger-tint"] as const;
+
+/** Body text that appears on tinted alerts (alert titles and descriptions): 4.5:1. */
+export const TEXT_ON_TINT_TOKENS = ["text-primary", "text-secondary"] as const;
+
 /** Button label on button fill: 4.5:1. */
 export const BUTTON_PAIRS = [
   ["button-primary-fg", "button-primary-bg"],
