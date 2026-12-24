@@ -166,7 +166,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P2** | Core domain: IDs, money, database, ledger | ✅ Done |
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
 | **P4** | Indexer | ✅ Done |
-| **P5** | API | 🚧 In progress (P5-T01 to P5-T13 done: HTTP foundation, authentication, access control, API keys, idempotency, rate limits, audit log, organization, assets, destinations, customers, deposit addresses, read endpoints for deposits, outflows, balances and the ledger, exceptions with their status workflow, the event log, indexer status, members, invitations and organization settings, and a cross-tenant test suite over every endpoint) |
+| **P5** | API | 🚧 In progress (P5-T01 to P5-T14 done: HTTP foundation, authentication, access control, API keys, idempotency, rate limits, audit log, organization, assets, destinations, customers, deposit addresses, read endpoints for deposits, outflows, balances and the ledger, exceptions with their status workflow, the event log, indexer status, members, invitations and organization settings, a cross-tenant test suite over every endpoint, and a typed API client generated from the OpenAPI document for the dashboard and SDK) |
 | **P6** | Webhooks and event log | Planned |
 | **P7** | Dashboard | Planned |
 | **P8** | Reconciliation and exception workflows | Planned |

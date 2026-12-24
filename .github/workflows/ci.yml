@@ -30,6 +30,9 @@ jobs:
       # The committed OpenAPI document and error catalogue page must match the code (ADR-0011).
       - name: API contract files are up to date
         run: pnpm --filter @centrava/schemas contract --check
+      # The typed client in packages/sdk/src/generated must match that OpenAPI document (P5-T14).
+      - name: Generated API client is up to date
+        run: pnpm --filter @centrava/sdk generate --check
       # Builds, packs and checks the publishable @centrava/stellar tarball (installs it into an empty
       # project with npm, scripts disabled). Publishes nothing.
       - run: pnpm stellar:pack

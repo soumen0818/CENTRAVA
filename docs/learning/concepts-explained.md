@@ -589,6 +589,21 @@ output schema (fields that are not listed are dropped, so a private column canno
 `/v1/reference` shows it. A test checks that what the server mounts and what the document lists
 are exactly the same set.
 
+### Generated API client
+**What:** code produced by a tool from the OpenAPI document: one typed function per endpoint
+(`getDeposit`, `listCustomers`, ...) plus the types of every request, response and error.
+**Why:** the dashboard and the SDK cannot call an endpoint with a wrong field name or forget a
+required parameter. The compiler catches it. When an endpoint changes, regenerating the client
+makes every caller that no longer fits fail to compile.
+**In our code:** `pnpm api:contract` writes `openapi.json` and then runs `@hey-api/openapi-ts`,
+which writes `packages/sdk/src/generated/`. CI regenerates both and fails if the committed copies
+differ, so the client can never fall behind the API. Use it as `@centrava/sdk/api`.
+`apiKeyAuth(key)` sends the key only as `Authorization: Bearer`. A plain string would also put the
+key in a cookie, because every endpoint also accepts the dashboard's session cookie.
+**Vendored code:** hey-api copies its small fetch client into our folder instead of making us
+depend on a package. We treat those copied files like a library: we don't type-check or lint them
+with our extra-strict rules. The code generated from *our* contract is fully checked.
+
 ### RFC 9457 Problem Details
 **What:** a standard JSON shape for API errors (`type`, `title`, `status`, `detail`, plus our
 `code`). Clients get consistent, predictable errors.

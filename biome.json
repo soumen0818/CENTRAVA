@@ -19,6 +19,7 @@
       "!pnpm-lock.yaml",
       "!packages/db/migrations/meta",
       "!packages/schemas/openapi.json",
+      "!packages/sdk/src/generated",
       "!spikes/**/fixtures"
     ]
   },

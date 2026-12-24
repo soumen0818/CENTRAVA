@@ -28,7 +28,7 @@
     "db:resume-stream": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db resume-stream",
     "db:generate": "pnpm --filter @centrava/db generate",
     "db:new-migration": "pnpm --filter @centrava/db new-migration",
-    "api:contract": "turbo run build --filter=@centrava/schemas --output-logs=errors-only && pnpm --filter @centrava/schemas contract",
+    "api:contract": "turbo run build --filter=@centrava/schemas --output-logs=errors-only && pnpm --filter @centrava/schemas contract && pnpm --filter @centrava/sdk generate",
     "dev:infra": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --wait",
     "dev:infra:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
     "dev:infra:logs": "docker compose --env-file .env -f infra/compose/docker-compose.yml logs -f",

@@ -13,8 +13,9 @@ module.exports = {
     {
       name: "no-circular",
       severity: "error",
-      comment: "Circular imports make modules hard to reason about and to test.",
-      from: {},
+      comment:
+        "Circular imports make modules hard to reason about and to test. The vendored hey-api client runtime in sdk/src/generated is third-party code and exempt.",
+      from: { pathNot: "^packages/sdk/src/generated/(client|core)/" },
       to: { circular: true },
     },
     {
@@ -104,9 +105,10 @@ module.exports = {
     {
       name: "frontends-only-ui-schemas-core",
       severity: "error",
-      comment: "The dashboard and docs site never import db, ledger, stellar or observability code.",
+      comment:
+        "The dashboard and docs site never import db, ledger, stellar or observability code. They call the API through the generated client in sdk.",
       from: { path: "^apps/(web|docs)/" },
-      to: { path: packagesExcept("ui", "schemas", "core") },
+      to: { path: packagesExcept("ui", "schemas", "core", "sdk") },
     },
     {
       name: "no-dev-deps-in-production-code",

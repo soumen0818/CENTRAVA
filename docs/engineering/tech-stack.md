@@ -76,7 +76,7 @@
 | URL state | nuqs | 2.10.3 | type-safe filters in the URL (shareable views) |
 | Charts | Recharts | 3.11.3 | spec §12.1 |
 | Docs site | **Fumadocs** | 16.20.6 | Next.js-native docs with MDX, search and OpenAPI pages |
-| API client (web) | generated types from `openapi.json` (`@hey-api/openapi-ts` 0.99.0) | | single contract for web and SDK |
+| API client (web + SDK) | client generated from `openapi.json` (`@hey-api/openapi-ts` 0.99.0, fetch client bundled, in `@centrava/sdk/api`) | | single contract for web and SDK; zero runtime dependencies |
 
 ## 5. Testing and quality
 

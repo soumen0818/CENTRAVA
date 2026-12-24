@@ -79,14 +79,14 @@ centrava/
 
 ```
 apps/*        → may import packages/*            (never another app)
-packages/sdk  → imports nothing internal          (published standalone; only generated types copied in)
+packages/sdk  → imports nothing internal          (published standalone; client generated from openapi.json)
 packages/core → imports nothing internal
 packages/ledger → core                            (no db, no I/O)
 packages/stellar → core                           (+ @stellar/stellar-sdk)
 packages/schemas → core
 packages/db   → core, ledger (types and its pure checks)
 packages/ui   → core (formatting)                 (never db, stellar, or node-only modules)
-apps/web      → ui, schemas (types), core         (never db, ledger, stellar server code)
+apps/web      → ui, schemas (types), core, sdk    (never db, ledger, stellar server code)
 ```
 
 Within NestJS apps: feature modules communicate through their exported services, never by

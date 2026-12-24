@@ -14,7 +14,7 @@
 | IDs | TypeIDs (`cus_01h…`). Opaque to clients. Prefix tells the type. |
 | Status codes | `200` read or change, `201` created. A get-or-create endpoint (`POST /v1/deposit-addresses`) answers `201` when it created the object and `200` when it returns the one that already existed (same body shape; `existing` in the route contract). A replay with the same `Idempotency-Key` repeats the original status. |
 | Environment | determined by the API key (`ck_test_…` → testnet, `ck_live_…` → mainnet). Dashboard sessions send `Centrava-Environment: testnet|mainnet`. Every response includes `"environment"` where relevant. |
-| Contract | OpenAPI 3.1 **generated from Zod route contracts** in `packages/schemas/src/routes` (`defineRoute`; code-first, single source). The API mounts each handler with `@Route(contract)`, so method, path, status, input and output cannot differ from the document. `pnpm api:contract` writes `packages/schemas/openapi.json`; CI fails when the committed file is out of date. Automatic breaking-change detection against the last release is added with the first release (P10-T08); until then `/v1` has no external users. |
+| Contract | OpenAPI 3.1 **generated from Zod route contracts** in `packages/schemas/src/routes` (`defineRoute`; code-first, single source). The API mounts each handler with `@Route(contract)`, so method, path, status, input and output cannot differ from the document. `pnpm api:contract` writes `packages/schemas/openapi.json` and regenerates the typed client (`@centrava/sdk/api`, P5-T14); CI fails when either committed copy is out of date. Automatic breaking-change detection against the last release is added with the first release (P10-T08); until then `/v1` has no external users. |
 
 ## 2. Authentication
 

@@ -9,19 +9,26 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "default": "./dist/api.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "generate": "node scripts/generate-client.ts",
     "clean": "rm -rf dist .turbo"
   },
   "devDependencies": {
     "@centrava/config": "workspace:*",
+    "@hey-api/openapi-ts": "0.99.0",
     "@types/node": "26.6.12",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
