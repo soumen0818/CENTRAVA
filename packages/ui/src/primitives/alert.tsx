@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "../lib/cn.js";
 
 export const alertVariants = cva(
-  "grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 rounded-card border px-4 py-3 text-body [&>svg]:mt-0.5 [&>svg]:size-4",
+  "grid items-start gap-x-3 has-[>svg]:grid-cols-[auto_1fr] gap-y-1 rounded-card border px-4 py-3 text-body [&>svg]:mt-0.5 [&>svg]:size-4",
   {
     variants: {
       tone: {
@@ -25,9 +25,11 @@ export function Alert({ className, tone, role = "status", ...props }: AlertProps
 }
 
 export function AlertTitle({ className, ...props }: ComponentProps<"p">) {
-  return <p data-slot="alert-title" className={cn("col-start-2 font-medium", className)} {...props} />;
+  return <p data-slot="alert-title" className={cn("font-medium [svg~&]:col-start-2", className)} {...props} />;
 }
 
 export function AlertDescription({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="alert-description" className={cn("col-start-2 text-secondary", className)} {...props} />;
+  return (
+    <div data-slot="alert-description" className={cn("text-secondary [svg~&]:col-start-2", className)} {...props} />
+  );
 }

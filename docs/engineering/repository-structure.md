@@ -86,7 +86,8 @@ packages/stellar → core                           (+ @stellar/stellar-sdk)
 packages/schemas → core
 packages/db   → core, ledger (types and its pure checks)
 packages/ui   → core (formatting)                 (never db, stellar, or node-only modules)
-apps/web      → ui, schemas (types), core, sdk    (never db, ledger, stellar server code)
+apps/web      → ui, schemas (types), core, sdk    (never db, ledger, stellar server code; only its
+                                                   browser tests in e2e/ may use db to start a database)
 ```
 
 Within NestJS apps: feature modules communicate through their exported services, never by

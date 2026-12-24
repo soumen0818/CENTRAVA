@@ -1,40 +1,28 @@
 "use client";
 
-import { Alert, AlertDescription, Button, Input, Label } from "@centrava/ui/react";
+import { Button, Input, Label } from "@centrava/ui/react";
 import { type FormEvent, useState } from "react";
-import { API_PROXY_PATH } from "../../../lib/api-client";
+import { authErrorMessage, authPost, verifiedCallbackUrl } from "../../../lib/auth-client";
+import { AuthLink, FormError } from "../auth-parts";
 
 type Step = "password" | "totp" | "backup";
-
-async function authPost(path: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
-  const response = await fetch(`${API_PROXY_PATH}/v1/auth${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await response.json().catch(() => ({}))) as Record<string, unknown> | null;
-  return { status: response.status, body: json ?? {} };
-}
-
-/** Plain-language messages; Better Auth's own wording is used only when nothing better is known. */
-function messageFor(status: number, body: Record<string, unknown>): string {
-  const code = typeof body["code"] === "string" ? body["code"] : "";
-  if (status === 429) return "Too many attempts. Wait a minute, then try again.";
-  if (code === "EMAIL_NOT_VERIFIED") return "Verify your email address first: we sent you a link.";
-  if (code === "INVALID_EMAIL_OR_PASSWORD" || status === 401) return "The email or password is not right.";
-  if (code === "INVALID_CODE" || code === "INVALID_BACKUP_CODE") return "That code is not right. Try again.";
-  if (status >= 500) return "Centrava could not be reached. Try again in a moment.";
-  return typeof body["message"] === "string" ? body["message"] : "Signing in failed. Try again.";
-}
 
 export function SignInForm({ next }: { next: string }) {
   const [step, setStep] = useState<Step>("password");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const finish = () => {
-    // A full load: the server renders the dashboard with the new session cookie.
-    window.location.assign(next);
+  const send = (form: FormData) => {
+    if (step === "password") {
+      return authPost("/sign-in/email", {
+        email: String(form.get("email") ?? ""),
+        password: String(form.get("password") ?? ""),
+        // Used only if the address still needs verifying: a new link is sent then.
+        callbackURL: verifiedCallbackUrl(window.location.origin, next),
+      });
+    }
+    const code = String(form.get("code") ?? "").replace(/\s+/g, "");
+    return authPost(step === "totp" ? "/two-factor/verify-totp" : "/two-factor/verify-backup-code", { code });
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -42,36 +30,17 @@ export function SignInForm({ next }: { next: string }) {
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError(null);
-    try {
-      if (step === "password") {
-        const result = await authPost("/sign-in/email", {
-          email: String(form.get("email") ?? ""),
-          password: String(form.get("password") ?? ""),
-        });
-        if (result.status !== 200) return setError(messageFor(result.status, result.body));
-        if (result.body["twoFactorRedirect"] === true) return setStep("totp");
-        return finish();
-      }
-      const code = String(form.get("code") ?? "").replace(/\s+/g, "");
-      const result = await authPost(step === "totp" ? "/two-factor/verify-totp" : "/two-factor/verify-backup-code", {
-        code,
-      });
-      if (result.status !== 200) return setError(messageFor(result.status, result.body));
-      return finish();
-    } catch {
-      setError("Centrava could not be reached. Check your connection and try again.");
-    } finally {
-      setBusy(false);
-    }
+    const result = await send(form);
+    setBusy(false);
+    if (!result.ok) return setError(authErrorMessage(result));
+    if (result.body["twoFactorRedirect"] === true) return setStep("totp");
+    // A full load: the server renders the dashboard with the new session cookie.
+    window.location.assign(next);
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate={false}>
-      {error ? (
-        <Alert tone="danger" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
+      <FormError message={error} />
       {step === "password" ? (
         <>
           <div className="flex flex-col gap-1.5">
@@ -79,7 +48,12 @@ export function SignInForm({ next }: { next: string }) {
             <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <span className="text-label">
+                <AuthLink href="/forgot-password">Forgot password?</AuthLink>
+              </span>
+            </div>
             <Input id="password" name="password" type="password" autoComplete="current-password" required />
           </div>
         </>

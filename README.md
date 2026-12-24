@@ -168,7 +168,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P4** | Indexer | ✅ Done |
 | **P5** | API | ✅ Done (HTTP foundation, authentication, access control, API keys, idempotency, rate limits, the audit log and its read endpoint, organization, assets, destinations, customers, deposit addresses, read endpoints for deposits, outflows, balances and the ledger, exceptions with their status workflow, the event log, indexer status, members, invitations and organization settings, a cross-tenant test suite over every endpoint, and a typed API client generated from the OpenAPI document for the dashboard and SDK) |
 | **P6** | Webhooks and event log | ✅ Done (webhook endpoint management with secrets shown once and stored encrypted, rotation with an overlap, test pings; Standard Webhooks signing checked against the reference library; SSRF-safe sending proven by a bypass suite; the worker fans each event out to exactly one delivery per subscribed endpoint and delivers it, signed, with retries over about 27 hours, dead letters and auto-disable on 410 raising exceptions; a delivery log with manual retry, one delivery or an endpoint's failures in bulk; scheduled housekeeping jobs on pg-boss; proven end to end on a local network: a payment becomes a signed webhook that the Standard Webhooks reference library verifies) |
-| **P7** | Dashboard | 🚧 In progress (design tokens for light and dark themes, checked against WCAG AA by tests; a theme switcher with no flash; self-hosted fonts; the component library: accessible primitives and the domain components for statuses, exact amounts, addresses and hashes, once-only secrets, confirmations, permissions and empty/error/stale states, with a `/dev/ui` gallery; the app shell: sign-in, organization and environment in the URL, permission-aware navigation, a permanent testnet banner, a ⌘K menu that jumps to a pasted ID, hash or address, and indexer health) |
+| **P7** | Dashboard | 🚧 In progress (design tokens for light and dark themes, checked against WCAG AA by tests; a theme switcher with no flash; self-hosted fonts; the component library: accessible primitives and the domain components for statuses, exact amounts, addresses and hashes, once-only secrets, confirmations, permissions and empty/error/stale states, with a `/dev/ui` gallery; the app shell: sign-in, organization and environment in the URL, permission-aware navigation, a permanent testnet banner, a ⌘K menu that jumps to a pasted ID, hash or address, and indexer health; sign-up, password reset, invitations and a setup guide to the first credited deposit, proven by a browser test on a local network) |
 | **P8** | Reconciliation and exception workflows | Planned |
 | **P9** | SDK, documentation site, sample app | Planned |
 | **P10** | Hardening and **Testnet MVP** release | Planned |
@@ -272,12 +272,13 @@ pnpm install          # dependencies + git hooks
 pnpm env:init         # creates .env with random local secrets (never committed)
 pnpm dev:infra        # PostgreSQL 18 + private Stellar network, waits until healthy
 pnpm db:migrate       # creates the database schema (safe to re-run)
+pnpm db:seed          # test assets and a demo organization (sample data)
 pnpm dev              # all five apps in watch mode
 ```
 
 | What | Where |
 |---|---|
-| Dashboard (placeholder) | http://localhost:3000 |
+| Dashboard (start at `/sign-up`) | http://localhost:3000 |
 | Docs site (placeholder) | http://localhost:3001 |
 | API reference (Scalar) | http://localhost:4000/v1/reference |
 | API health | http://localhost:4000/healthz |
@@ -292,6 +293,7 @@ Port 5432 already used by another Postgres? See
 ```bash
 pnpm build && pnpm check    # lint (Biome, module boundaries, unused code) + typecheck + tests
 pnpm test:integration       # database and API auth tests against a throw-away PostgreSQL (needs Docker)
+pnpm test:e2e              # browser tests, sign-up to credited deposit (needs pnpm dev:infra)
 ```
 
 Ports, environment variables, networks, Docker images and troubleshooting:

@@ -9,9 +9,10 @@
     "build": "next build",
     "dev": "next dev --port 3000",
     "start": "next start --port 3000",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
-    "clean": "rm -rf .next .turbo"
+    "clean": "rm -rf .next .turbo",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",
@@ -29,6 +30,8 @@
   },
   "devDependencies": {
     "@centrava/config": "workspace:*",
+    "@centrava/db": "workspace:*",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

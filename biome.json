@@ -96,7 +96,9 @@
         "knip.config.ts",
         "**/vitest.*.config.ts",
         "**/drizzle.config.ts",
-        "**/tsdown.config.ts"
+        "**/tsdown.config.ts",
+        "**/playwright.config.ts",
+        "apps/web/e2e/support/stack.ts"
       ],
       "linter": {
         "rules": {

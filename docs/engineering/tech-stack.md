@@ -74,7 +74,7 @@
 | Component tests | Vitest + jsdom + Testing Library (`@testing-library/react`, `user-event`) | jsdom 31.3.0 · RTL 16.3.3 · user-event 14.6.15 | keyboard, focus and clipboard behaviour in `packages/ui` |
 | Server state | TanStack Query | 5.108.7 | caching, retries, polling for live deposit status |
 | Tables | TanStack Table | 9.3.1 | headless, server-side pagination and sorting *(v9 is new; confirm API at P7)* |
-| Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API |
+| Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API; not installed yet: the sign-up and setup forms are small enough for plain React |
 | URL state | nuqs | 2.10.3 | type-safe filters in the URL (shareable views) |
 | Charts | Recharts | 3.11.3 | spec §12.1 |
 | Docs site | **Fumadocs** | 16.20.6 | Next.js-native docs with MDX, search and OpenAPI pages |

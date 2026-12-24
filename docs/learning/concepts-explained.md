@@ -804,3 +804,18 @@ every request that you are a member.
 page layout then asks the API whether the session is valid and what you may do.
 **Analogy:** a glance at whether you hold a ticket, then a scan of the ticket.
 **Why:** the glance is fast but proves nothing (anyone can make up a cookie). Only the API decides.
+
+### End-to-end browser test
+**What:** a robot opens a real browser and does what a new customer does: signs up, clicks the emailed
+link, creates an organization, registers a vault, and pays. The whole system runs for real, on a
+private Stellar network with play money.
+**Analogy:** test-driving the finished car, after testing each part on the bench.
+**Why:** every part can pass its own tests while the parts do not fit together. These tests are
+slower, so there are few, for the most important journeys.
+**In our code:** `apps/web/e2e/`, run with `pnpm test:e2e`.
+
+### Progress that is worked out, not stored
+**What:** the setup guide saves no "step 2 done". It asks the API what exists: a vault? a customer
+with an address? a credited deposit?
+**Why:** a saved tick can become wrong (someone disables the vault, or does a step through the API).
+What really exists cannot disagree with itself.

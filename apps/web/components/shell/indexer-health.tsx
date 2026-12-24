@@ -2,6 +2,7 @@
 
 import { getIndexerStatus, type IndexerStatus } from "@centrava/sdk/api";
 import { useQuery } from "@tanstack/react-query";
+import { unwrap } from "../../lib/api-problem";
 import { useShell } from "./shell-context";
 
 /** How often the footer asks the API (the indexer itself polls the network every few seconds). */
@@ -40,19 +41,20 @@ const DOT: Record<Tone, string> = {
   neutral: "bg-[var(--border-strong)]",
 };
 
-export function IndexerHealth() {
+/** Shared by the footer and pages that wait for the chain (one request for all of them). */
+export function useIndexerStatus() {
   const { client, environment, organization, permissions } = useShell();
-  const allowed = permissions.has("indexer:read");
-  const query = useQuery({
+  return useQuery({
     queryKey: ["indexer-status", organization.id, environment],
-    queryFn: async () => {
-      const { data, error } = await getIndexerStatus({ client });
-      if (data === undefined) throw new Error(JSON.stringify(error ?? null));
-      return data;
-    },
-    enabled: allowed,
+    queryFn: () => unwrap(getIndexerStatus({ client })),
+    enabled: permissions.has("indexer:read"),
     refetchInterval: INDEXER_POLL_MS,
   });
+}
+
+export function IndexerHealth() {
+  const allowed = useShell().permissions.has("indexer:read");
+  const query = useIndexerStatus();
   if (!allowed) return null;
 
   const { label, tone } = query.data

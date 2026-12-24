@@ -4,7 +4,7 @@ The dashboard (operations console), Next.js 16. Port 3000. Testnet only for now.
 
 | | |
 |---|---|
-| **Status** | App shell and sign-in (P7-T03). The pages themselves are placeholders until P7-T05 to P7-T07; sign-up and onboarding come with P7-T04. |
+| **Status** | App shell, sign-in, sign-up, password reset, invitations and the setup guide (P7-T04). The other pages are placeholders until P7-T05 to P7-T07. |
 | **May import** | ui, schemas, core, sdk ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Design** | [Information architecture](../../docs/design/ux-and-information-architecture.md) · [design system](../../docs/design/design-system.md) · [ADR-0015](../../docs/decisions/0015-nextjs-dashboard-same-origin-proxy.md) |
 
@@ -34,6 +34,7 @@ API's `TRUST_PROXY` ([security controls](../../docs/security/security-architectu
 pnpm --filter @centrava/web dev        # needs the API running
 pnpm --filter @centrava/web test
 pnpm --filter @centrava/web build
+pnpm test:e2e                          # from the repository root; builds and starts the whole stack
 ```
 
 `/dev/ui` shows every component (development only). In app code, import local files without an

@@ -29,7 +29,7 @@ Check that everything answers:
 curl localhost:4000/healthz     # {"status":"ok"}  api
 curl localhost:4100/healthz     # indexer
 curl localhost:4200/healthz     # worker
-open http://localhost:3000      # dashboard placeholder with the TESTNET ONLY banner
+open http://localhost:3000      # dashboard (sign-in page)
 open http://localhost:3001      # docs site placeholder
 ```
 
@@ -38,7 +38,10 @@ migrations), then add the demo organization with `pnpm db:seed`: a sample vault,
 customers and their deposit addresses, all labelled "sample data" (safe to run again; refused when
 `NODE_ENV=production`). It adds no deposits: those need real chain events, so make them on the
 local network once the indexer runs (P4).
-*(planned, P7)* sign in with the seeded demo user and follow the in-app Quick start.
+
+Then open http://localhost:3000/sign-up and follow the setup guide to a first credited deposit. With
+`SMTP_URL` empty, the API writes its emails to its log: copy the verification link from there. The
+seed is needed even if you do not use the demo organization, because it adds the assets.
 
 ## 3. Services and ports
 
@@ -163,7 +166,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Chain integration test | `pnpm test:chain` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain: builds the vault, deploys it on the local network, pays W addresses, fetches and decodes the events; then the indexer end-to-end test: a throwaway Postgres in Docker, the built indexer as a real process, W payments credited and a withdrawal recorded; about 1 minute) |
 | Integration tests (database, API auth flow) | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
 | Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
-| E2E (browser) | *(planned, P7)* `pnpm test:e2e` |
+| E2E (browser) | `pnpm test:e2e` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain; the first time also `pnpm --filter @centrava/web exec playwright install --only-shell chromium`). Starts its own database, API, indexer and dashboard on ports 3100, 4300, 4310 and 9564, so it can run next to `pnpm dev`. Screenshots of failures: `apps/web/.playwright/` |
 | Apply migrations | `pnpm db:migrate` |
 | Resume a halted or paused stream (operator) | `pnpm db:resume-stream --network local --group 0 --requested-by <user uuid> --actor <name> --reason <why> [--epoch <n>]`: sets a `halted_gap`, `halted_error` or `paused` stream back to `running` from its cursor (audited; refuses `halted_reset`). Uses `DATABASE_URL_SYSTEM` |
 | Replay a ledger range (operator) | `pnpm db:replay --network local --from <ledger> --to <ledger> --requested-by <user uuid> --actor <name> --reason <why> [--destination <uuid>]`: asks the running indexer to process stored events again (audited; nothing is posted twice, changed results open a `replay_divergence` exception). Uses `DATABASE_URL_SYSTEM` |

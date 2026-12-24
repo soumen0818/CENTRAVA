@@ -59,6 +59,9 @@ verified behaviour behind each choice is in the verification log (V59).
   failing sign-ins for their email. The 12-character minimum, the breached-password check and
   2FA cover targeted guessing. Limits are per API process until the API runs several replicas.
   Generic error messages ("invalid email or password").
+- Every dashboard form is `method="post"`: a password submitted before the page's scripts have loaded
+  must not end up in the URL, the history or a log (a browser test checks it without JavaScript).
+  The signed-out pages send no `Referer`, because a reset link carries a token.
 - Tokens in URLs never reach the logs: request logs keep query keys but not their values, and
   the reset link's token path and redirect `Location` are redacted (`@centrava/observability`).
 - Email: SMTP (`SMTP_URL`) in production, required there; in development the message, with its

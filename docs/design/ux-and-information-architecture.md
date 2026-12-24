@@ -53,9 +53,10 @@
 ## 2. Sitemap and routes (`apps/web/app`)
 
 ```
-(auth)/sign-in · sign-up · verify-email · forgot-password · reset-password · two-factor
-(onboarding)/onboarding/{organization, destination, first-customer, first-deposit}
+(auth)/sign-in (with the two-factor step) · sign-up · forgot-password · reset-password
+(onboarding)/onboarding/organization · invitations/[id]
 (app)/[org]/[env]/
+  onboarding              (testnet only: vault → first customer → first deposit)
   overview
   deposits · deposits/[id]
   customers · customers/[id]
@@ -89,7 +90,16 @@ flowchart LR
   I --> J[Watch live: detected → credited] --> K[Next: API key + webhook]
 ```
 
-The onboarding checklist stays visible on Overview until all steps are done (dismissible).
+The three steps after creating the organization are one page, `/[org]/testnet/onboarding`. Progress
+is not stored: it is read from the API (an active vault that accepts an asset, a customer with an
+active address, a credited deposit). So it survives a reload, continues on another device or with
+another member, and ticks steps done through the API. A step the member's role cannot do says so.
+
+The link in the verification email verifies the address and lands on sign-in. An invited person
+keeps their invitation through sign-up, the email and sign-in, then accepts it at
+`/invitations/[id]`; only the invited address can open it.
+
+A setup card stays on Overview until the first deposit is credited.
 
 ### 3.2 Developer integration (spec §14.2)
 

@@ -3,12 +3,14 @@
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@centrava/ui/react";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { shellPath } from "../../lib/navigation";
 import { useShell } from "./shell-context";
@@ -40,6 +42,11 @@ export function OrgSwitcher() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => router.push("/onboarding/organization")}>
+          <Plus aria-hidden="true" className="size-4" />
+          Create an organization
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

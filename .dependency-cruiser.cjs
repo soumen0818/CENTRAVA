@@ -106,8 +106,8 @@ module.exports = {
       name: "frontends-only-ui-schemas-core",
       severity: "error",
       comment:
-        "The dashboard and docs site never import db, ledger, stellar or observability code. They call the API through the generated client in sdk.",
-      from: { path: "^apps/(web|docs)/" },
+        "The dashboard and docs site never import db, ledger, stellar or observability code. They call the API through the generated client in sdk. Browser tests (e2e/) start the whole stack, so they may use the test database.",
+      from: { path: "^apps/(web|docs)/", pathNot: "^apps/web/e2e/" },
       to: { path: packagesExcept("ui", "schemas", "core", "sdk") },
     },
     {

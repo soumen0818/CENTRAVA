@@ -12,14 +12,9 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "../../../../components/shell/app-shell";
 import { ShellProvider } from "../../../../components/shell/shell-context";
+import { ApiProblem } from "../../../../lib/api-problem";
 import { isEnvironment, shellPath } from "../../../../lib/navigation";
-import {
-  ApiProblem,
-  getSessionUser,
-  listMemberOrganizations,
-  loadShellAccess,
-  type ShellAccess,
-} from "../../../../lib/server-api";
+import { getSessionUser, listMemberOrganizations, loadShellAccess, type ShellAccess } from "../../../../lib/server-api";
 import { REQUESTED_PATH_HEADER } from "../../../../lib/session-cookie";
 
 interface Props {

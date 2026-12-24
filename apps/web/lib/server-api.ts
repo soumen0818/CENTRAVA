@@ -4,6 +4,7 @@ import "server-only";
 import { type AuthContext, createClient, getAuthContext, getOrganization, type Organization } from "@centrava/sdk/api";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { ApiProblem, unwrap } from "./api-problem";
 import { apiUrl } from "./env";
 import type { EnvironmentName } from "./navigation";
 
@@ -21,18 +22,6 @@ export interface MemberOrganization {
   readonly slug: string;
 }
 
-/** An error answer from the API, with its stable `code` (docs/api/errors.md). */
-export class ApiProblem extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiProblem";
-  }
-}
-
 async function cookieHeader(): Promise<string> {
   return (await cookies())
     .getAll()
@@ -47,8 +36,11 @@ async function authGet<T>(path: string): Promise<T> {
     headers: { cookie, accept: "application/json" },
     cache: "no-store",
   });
-  if (!response.ok)
-    throw new ApiProblem(response.status, "auth_error", `GET /v1/auth${path} answered ${response.status}`);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+    const code = typeof body?.code === "string" ? body.code : "auth_error";
+    throw new ApiProblem(response.status, code, `GET /v1/auth${path.split("?")[0]} answered ${response.status}`);
+  }
   return (await response.json()) as T;
 }
 
@@ -66,24 +58,36 @@ export const listMemberOrganizations = cache(async (): Promise<MemberOrganizatio
   return list.map(({ id, name, slug }) => ({ id, name, slug }));
 });
 
+export interface ReceivedInvitation {
+  /** Internal UUID (Better Auth's identifier). */
+  readonly id: string;
+  readonly role: string;
+  readonly expiresAt: string;
+  readonly organizationName: string;
+}
+
+export interface InvitationDetails extends ReceivedInvitation {
+  readonly organizationSlug: string;
+  readonly inviterEmail: string;
+}
+
+/** Invitations waiting for the signed-in user's email address. */
+export async function listReceivedInvitations(): Promise<ReceivedInvitation[]> {
+  const list = await authGet<ReceivedInvitation[]>("/organization/list-user-invitations");
+  return list.filter((invitation) => new Date(invitation.expiresAt).getTime() > Date.now());
+}
+
+/** One invitation. The API refuses (ApiProblem) unless it was sent to the signed-in user and is pending. */
+export function getInvitation(id: string): Promise<InvitationDetails> {
+  return authGet<InvitationDetails>(`/organization/get-invitation?id=${encodeURIComponent(id)}`);
+}
+
 function apiClient(organization: string, environment: EnvironmentName, cookie: string) {
   return createClient({
     baseUrl: apiUrl(),
     headers: { cookie, "Centrava-Environment": environment, "Centrava-Organization": organization },
     cache: "no-store",
   });
-}
-
-async function unwrap<T>(result: Promise<{ data?: T | undefined; error?: unknown; response?: Response }>): Promise<T> {
-  const { data, error, response } = await result;
-  if (data !== undefined) return data;
-  const status = response?.status ?? 502;
-  const problem = (error ?? {}) as { code?: unknown; detail?: unknown };
-  throw new ApiProblem(
-    status,
-    typeof problem.code === "string" ? problem.code : "unknown",
-    typeof problem.detail === "string" ? problem.detail : `The API answered ${status}`,
-  );
 }
 
 export interface ShellAccess {

@@ -17,6 +17,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the API proxy, Next's assets, health checks, sign-in, the dev gallery and files.
-  matcher: ["/((?!api/|_next/|healthz|sign-in|dev/|favicon\\.ico|.*\\.[a-z0-9]+$).*)"],
+  // Everything except the API proxy, Next's assets, health checks, the signed-out pages, the dev gallery
+  // and files.
+  matcher: [
+    "/((?!api/|_next/|healthz|sign-in|sign-up|forgot-password|reset-password|dev/|favicon\\.ico|.*\\.[a-z0-9]+$).*)",
+  ],
 };

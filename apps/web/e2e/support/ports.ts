@@ -1,0 +1,5 @@
+// Not the development ports, so the tests can run while `pnpm dev` does.
+export const WEB_URL = "http://localhost:3100";
+export const API_URL = "http://localhost:4300";
+export const INDEXER_URL = "http://localhost:4310";
+export const API_METRICS_PORT = "9564";

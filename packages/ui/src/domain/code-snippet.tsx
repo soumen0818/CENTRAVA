@@ -24,7 +24,7 @@ function CodeBlock({ code, title }: { code: string; title: string }) {
   return (
     // A named, focusable region: wide code can be scrolled with the keyboard (WCAG 2.1.1).
     // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard scrolling of wide code.
-    <section tabIndex={0} aria-label={title} className="overflow-x-auto">
+    <section tabIndex={0} aria-label={title} className="min-w-0 flex-1 overflow-x-auto">
       <pre className="p-4 font-mono text-code text-primary">
         <code>{code}</code>
       </pre>
@@ -36,15 +36,15 @@ function CodeBlock({ code, title }: { code: string; title: string }) {
 export function CodeSnippet({ samples, title, className }: CodeSnippetProps) {
   const [active, setActive] = useState(samples[0].id);
   const current = samples.find((s) => s.id === active) ?? samples[0];
-  const frame = cn("relative rounded-card border border-subtle bg-elevated", className);
+  const frame = cn("rounded-card border border-subtle bg-elevated", className);
 
   if (samples.length === 1) {
     return (
-      <div data-slot="code-snippet" className={frame}>
-        <div className="absolute top-2 right-2">
+      <div data-slot="code-snippet" className={cn(frame, "flex items-start")}>
+        <CodeBlock code={current.code} title={title} />
+        <div className="shrink-0 p-2">
           <CopyButton value={current.code} label={`Copy code: ${title}`} />
         </div>
-        <CodeBlock code={current.code} title={title} />
       </div>
     );
   }
