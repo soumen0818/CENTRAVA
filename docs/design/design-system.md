@@ -1,7 +1,7 @@
 # Design System
 
-> **Status:** Proposed · **Implementation:** `packages/ui` (shared shadcn/ui-based components) +
-> Tailwind CSS v4 `@theme` tokens · **Accessibility target:** WCAG 2.2 AA
+> **Status:** Tokens, theme switching and fonts implemented (P7-T01); components in P7-T02 ·
+> **Implementation:** `packages/ui` (shared shadcn/ui-based components) + Tailwind CSS v4 `@theme` tokens · **Accessibility target:** WCAG 2.2 AA
 > **Direction (spec §15.1):** premium fintech, restrained and modern. Quality cues from Stripe,
 > Linear, Ramp and Vercel, **without copying** their designs.
 
@@ -78,6 +78,39 @@ Contrast ratios were computed 2026-12-15. "Text" tokens are ≥ 4.5:1 on the sur
 | `danger-tint` | `#3D1E24` | |
 | `info-text` | `#60A5FA` | 6.14 surface |
 | `button-primary-bg / fg` | `#F1F5F9` / `#0B1220` | high contrast, calm |
+| `button-success-bg / fg` | `#3CC69B` / `#0B1220` | 8.69 |
+| `button-danger-bg / fg` | `#F07178` / `#0B1220` | 6.54 |
+
+`focus-ring` equals `accent` in both themes (a separate token so it can change on its own).
+
+### 3.3 In code
+
+The values live in `packages/ui/src/tokens.ts` (source of truth) and `packages/ui/src/theme.css`
+(CSS variables per `data-theme`, plus the Tailwind `@theme`). Tests keep the two identical and
+check, in both themes, that every text token reaches 4.5:1 on **every** surface (canvas, sidebar,
+surface, elevated), that `border-strong`, `accent` and `focus-ring` reach 3:1 on every surface,
+and that status text on its tint and button labels on their fills reach 4.5:1.
+
+Tailwind's default colour palette is removed, so only semantic utilities exist:
+
+| Utility | Token |
+|---|---|
+| `bg-canvas` `bg-sidebar` `bg-surface` `bg-elevated` | backgrounds |
+| `text-primary` `text-secondary` | text |
+| `text-success` `text-warning` `text-danger` `text-info` | status text (also `fill-*`, `stroke-*` for icons) |
+| `bg-success-tint` `bg-warning-tint` `bg-danger-tint` | badge backgrounds |
+| `bg-button-primary` + `text-button-primary` (also `-success`, `-danger`) | buttons |
+| `border-subtle` (decorative) · `border-strong` (form controls) | borders |
+| `ring-focus` · `outline-focus` · `accent` | focus and accents |
+| `text-display` `text-title` `text-section` `text-body` `text-label` `text-caption` `text-code` | type scale (§4), with line height and weight |
+| `rounded-badge` `rounded-control` `rounded-card` `rounded-modal` `rounded-pill` | radius (§5) |
+| `shadow-popover` `shadow-modal` · `ease-standard` | elevation (none in dark) and motion |
+
+**Theme switching.** The preference (`light`, `dark`, `system`) is kept in `localStorage`
+(`centrava-theme`) until P7-T07 also stores it per user. A tiny inline script in `<head>`
+(`ThemeScript`) sets `data-theme` before the first paint, so there is no flash of the wrong theme;
+it accepts a CSP nonce. `ThemeSwitcher` is a Light / Dark / System radio group (arrow keys work)
+that follows the OS while on System and syncs across tabs.
 
 Rule: **status is never conveyed by colour alone.** Every status has a label and an icon
 (spec §15.6).
@@ -95,8 +128,10 @@ Rule: **status is never conveyed by colour alone.** Every status has a label and
 | Code, hashes, addresses, IDs | Geist Mono | 13/20 | 400 |
 | Amounts | Inter, `font-variant-numeric: tabular-nums` | inherit | 500 |
 
-Fonts are self-hosted through `next/font` (no third-party requests; good for privacy and
-performance).
+Fonts are self-hosted through `next/font/local` from the `@fontsource-variable/inter` and
+`@fontsource-variable/geist-mono` npm packages (SIL Open Font License): one variable file per font
+covers every weight, the browser makes no third-party requests, and builds need no network access.
+Inter is preloaded; Geist Mono is not (it only appears in IDs, hashes and code).
 
 ## 5. Space, shape, elevation, icons
 

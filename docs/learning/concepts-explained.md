@@ -729,3 +729,29 @@ scans for leaked secrets; CodeQL and OpenSSF Scorecard check the code and the pr
 it the author states "I wrote this, or I have the right to submit it".
 **Why:** a lightweight way to keep the project's legal history clean, used by the Linux kernel.
 A check in CI rejects pull requests with unsigned commits.
+
+### Design tokens
+**What:** named design decisions (`text-secondary`, `bg-surface`, `radius-card`) instead of raw
+values (`#5B6B80`, `12px`) scattered through the code.
+**Why:** a colour is chosen once, in one place, and every screen follows. Dark mode becomes
+"swap the values behind the names", not "restyle every page".
+**In our code:** three layers: the brand palette (navy, emerald, …) → semantic tokens per theme
+(`packages/ui/src/tokens.ts` and `theme.css`) → Tailwind utilities (`bg-surface`, `text-primary`).
+Tailwind's own colours are switched off, so nobody can write `bg-red-500` by accident.
+
+### Colour contrast (WCAG AA)
+**What:** a number from 1 (same colour) to 21 (black on white) that says how readable one colour
+is on another. WCAG AA asks for **4.5:1** for normal text and **3:1** for control borders, icons
+and focus rings.
+**Why:** grey-on-light-grey looks elegant but is unreadable for many people (low vision, bright
+sunlight, cheap screens). Several of the original brand colours failed, so the design system
+uses corrected shades.
+**In our code:** a unit test computes the ratio for every text colour on every background in both
+themes (84 pairs). Changing a colour to one that fails breaks the build, not a user's eyes.
+
+### Theme without a flash
+**What:** the page must know "light or dark" *before* it draws anything. If React decided it
+after loading, a dark-mode user would see a white flash on every page load.
+**How:** a tiny script inside `<head>` reads the saved choice (or the OS setting) and sets
+`data-theme` on `<html>` immediately; the CSS variables switch with that attribute. We proved it
+in a real browser by blocking all of React: the saved dark theme still appeared.

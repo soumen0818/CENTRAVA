@@ -4,7 +4,7 @@
 /** Unit tests: fast, no Docker, no network. `pnpm test`. */
 /** @type {import('vitest/config').ViteUserConfig['test']} */
 export const baseTestConfig = {
-  include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+  include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
   exclude: ["**/node_modules/**", "test/integration/**"],
   environment: "node",
   passWithNoTests: false,

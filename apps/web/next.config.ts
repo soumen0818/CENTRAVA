@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   poweredByHeader: false,
   reactStrictMode: true,
+  // Tailwind CSS v4 (design tokens from @centrava/ui/theme.css).
+  turbopack: {
+    rules: {
+      "*.css": { loaders: ["@tailwindcss/turbopack"] },
+    },
+  },
 };
 
 export default nextConfig;

@@ -1,0 +1,203 @@
+/*
+ * Centrava theme for Tailwind CSS v4 (docs/design/design-system.md).
+ *
+ * Import after Tailwind in the app's global stylesheet:
+ *
+ *   @import "tailwindcss";
+ *   @import "@centrava/ui/theme.css";
+ *
+ * Colour values mirror src/tokens.ts (the source of truth). A unit test fails if the two drift,
+ * and another checks every text/background pair against WCAG 2.2 AA.
+ *
+ * The theme is switched by data-theme="light|dark" on <html>; the inline script from
+ * theme-preference.ts sets it before first paint (no flash).
+ */
+
+/* Scan this package's components for class names. */
+@source "./";
+
+/* `dark:` follows the data-theme attribute, not only the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Semantic tokens: light theme (default). */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f7f9fc;
+  --bg-sidebar: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --text-primary: #172c49;
+  --text-secondary: #5b6b80;
+  --border-subtle: #e2e8f0;
+  --border-strong: #7c8ba1;
+  --accent: #16a078;
+  --focus-ring: #16a078;
+  --success-text: #0e7a5b;
+  --success-tint: #e7f6f1;
+  --warning-text: #9a6206;
+  --warning-tint: #fdf3e3;
+  --danger-text: #b42d38;
+  --danger-tint: #fcebec;
+  --info-text: #2563eb;
+  --button-primary-bg: #172c49;
+  --button-primary-fg: #ffffff;
+  --button-success-bg: #0e7a5b;
+  --button-success-fg: #ffffff;
+  --button-danger-bg: #b42d38;
+  --button-danger-fg: #ffffff;
+  --elevation-popover: 0 4px 12px rgb(23 44 73 / 0.08), 0 1px 2px rgb(23 44 73 / 0.06);
+  --elevation-modal: 0 12px 32px rgb(23 44 73 / 0.12), 0 2px 6px rgb(23 44 73 / 0.08);
+}
+
+/* Semantic tokens: dark theme. Elevation comes from surface lightness, not shadows. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0b1220;
+  --bg-sidebar: #111b2b;
+  --bg-surface: #172438;
+  --bg-elevated: #1d2b40;
+  --text-primary: #f1f5f9;
+  --text-secondary: #9cafc4;
+  --border-subtle: #29384d;
+  --border-strong: #62769a;
+  --accent: #3cc69b;
+  --focus-ring: #3cc69b;
+  --success-text: #3cc69b;
+  --success-tint: #12382f;
+  --warning-text: #f0b85a;
+  --warning-tint: #3a2e17;
+  --danger-text: #f07178;
+  --danger-tint: #3d1e24;
+  --info-text: #60a5fa;
+  --button-primary-bg: #f1f5f9;
+  --button-primary-fg: #0b1220;
+  --button-success-bg: #3cc69b;
+  --button-success-fg: #0b1220;
+  --button-danger-bg: #f07178;
+  --button-danger-fg: #0b1220;
+  --elevation-popover: none;
+  --elevation-modal: none;
+}
+
+/*
+ * Tailwind theme. `inline` makes utilities reference the variables above, so they follow the
+ * active theme. Tailwind's default colour palette is removed: components can only use
+ * semantic colours (design-system §1).
+ */
+@theme inline {
+  --color-*: initial;
+  --color-accent: var(--accent);
+  --color-success: var(--success-text);
+  --color-warning: var(--warning-text);
+  --color-danger: var(--danger-text);
+  --color-info: var(--info-text);
+
+  /* bg-canvas, bg-surface, bg-success-tint, bg-button-primary, … */
+  --background-color-canvas: var(--bg-canvas);
+  --background-color-sidebar: var(--bg-sidebar);
+  --background-color-surface: var(--bg-surface);
+  --background-color-elevated: var(--bg-elevated);
+  --background-color-success-tint: var(--success-tint);
+  --background-color-warning-tint: var(--warning-tint);
+  --background-color-danger-tint: var(--danger-tint);
+  --background-color-button-primary: var(--button-primary-bg);
+  --background-color-button-success: var(--button-success-bg);
+  --background-color-button-danger: var(--button-danger-bg);
+
+  /* text-primary, text-secondary, text-success, text-button-primary, … */
+  --text-color-primary: var(--text-primary);
+  --text-color-secondary: var(--text-secondary);
+  --text-color-success: var(--success-text);
+  --text-color-warning: var(--warning-text);
+  --text-color-danger: var(--danger-text);
+  --text-color-info: var(--info-text);
+  --text-color-button-primary: var(--button-primary-fg);
+  --text-color-button-success: var(--button-success-fg);
+  --text-color-button-danger: var(--button-danger-fg);
+
+  /* border-subtle (decorative), border-strong (form controls) */
+  --border-color-subtle: var(--border-subtle);
+  --border-color-strong: var(--border-strong);
+
+  /* ring-focus */
+  --ring-color-focus: var(--focus-ring);
+  --outline-color-focus: var(--focus-ring);
+
+  /* Typography (design-system §4). Font files are self-hosted by next/font in the app. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--font-weight: 600;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--font-weight: 600;
+  --text-section: 1rem;
+  --text-section--line-height: 1.5rem;
+  --text-section--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--font-weight: 500;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 500;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
+
+  /* Shape and elevation (design-system §5). */
+  --radius-badge: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 14px;
+  --radius-pill: 9999px;
+  --shadow-popover: var(--elevation-popover);
+  --shadow-modal: var(--elevation-modal);
+
+  /* Motion (design-system §6): short, functional, ease-out. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: --theme(--font-sans);
+  }
+
+  body {
+    font-size: --theme(--text-body);
+    line-height: --theme(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: --theme(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Respect reduced motion (design-system §6). Deliberately outside any @layer: unlayered rules
+ * beat Tailwind's layered utilities (`transition-*`, `animate-*`) without needing !important.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+}

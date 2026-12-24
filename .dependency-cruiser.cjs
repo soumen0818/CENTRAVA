@@ -119,7 +119,9 @@ module.exports = {
         // src/testing/ holds helpers exported as `<package>/testing` for other packages' tests.
         pathNot: ["\\.test\\.tsx?$", "/test-support/", "^packages/[^/]+/src/testing/"],
       },
-      to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
+      // A peer dependency (React in packages/ui) is also a devDependency for local tests, but the
+      // consuming app installs it as a real dependency.
+      to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only", "npm-peer"] },
     },
     {
       name: "no-testing-helpers-in-production-code",

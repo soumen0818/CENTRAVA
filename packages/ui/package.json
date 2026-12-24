@@ -5,14 +5,23 @@
   "license": "AGPL-3.0-only",
   "description": "Design tokens and React components for the dashboard and docs.",
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./theme.css": "./src/theme.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "src/theme.css"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -20,9 +29,16 @@
     "test": "vitest run",
     "clean": "rm -rf dist .turbo"
   },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
   "devDependencies": {
     "@centrava/config": "workspace:*",
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

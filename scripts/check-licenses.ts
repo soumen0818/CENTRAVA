@@ -48,6 +48,12 @@ const AGPL_COMPATIBLE = new Set([
   "CC-BY-4.0",
 ]);
 
+// Fonts only: the SIL Open Font License lets fonts ship with software under any licence (the FSF
+// lists it as fine for fonts). Reviewed for the dashboard's self-hosted Inter and Geist Mono
+// (P7-T01); each font file carries its copyright and licence in its own metadata.
+const FONT_LICENSES = new Set(["OFL-1.1"]);
+const FONT_PACKAGE = /^@fontsource(-variable)?\//;
+
 const problems: string[] = [];
 
 function workspacePackages(): string[] {
@@ -93,6 +99,7 @@ for (const dir of workspacePackages()) {
   const allowed = apache ? PERMISSIVE : AGPL_COMPATIBLE;
   for (const [license, packages] of Object.entries(byLicense)) {
     if (acceptable(license, allowed)) continue;
+    if (!apache && FONT_LICENSES.has(license) && packages.every((p) => FONT_PACKAGE.test(p.name))) continue;
     const names = packages.map((p) => p.name).join(", ");
     problems.push(`${manifest.name} (${expected}) depends on ${names} under ${license}`);
   }

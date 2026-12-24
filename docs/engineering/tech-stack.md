@@ -67,7 +67,8 @@
 |---|---|---|---|
 | Framework | **Next.js** (App Router) | 16.5.1 | routing, layouts, server components for the shell, `next/font`, image optimisation |
 | UI library | **React** | 19.3.1 | |
-| Styling | **Tailwind CSS v4** | 4.3.5 | token-driven via `@theme`; no runtime CSS-in-JS |
+| Styling | **Tailwind CSS v4** (`@tailwindcss/turbopack` loader) | 4.3.5 | token-driven via `@theme` in `@centrava/ui/theme.css`; no runtime CSS-in-JS |
+| Fonts | Inter + Geist Mono via `next/font/local` (`@fontsource-variable/inter`, `@fontsource-variable/geist-mono`, OFL) | 5.3.2 / 5.3.1 | self-hosted variable fonts; no requests to Google at build or run time |
 | Components | **shadcn/ui** (copied into `packages/ui`) on Radix primitives | CLI at P7 | accessible primitives we own and restyle |
 | Icons | Lucide (`lucide-react`) | 1.92.0 | spec §12.1 |
 | Server state | TanStack Query | 5.108.7 | caching, retries, polling for live deposit status |

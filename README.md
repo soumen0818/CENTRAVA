@@ -168,7 +168,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P4** | Indexer | ✅ Done |
 | **P5** | API | ✅ Done (HTTP foundation, authentication, access control, API keys, idempotency, rate limits, the audit log and its read endpoint, organization, assets, destinations, customers, deposit addresses, read endpoints for deposits, outflows, balances and the ledger, exceptions with their status workflow, the event log, indexer status, members, invitations and organization settings, a cross-tenant test suite over every endpoint, and a typed API client generated from the OpenAPI document for the dashboard and SDK) |
 | **P6** | Webhooks and event log | ✅ Done (webhook endpoint management with secrets shown once and stored encrypted, rotation with an overlap, test pings; Standard Webhooks signing checked against the reference library; SSRF-safe sending proven by a bypass suite; the worker fans each event out to exactly one delivery per subscribed endpoint and delivers it, signed, with retries over about 27 hours, dead letters and auto-disable on 410 raising exceptions; a delivery log with manual retry, one delivery or an endpoint's failures in bulk; scheduled housekeeping jobs on pg-boss; proven end to end on a local network: a payment becomes a signed webhook that the Standard Webhooks reference library verifies) |
-| **P7** | Dashboard | Planned |
+| **P7** | Dashboard | 🚧 In progress (design tokens for light and dark themes, checked against WCAG AA by tests; a theme switcher with no flash; self-hosted fonts) |
 | **P8** | Reconciliation and exception workflows | Planned |
 | **P9** | SDK, documentation site, sample app | Planned |
 | **P10** | Hardening and **Testnet MVP** release | Planned |
@@ -231,7 +231,12 @@ Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan
 │   ├── core/              ← shared foundations: environment validation, later IDs and money
 │   ├── observability/     ← logging, request IDs, metrics, tracing
 │   ├── config/            ← shared TypeScript and Vitest settings
-│   └── db, ledger, stellar, schemas, ui, sdk   ← skeletons, filled in from Phase 2
+│   ├── db/                ← database schema, migrations, row-level security, queries
+│   ├── ledger/            ← double-entry domain and reconciliation math (no I/O)
+│   ├── stellar/           ← Stellar codec, routing strategies, event decoders, chain sources
+│   ├── schemas/           ← API contracts (Zod) → openapi.json
+│   ├── sdk/               ← TypeScript SDK (generated API client, webhook verification)
+│   └── ui/                ← design tokens, Tailwind theme, theme switcher (components from P7-T02)
 ├── contracts/
 │   └── centrava-vault/    ← Soroban vault template (Rust), testnet only and unaudited
 ├── infra/                 ← Dockerfiles and the local Docker Compose stack
