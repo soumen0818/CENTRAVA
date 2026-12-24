@@ -20,11 +20,16 @@
 import { randomBytes } from "node:crypto";
 import { newUuid, parsePublicId, toPublicId, type Uuid } from "@centrava/core";
 import {
+  assignDestinations,
+  type ClaimedRun,
+  claimReconciliationRun,
+  completeReconciliationRun,
   createSystemDatabase,
   type DecodeOutcome,
   type EventDecoder,
   ensureLiveStream,
   fanOutPendingEvents,
+  loadReconciliationTargets,
   processPendingEvents,
   runMigrations,
   type SystemDatabase,
@@ -177,6 +182,20 @@ async function buildWorld(label: string): Promise<World> {
     "update webhook_deliveries set status = 'failed', attempt_count = 1, next_attempt_at = null where endpoint_id = $1",
     [parsePublicId("we", webhook.body.id)],
   );
+  // A finished reconciliation with a discrepancy, so its results name the vault and an exception.
+  const run = await send(api().post("/v1/reconciliation-runs")).send({ destinations: [destination.body.id] });
+  expect(run.status).toBe(201);
+  await assignDestinations(system, NETWORK, 1);
+  await admin.query("update stream_watches set status = 'watching'");
+  await admin.query("update indexer_streams set cursor = $1, cursor_ledger = $2 where id = $3", [
+    `${((BigInt(ledger) << 32n) | 0xffff_ffffn).toString().padStart(19, "0")}-4294967295`,
+    ledger,
+    streamId,
+  ]);
+  const claimed = (await claimReconciliationRun(system, NETWORK, 60_000)) as ClaimedRun;
+  const targets = await loadReconciliationTargets(system, claimed, NETWORK);
+  const readings = targets.map((target) => ({ ...target, balance: 1n, ledger }));
+  expect(await completeReconciliationRun(system, claimed, NETWORK, readings)).toMatchObject({ result: "discrepancy" });
   const inviteeEmail = `invitee-${label.toLowerCase()}-${newUuid()}@example.test`;
   const invitation = await send(api().post("/v1/invitations")).send({ email: inviteeEmail, role: "developer" });
   expect(invitation.status).toBe(201);
@@ -221,6 +240,7 @@ async function buildWorld(label: string): Promise<World> {
       key: key.body.id,
       we: webhook.body.id,
       wd: delivery.id,
+      rec: run.body.id,
     },
     values: [
       name,
@@ -309,6 +329,12 @@ const CASES: Record<string, RouteCase> = {
   listBalances: {},
   listJournalEntries: {},
   getJournalEntry: {},
+  createReconciliationRun: {
+    body: (a) => ({ destinations: [a.ids["dst"]] }),
+    expectOtherTenant: { status: 404, code: "resource_not_found" },
+  },
+  listReconciliationRuns: {},
+  getReconciliationRun: {},
   listExceptions: { queries: () => ["expand[]=trail"] },
   getException: {},
   updateException: { body: () => ({ status: "dismissed", note: "Not mine to close." }) },
@@ -508,6 +534,8 @@ async function snapshot(a: World) {
     "/v1/outflows?limit=100",
     "/v1/balances",
     "/v1/ledger/entries?limit=100",
+    "/v1/reconciliation-runs?limit=100",
+    `/v1/reconciliation-runs/${a.ids["rec"]}`,
     "/v1/exceptions?limit=100&expand[]=trail",
     "/v1/events?limit=100",
     "/v1/webhook-endpoints?limit=100",

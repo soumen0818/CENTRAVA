@@ -17,6 +17,7 @@ import { insertEvent, OUTBOX_API_VERSION } from "./events.js";
 import { announceException, type ExceptionToOpen, openException } from "./exceptions.js";
 import { environmentOf } from "./indexer/halt.js";
 import { currentNetworkEpoch, type NetworkId } from "./indexer/streams.js";
+import { type ReconciliationSummary, reconciliationRunObject } from "./reconciliation-reads.js";
 import {
   assets,
   chainEvents,
@@ -100,14 +101,12 @@ export async function insertReconciliationRun(
   },
 ): Promise<Uuid> {
   const id = newUuid();
-  await tx.insert(reconciliationRuns).values({
-    id,
-    orgId: tenant.orgId,
-    environment: tenant.environment,
-    requestedByType: request.requestedBy.type,
-    requestedBy: request.requestedBy.type === "system" ? null : request.requestedBy.id,
-    scope: { ...request.scope },
-  });
+  const requestedBy = request.requestedBy.type === "system" ? null : request.requestedBy.id;
+  // Only these columns: drizzle would name every one, and the API may insert no others (0036).
+  await tx.execute(sql`
+    INSERT INTO reconciliation_runs (id, org_id, environment, requested_by_type, requested_by, scope)
+    VALUES (${id}, ${tenant.orgId}, ${tenant.environment}, ${request.requestedBy.type}, ${requestedBy},
+            ${JSON.stringify(request.scope ?? {})}::jsonb)`);
   return id;
 }
 
@@ -438,8 +437,7 @@ async function finishRun(
     status: Exclude<RunRow["status"], "running">;
     statusReason: ReconciliationStatusReason | null;
     snapshotLedger: number | null;
-    items: number;
-    discrepancies: number;
+    summary: ReconciliationSummary;
   },
 ): Promise<boolean> {
   const [row] = await tx
@@ -452,7 +450,7 @@ async function finishRun(
       leaseExpiresAt: null,
     })
     .where(stillMine(run))
-    .returning({ startedAt: reconciliationRuns.startedAt, finishedAt: reconciliationRuns.finishedAt });
+    .returning();
   if (row === undefined) return false;
   await insertEvent(tx, {
     id: newUuid(),
@@ -461,21 +459,7 @@ async function finishRun(
     eventKey: `reconciliation.completed:${run.id}`,
     apiVersion: OUTBOX_API_VERSION,
     // Without the items: a run can cover many destinations, and a payload is at most 64 KB.
-    object: {
-      id: toPublicId("rec", run.id),
-      object: "reconciliation_run",
-      environment: run.tenant.environment,
-      status: outcome.status,
-      status_reason: outcome.statusReason,
-      snapshot_ledger: outcome.snapshotLedger,
-      summary: {
-        items: outcome.items,
-        matched: outcome.items - outcome.discrepancies,
-        discrepancies: outcome.discrepancies,
-      },
-      started_at: row.startedAt.toISOString(),
-      finished_at: (row.finishedAt as Date).toISOString(),
-    },
+    object: reconciliationRunObject(row, outcome.summary),
   });
   return true;
 }
@@ -488,7 +472,12 @@ export async function endReconciliationRun(
   statusReason: ReconciliationStatusReason,
 ): Promise<boolean> {
   return database.systemTx((tx) =>
-    finishRun(tx, run, { status, statusReason, snapshotLedger: null, items: 0, discrepancies: 0 }),
+    finishRun(tx, run, {
+      status,
+      statusReason,
+      snapshotLedger: null,
+      summary: { items: 0, discrepancies: 0, unbalancedAssets: 0 },
+    }),
   );
 }
 
@@ -522,7 +511,7 @@ export async function completeReconciliationRun(
       const sums = await destinationSums(tx, tenant, readings);
       const runId = toPublicId("rec", run.id);
       let discrepancies = 0;
-      let identityOk = true;
+      let unbalancedAssets = 0;
 
       for (const assetId of [...new Set(readings.map((r) => r.assetId))]) {
         const [asset] = await tx
@@ -559,7 +548,7 @@ export async function completeReconciliationRun(
         // R2: the ledger itself does not add up. No result of this asset can be trusted.
         let identityException: string | null = null;
         if (!result.identityOk) {
-          identityOk = false;
+          unbalancedAssets++;
           identityException = await report(tx, {
             ...tenant,
             type: "reconciliation_discrepancy",
@@ -646,13 +635,12 @@ export async function completeReconciliationRun(
         }
       }
 
-      const result = discrepancies === 0 && identityOk ? "matched" : "discrepancy";
+      const result = discrepancies === 0 && unbalancedAssets === 0 ? "matched" : "discrepancy";
       await finishRun(tx, run, {
         status: result,
         statusReason: null,
         snapshotLedger,
-        items: readings.length,
-        discrepancies,
+        summary: { items: readings.length, discrepancies, unbalancedAssets },
       });
       return { status: "completed", result, items: readings.length, discrepancies, snapshotLedger } as const;
     },

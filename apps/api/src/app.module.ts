@@ -37,6 +37,8 @@ import { MembersService } from "./members/members.service.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
 import { MovementsController } from "./movements/movements.controller.js";
 import { MovementsService } from "./movements/movements.service.js";
+import { ReconciliationRunsController } from "./reconciliation/reconciliation-runs.controller.js";
+import { ReconciliationRunsService } from "./reconciliation/reconciliation-runs.service.js";
 import { ApiReferenceController } from "./reference/api-reference.controller.js";
 import { WebhookDeliveriesController } from "./webhooks/webhook-deliveries.controller.js";
 import { WebhookDeliveriesService } from "./webhooks/webhook-deliveries.service.js";
@@ -93,6 +95,7 @@ export class AppModule {
         DepositAddressesController,
         MovementsController,
         LedgerController,
+        ReconciliationRunsController,
         ExceptionsController,
         EventsController,
         WebhookEndpointsController,
@@ -118,6 +121,7 @@ export class AppModule {
         DepositAddressesService,
         MovementsService,
         LedgerService,
+        ReconciliationRunsService,
         ExceptionsService,
         MembersService,
         WebhookEndpointsService,

@@ -301,7 +301,9 @@ describe("comparing the chain with the ledger", () => {
         status: "matched",
         status_reason: null,
         snapshot_ledger: ledger,
-        summary: { items: 1, matched: 1, discrepancies: 0 },
+        scope: { destinations: null, assets: null },
+        requested_by: { type: "system", id: null },
+        summary: { items: 1, matched: 1, discrepancies: 0, unbalanced_assets: 0 },
       },
     });
   });
@@ -415,6 +417,10 @@ describe("comparing the chain with the ledger", () => {
     );
     expect(check).toMatchObject({ identityImbalance: -40n, identityOk: false, exceptionId: exception?.id });
     expect(await marks("deposits", business.tenant)).toEqual(["unreconciled"]);
+    const [event] = await eventsOf(business.tenant, "reconciliation.completed");
+    expect(event?.payload).toMatchObject({
+      object: { status: "discrepancy", summary: { items: 1, matched: 1, discrepancies: 0, unbalanced_assets: 1 } },
+    });
   });
 
   it("raises flags for old suspense and outflows without calling them a discrepancy", async () => {
@@ -615,12 +621,27 @@ describe("targets", () => {
   });
 });
 
-it("the API's role cannot start or change runs yet", async () => {
+it("the API's role can request a run, but never change one or store a result", async () => {
   const { tenant } = await newTenant();
-  await expect(
-    app.tenantTx(tenant, (tx) => insertReconciliationRun(tx, tenant, { requestedBy: { type: "system" } })),
-  ).rejects.toMatchObject({ cause: { code: "42501" } });
+  const refused = { cause: { code: "42501" } };
+  const id = await app.tenantTx(tenant, (tx) =>
+    insertReconciliationRun(tx, tenant, { requestedBy: { type: "user", id: newUuid() } }),
+  );
   await expect(
     app.tenantTx(tenant, (tx) => tx.execute(sql`update reconciliation_runs set attempts = 0`)),
-  ).rejects.toMatchObject({ cause: { code: "42501" } });
+  ).rejects.toMatchObject(refused);
+  await expect(
+    app.tenantTx(tenant, (tx) =>
+      tx.execute(sql`insert into reconciliation_runs (id, org_id, environment, requested_by_type, status, snapshot_ledger, finished_at)
+        values (${newUuid()}, ${tenant.orgId}, 'testnet', 'system', 'matched', 1, now())`),
+    ),
+  ).rejects.toMatchObject(refused);
+  // Nor for another tenant (row-level security).
+  const { tenant: foreign } = await newTenant();
+  await expect(
+    app.tenantTx(tenant, (tx) => insertReconciliationRun(tx, foreign, { requestedBy: { type: "system" } })),
+  ).rejects.toMatchObject(refused);
+  const run = await claimReconciliationRun(system, NETWORK, LEASE_MS);
+  expect(run?.id).toBe(id);
+  await endReconciliationRun(system, run as ClaimedRun, "failed", "internal_error");
 });

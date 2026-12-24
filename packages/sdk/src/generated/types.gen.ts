@@ -60,7 +60,7 @@ export type Problem = {
     /**
      * Stable machine-readable error code. Branch on this field.
      */
-    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'webhook_endpoint_archived' | 'webhook_endpoint_disabled' | 'webhook_endpoint_limit_reached' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'webhook_url_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
+    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'webhook_endpoint_archived' | 'webhook_endpoint_disabled' | 'webhook_endpoint_limit_reached' | 'reconciliation_limit_reached' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'webhook_url_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
     /**
      * Explanation of this occurrence, for developers. Do not parse it.
      */
@@ -854,6 +854,364 @@ export type JournalEntryList = {
      * Pass as `starting_after` to get the next page; null on the last page.
      */
     next_cursor: string | null;
+};
+
+/**
+ * One comparison of on-chain balances with the ledger.
+ */
+export type ReconciliationRun = {
+    /**
+     * ID starting with `rec_`.
+     */
+    id: string;
+    object: 'reconciliation_run';
+    environment: 'testnet' | 'mainnet';
+    /**
+     * `running`: waiting for a worker, or being compared. `matched`: every balance equals the ledger. `discrepancy`: something differs; each difference has an exception. `incomplete` and `failed`: nothing was compared, see `status_reason`; not a match and not a discrepancy. Every status except `running` is final.
+     */
+    status: 'running' | 'matched' | 'discrepancy' | 'incomplete' | 'failed';
+    /**
+     * Why nothing was compared, for `incomplete` and `failed` runs. `indexer_behind`: Centrava had not read the network far enough within 2 minutes; try again. `indexer_halted`: reading the network is stopped until an operator acts. `balance_unreadable`: the network did not give a balance; try again. `nothing_to_reconcile`: the scope matches no destination that accepts (or held) an asset. `internal_error`: a problem in Centrava.
+     */
+    status_reason: 'indexer_behind' | 'indexer_halted' | 'balance_unreadable' | 'nothing_to_reconcile' | 'internal_error' | null;
+    /**
+     * What the run was asked to compare.
+     */
+    scope: {
+        /**
+         * Null: all destinations.
+         */
+        destinations: Array<string> | null;
+        /**
+         * Null: all assets.
+         */
+        assets: Array<string> | null;
+    };
+    /**
+     * Who started it.
+     */
+    requested_by: {
+        type: 'system' | 'user' | 'api_key';
+        /**
+         * `usr_…` or `key_…`; null for the system.
+         */
+        id: string | null;
+    };
+    /**
+     * The highest ledger a balance was read at. Each item has its own `ledger`. Null without a result.
+     */
+    snapshot_ledger: number | null;
+    /**
+     * What was found. All zero until the run has a result.
+     */
+    summary: {
+        /**
+         * Destination and asset pairs compared.
+         */
+        items: number;
+        matched: number;
+        discrepancies: number;
+        /**
+         * Assets whose ledger accounts do not add up to zero. More than 0 also makes the run a discrepancy.
+         */
+        unbalanced_assets: number;
+    };
+    started_at: string;
+    finished_at: string | null;
+};
+
+/**
+ * A page of items, newest first.
+ */
+export type ReconciliationRunList = {
+    object: 'list';
+    data: Array<ReconciliationRun>;
+    /**
+     * Whether more items follow this page.
+     */
+    has_more: boolean;
+    /**
+     * Pass as `starting_after` to get the next page; null on the last page.
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * A reconciliation run with everything it compared.
+ */
+export type ReconciliationRunWithResults = {
+    /**
+     * ID starting with `rec_`.
+     */
+    id: string;
+    object: 'reconciliation_run';
+    environment: 'testnet' | 'mainnet';
+    /**
+     * `running`: waiting for a worker, or being compared. `matched`: every balance equals the ledger. `discrepancy`: something differs; each difference has an exception. `incomplete` and `failed`: nothing was compared, see `status_reason`; not a match and not a discrepancy. Every status except `running` is final.
+     */
+    status: 'running' | 'matched' | 'discrepancy' | 'incomplete' | 'failed';
+    /**
+     * Why nothing was compared, for `incomplete` and `failed` runs. `indexer_behind`: Centrava had not read the network far enough within 2 minutes; try again. `indexer_halted`: reading the network is stopped until an operator acts. `balance_unreadable`: the network did not give a balance; try again. `nothing_to_reconcile`: the scope matches no destination that accepts (or held) an asset. `internal_error`: a problem in Centrava.
+     */
+    status_reason: 'indexer_behind' | 'indexer_halted' | 'balance_unreadable' | 'nothing_to_reconcile' | 'internal_error' | null;
+    /**
+     * What the run was asked to compare.
+     */
+    scope: {
+        /**
+         * Null: all destinations.
+         */
+        destinations: Array<string> | null;
+        /**
+         * Null: all assets.
+         */
+        assets: Array<string> | null;
+    };
+    /**
+     * Who started it.
+     */
+    requested_by: {
+        type: 'system' | 'user' | 'api_key';
+        /**
+         * `usr_…` or `key_…`; null for the system.
+         */
+        id: string | null;
+    };
+    /**
+     * The highest ledger a balance was read at. Each item has its own `ledger`. Null without a result.
+     */
+    snapshot_ledger: number | null;
+    /**
+     * What was found. All zero until the run has a result.
+     */
+    summary: {
+        /**
+         * Destination and asset pairs compared.
+         */
+        items: number;
+        matched: number;
+        discrepancies: number;
+        /**
+         * Assets whose ledger accounts do not add up to zero. More than 0 also makes the run a discrepancy.
+         */
+        unbalanced_assets: number;
+    };
+    started_at: string;
+    finished_at: string | null;
+    /**
+     * Discrepancies first. Empty without a result.
+     */
+    items: Array<ReconciliationItem>;
+    /**
+     * One per asset compared. Empty without a result.
+     */
+    asset_checks: Array<ReconciliationAssetCheck>;
+};
+
+/**
+ * One destination and asset, compared.
+ */
+export type ReconciliationItem = {
+    /**
+     * ID starting with `dst_`.
+     */
+    destination: string;
+    asset: AssetRef;
+    /**
+     * The ledger the balance was read at; the ledger side counts postings up to and including it.
+     */
+    ledger: number;
+    /**
+     * What the destination holds according to the network.
+     */
+    onchain_balance: {
+        /**
+         * Raw integer units of the asset, as a string.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * What it holds according to Centrava's ledger.
+     */
+    ledger_balance: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * On-chain minus ledger. Negative: the ledger records more than the destination holds.
+     */
+    difference: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Of the ledger balance: deposits without a customer yet.
+     */
+    suspense: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Outflows you have not explained yet.
+     */
+    unclassified_outflow: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * `matched` exactly when `difference` is 0. There is no tolerance.
+     */
+    status: 'matched' | 'discrepancy';
+    /**
+     * Things to look at that do not change the status: `suspense_debit_balance`, `unclassified_outflow_credit_balance`.
+     */
+    flags: Array<string>;
+    /**
+     * The exception that reports the discrepancy; null for a match.
+     */
+    exception: string | null;
+};
+
+/**
+ * Whether all of the organization's ledger accounts in one asset add up, over all destinations, whatever the scope.
+ */
+export type ReconciliationAssetCheck = {
+    asset: AssetRef;
+    /**
+     * Postings up to and including this ledger count.
+     */
+    ledger: number;
+    /**
+     * All destinations' holdings.
+     */
+    holdings: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * What you owe your customers.
+     */
+    customer_liability: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Deposits without a customer yet.
+     */
+    suspense: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Outflows not explained yet.
+     */
+    unclassified_outflow: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Outflows classified as your own.
+     */
+    treasury_out: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * Adjustment accounts; positive is a debit balance.
+     */
+    adjustments: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * holdings − customer_liability − suspense + unclassified_outflow + treasury_out + adjustments. Always 0 in a sound ledger.
+     */
+    imbalance: {
+        /**
+         * Raw integer units of the asset, as a string; may be negative.
+         */
+        amount: string;
+        /**
+         * The amount in whole units, exact (never rounded).
+         */
+        amount_formatted: string;
+    };
+    /**
+     * True exactly when `imbalance` is 0.
+     */
+    balanced: boolean;
+    /**
+     * Things to look at that do not change the status: `customer_debit_balance`, `suspense_aged` and `unclassified_outflow_aged` (older than 7 days).
+     */
+    flags: Array<string>;
+    /**
+     * The exception that reports the imbalance; null when balanced.
+     */
+    exception: string | null;
 };
 
 /**
@@ -3809,6 +4167,222 @@ export type GetJournalEntryResponses = {
 };
 
 export type GetJournalEntryResponse = GetJournalEntryResponses[keyof GetJournalEntryResponses];
+
+export type ListReconciliationRunsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * How many items to return, 1–100 (default 25).
+         */
+        limit?: string;
+        /**
+         * Return the items after this one (the previous page's `next_cursor`).
+         */
+        starting_after?: string;
+        /**
+         * Only runs with these statuses.
+         */
+        status?: 'running' | 'matched' | 'discrepancy' | 'incomplete' | 'failed' | Array<'running' | 'matched' | 'discrepancy' | 'incomplete' | 'failed'>;
+        /**
+         * Only runs started at or after this time (RFC 3339).
+         */
+        'started[gte]'?: string;
+        /**
+         * Only runs started before this time (RFC 3339).
+         */
+        'started[lt]'?: string;
+    };
+    url: '/v1/reconciliation-runs';
+};
+
+export type ListReconciliationRunsErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type ListReconciliationRunsError = ListReconciliationRunsErrors[keyof ListReconciliationRunsErrors];
+
+export type ListReconciliationRunsResponses = {
+    /**
+     * A page of runs.
+     */
+    200: ReconciliationRunList;
+};
+
+export type ListReconciliationRunsResponse = ListReconciliationRunsResponses[keyof ListReconciliationRunsResponses];
+
+export type CreateReconciliationRunData = {
+    body: {
+        /**
+         * Only these destinations (at most 100). Default: all.
+         */
+        destinations?: Array<string>;
+        /**
+         * Only these assets (at most 100). Default: all.
+         */
+        assets?: Array<string>;
+    };
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+        /**
+         * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/reconciliation-runs';
+};
+
+export type CreateReconciliationRunErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `reconciliation_limit_reached`: Too many reconciliation runs in progress; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     */
+    409: Problem;
+    /**
+     * `payload_too_large`: Payload too large
+     */
+    413: Problem;
+    /**
+     * `unsupported_media_type`: Unsupported media type
+     */
+    415: Problem;
+    /**
+     * `idempotency_key_reused`: Idempotency key reused with a different request
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type CreateReconciliationRunError = CreateReconciliationRunErrors[keyof CreateReconciliationRunErrors];
+
+export type CreateReconciliationRunResponses = {
+    /**
+     * The new run, in progress.
+     */
+    201: ReconciliationRun;
+};
+
+export type CreateReconciliationRunResponse = CreateReconciliationRunResponses[keyof CreateReconciliationRunResponses];
+
+export type GetReconciliationRunData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+    };
+    path: {
+        /**
+         * ID starting with `rec_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/reconciliation-runs/{id}';
+};
+
+export type GetReconciliationRunErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type GetReconciliationRunError = GetReconciliationRunErrors[keyof GetReconciliationRunErrors];
+
+export type GetReconciliationRunResponses = {
+    /**
+     * The run with its results.
+     */
+    200: ReconciliationRunWithResults;
+};
+
+export type GetReconciliationRunResponse = GetReconciliationRunResponses[keyof GetReconciliationRunResponses];
 
 export type ListExceptionsData = {
     body?: never;

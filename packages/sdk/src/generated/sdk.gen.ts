@@ -3,7 +3,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetWebhookDeliveryData, GetWebhookDeliveryErrors, GetWebhookDeliveryResponses, GetWebhookEndpointData, GetWebhookEndpointErrors, GetWebhookEndpointResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDepositTotalsData, ListDepositTotalsErrors, ListDepositTotalsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RetryWebhookDeliveryData, RetryWebhookDeliveryErrors, RetryWebhookDeliveryResponses, RetryWebhookEndpointDeliveriesData, RetryWebhookEndpointDeliveriesErrors, RetryWebhookEndpointDeliveriesResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RotateWebhookEndpointSecretData, RotateWebhookEndpointSecretErrors, RotateWebhookEndpointSecretResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses } from './types.gen.js';
+import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateReconciliationRunData, CreateReconciliationRunErrors, CreateReconciliationRunResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReconciliationRunData, GetReconciliationRunErrors, GetReconciliationRunResponses, GetWebhookDeliveryData, GetWebhookDeliveryErrors, GetWebhookDeliveryResponses, GetWebhookEndpointData, GetWebhookEndpointErrors, GetWebhookEndpointResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDepositTotalsData, ListDepositTotalsErrors, ListDepositTotalsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, ListReconciliationRunsData, ListReconciliationRunsErrors, ListReconciliationRunsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RetryWebhookDeliveryData, RetryWebhookDeliveryErrors, RetryWebhookDeliveryResponses, RetryWebhookEndpointDeliveriesData, RetryWebhookEndpointDeliveriesErrors, RetryWebhookEndpointDeliveriesResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RotateWebhookEndpointSecretData, RotateWebhookEndpointSecretErrors, RotateWebhookEndpointSecretResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -546,6 +546,55 @@ export const getJournalEntry = <ThrowOnError extends boolean = false>(options: O
             type: 'apiKey'
         }],
     url: '/v1/ledger/entries/{id}',
+    ...options
+});
+
+/**
+ * List reconciliation runs
+ *
+ * Newest first, each with a summary. Get a run for its items.
+ */
+export const listReconciliationRuns = <ThrowOnError extends boolean = false>(options?: Options<ListReconciliationRunsData, ThrowOnError>): RequestResult<ListReconciliationRunsResponses, ListReconciliationRunsErrors, ThrowOnError> => (options?.client ?? client).get<ListReconciliationRunsResponses, ListReconciliationRunsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/reconciliation-runs',
+    ...options
+});
+
+/**
+ * Start a reconciliation run
+ *
+ * Compares what your destinations hold on the network with the ledger. Send `{}` to compare everything. The run starts as `running` and usually finishes within seconds: get it again, or wait for the `reconciliation.completed` event. It never changes the ledger. At most 5 runs can be in progress per environment.
+ */
+export const createReconciliationRun = <ThrowOnError extends boolean = false>(options: Options<CreateReconciliationRunData, ThrowOnError>): RequestResult<CreateReconciliationRunResponses, CreateReconciliationRunErrors, ThrowOnError> => (options.client ?? client).post<CreateReconciliationRunResponses, CreateReconciliationRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/reconciliation-runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get a reconciliation run
+ *
+ * The run with every balance it compared and the check of each asset's ledger accounts.
+ */
+export const getReconciliationRun = <ThrowOnError extends boolean = false>(options: Options<GetReconciliationRunData, ThrowOnError>): RequestResult<GetReconciliationRunResponses, GetReconciliationRunErrors, ThrowOnError> => (options.client ?? client).get<GetReconciliationRunResponses, GetReconciliationRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/reconciliation-runs/{id}',
     ...options
 });
 

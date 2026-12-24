@@ -197,6 +197,12 @@ export const ERROR_CATALOGUE = {
     description:
       "The organization has 16 webhook endpoints in this environment that are not archived. Delete one you no longer use, or send several event types to one endpoint.",
   },
+  reconciliation_limit_reached: {
+    status: 409,
+    title: "Too many reconciliation runs in progress",
+    description:
+      "5 reconciliation runs are in progress in this environment. Wait for one to finish (usually seconds), then try again.",
+  },
   invitation_limit_reached: {
     status: 409,
     title: "Too many open invitations",

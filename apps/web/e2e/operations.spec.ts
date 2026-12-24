@@ -194,6 +194,23 @@ test("the overview totals the period", async () => {
   await expect(page.getByRole("link", { name: /Exceptions 1 open/ })).toBeVisible();
 });
 
+test("tables fit 1024 px before the destinations' names are known", async () => {
+  // Also what someone who may not read destinations always sees: IDs in place of names.
+  const held = /\/v1\/destinations(\?|$)/;
+  await page.route(held, () => undefined); // never answered
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const list of ["overview", "deposits", "balances", "outflows"]) {
+    await page.goto(`${base}/${list}`);
+    await expect(page.getByRole("link", { name: /^dst_/ }).first()).toBeVisible();
+    const tooWide = await page
+      .locator('[data-slot="data-table"]')
+      .evaluateAll((tables) => tables.map((table) => table.scrollWidth - table.clientWidth));
+    expect(tooWide, list).toEqual(tooWide.map(() => 0));
+  }
+  await page.unroute(held);
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
 test("on a phone, no table hides its amounts or statuses off-screen", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   const expectTablesToFit = async () => {

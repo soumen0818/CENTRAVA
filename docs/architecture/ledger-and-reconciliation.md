@@ -186,6 +186,9 @@ Tolerance is **zero**: integer units must match exactly.
   that it keeps renewing. If the worker dies, another takes over when the lease expires. `attempts`
   counts the claims and is the fence: only the latest claim can change the run. After five attempts
   the run ends as `failed` (`internal_error`).
+- Started with `POST /v1/reconciliation-runs` (P8-T03) by a person or an API key; at most five per
+  organization and environment can be in progress, so one business cannot fill the queue. The API's
+  database role can insert only the columns of a request, never a status or a result.
 - Manual trigger in MVP (FR-REC-1). Scheduled hourly in Beta (FR-REC-5).
 - Runs and items are immutable once finished. Investigation happens on the linked exception.
 

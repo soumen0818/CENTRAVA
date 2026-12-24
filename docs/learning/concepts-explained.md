@@ -927,3 +927,14 @@ dies, the lease runs out and another worker takes the job.
 gets a higher number, and the database accepts a result only from the highest one, so the late worker
 cannot write anything.
 **In our code:** `packages/db/src/reconciliation.ts` (`attempts` is the fence).
+
+### Asking for work and collecting it later
+**What:** starting a reconciliation answers at once with "accepted, running". The result comes later: you
+ask again with the run's ID, or a webhook tells you.
+**Analogy:** a dry cleaner. You get a ticket now and your clothes later; nobody waits at the counter.
+**Why:** the comparison may wait up to two minutes for the indexer. A web request held open that long
+often breaks, and then you would not know whether the work was done.
+**Who may write what:** the API can write only the request. The database refuses if it tries to write a
+result, so even a bug in the API cannot produce a false "matched".
+**In our code:** `apps/api/src/reconciliation` takes the request, `apps/worker/src/reconciliation` does the
+work.

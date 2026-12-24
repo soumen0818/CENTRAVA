@@ -35,6 +35,7 @@ import {
 } from "./members.js";
 import { getOrganization, listAssets, updateOrganization } from "./organization.js";
 import { getOutflow, listOutflows } from "./outflows.js";
+import { createReconciliationRun, getReconciliationRun, listReconciliationRuns } from "./reconciliation-runs.js";
 import {
   getWebhookDelivery,
   listWebhookDeliveries,
@@ -154,6 +155,20 @@ export {
 } from "./organization.js";
 export { getOutflow, listOutflows, OutflowListSchema, OutflowSchema } from "./outflows.js";
 export {
+  createReconciliationRun,
+  getReconciliationRun,
+  listReconciliationRuns,
+  MAX_RECONCILIATION_SCOPE,
+  MAX_RUNNING_RECONCILIATIONS,
+  RECONCILIATION_RUN_STATUSES,
+  RECONCILIATION_STATUS_REASONS,
+  ReconciliationAssetCheckSchema,
+  ReconciliationItemSchema,
+  ReconciliationRunListSchema,
+  ReconciliationRunSchema,
+  ReconciliationRunWithResultsSchema,
+} from "./reconciliation-runs.js";
+export {
   getWebhookDelivery,
   listWebhookDeliveries,
   MAX_BULK_RETRY,
@@ -219,6 +234,9 @@ export const ROUTES: readonly RouteContract[] = [
   listBalances,
   listJournalEntries,
   getJournalEntry,
+  createReconciliationRun,
+  listReconciliationRuns,
+  getReconciliationRun,
   listExceptions,
   getException,
   updateException,
@@ -283,6 +301,11 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "Ledger",
     description:
       "The double-entry ledger: journal entries with their postings, and balances summed from postings. Read-only; amounts are raw integer units as strings.",
+  },
+  {
+    name: "Reconciliation",
+    description:
+      "Proof that the ledger matches the network: each run compares what your destinations hold on-chain with the ledger, to the last unit.",
   },
   {
     name: "Exceptions",

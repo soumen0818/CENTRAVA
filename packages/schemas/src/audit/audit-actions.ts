@@ -31,7 +31,7 @@ export const AUDIT_ACTIONS = {
   "deposit.manually_attributed": "Beta",
   "outflow.classified": "Beta",
   "ledger.adjustment_created": "Beta",
-  "reconciliation.run_started": "P8-T03",
+  "reconciliation.run_started": "recorded",
   "exception.status_changed": "recorded",
   "indexer.replay_requested": "recorded",
   "indexer.stream_resumed": "recorded",

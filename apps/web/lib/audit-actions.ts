@@ -44,7 +44,6 @@ const NOT_RECORDED: ReadonlySet<AuditActionName> = new Set<AuditActionName>([
   "deposit.manually_attributed",
   "outflow.classified",
   "ledger.adjustment_created",
-  "reconciliation.run_started",
 ]);
 
 export const AUDIT_ACTION_OPTIONS: readonly (readonly [AuditActionName, string])[] = (

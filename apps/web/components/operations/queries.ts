@@ -1,6 +1,7 @@
 "use client";
 
 import { type Destination, listAssets, listDestinations, listExceptions } from "@centrava/sdk/api";
+import { middleTruncate } from "@centrava/ui";
 import { keepPreviousData, type QueryKey, type UseQueryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "../../lib/api-problem";
 import { useShell } from "../shell/shell-context";
@@ -32,7 +33,10 @@ export function useRefresh() {
     Promise.all(names.map((name) => queryClient.invalidateQueries({ queryKey: [organization.id, environment, name] })));
 }
 
-/** Destinations by ID, to show their names. An unknown one (over 100, or no permission) shows its ID. */
+/**
+ * Destinations by ID, to show their names. An unknown one (still loading, over 100, or no permission)
+ * shows its ID, shortened: a whole one makes tables wider than the page.
+ */
 export function useDestinations() {
   const { client, permissions } = useShell();
   const query = useApiQuery(
@@ -43,7 +47,7 @@ export function useDestinations() {
   const byId = new Map<string, Destination>((query.data ?? []).map((d) => [d.id, d]));
   return {
     list: query.data ?? [],
-    nameOf: (id: string) => byId.get(id)?.label ?? id,
+    nameOf: (id: string) => byId.get(id)?.label ?? middleTruncate(id, 8, 4),
     get: (id: string) => byId.get(id),
   };
 }

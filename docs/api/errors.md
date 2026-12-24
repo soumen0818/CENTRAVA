@@ -56,6 +56,7 @@ Every error response is an RFC 9457 problem document, sent with
 | [`webhook_endpoint_archived`](#webhook_endpoint_archived) | 409 | Webhook endpoint archived |
 | [`webhook_endpoint_disabled`](#webhook_endpoint_disabled) | 409 | Webhook endpoint disabled |
 | [`webhook_endpoint_limit_reached`](#webhook_endpoint_limit_reached) | 409 | Too many webhook endpoints |
+| [`reconciliation_limit_reached`](#reconciliation_limit_reached) | 409 | Too many reconciliation runs in progress |
 | [`invitation_limit_reached`](#invitation_limit_reached) | 409 | Too many open invitations |
 | [`two_factor_setup_required`](#two_factor_setup_required) | 409 | Turn on two-factor authentication first |
 | [`customer_archived`](#customer_archived) | 409 | Customer archived |
@@ -261,6 +262,12 @@ The webhook endpoint is `disabled` or `auto_disabled`, so it receives nothing, t
 **HTTP 409: Too many webhook endpoints**
 
 The organization has 16 webhook endpoints in this environment that are not archived. Delete one you no longer use, or send several event types to one endpoint.
+
+## reconciliation_limit_reached
+
+**HTTP 409: Too many reconciliation runs in progress**
+
+5 reconciliation runs are in progress in this environment. Wait for one to finish (usually seconds), then try again.
 
 ## invitation_limit_reached
 

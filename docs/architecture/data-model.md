@@ -592,7 +592,7 @@ also allows `environment IS NULL`).
 |---|---|---|---|
 | exceptions | SELECT; UPDATE status and resolution columns | SELECT, INSERT; UPDATE status, resolution, details | SELECT |
 | exception_events | SELECT, INSERT | SELECT, INSERT | SELECT |
-| reconciliation_runs | SELECT | SELECT, INSERT; UPDATE snapshot_ledger, status, status_reason, attempts, lease_expires_at, finished_at | SELECT |
+| reconciliation_runs | SELECT; INSERT id, org_id, environment, requested_by_type, requested_by, scope (a request, never a result) | SELECT, INSERT; UPDATE snapshot_ledger, status, status_reason, attempts, lease_expires_at, finished_at | SELECT |
 | reconciliation_items | SELECT | SELECT, INSERT | SELECT |
 | reconciliation_asset_checks | SELECT | SELECT, INSERT | SELECT |
 | api_keys | SELECT except `secret_hash`; INSERT; UPDATE name, last_used_at, revocation | none | SELECT except `secret_hash` |

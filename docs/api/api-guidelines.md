@@ -122,7 +122,7 @@ Centrava-Request-Id: req_01jfz…
 | 401 | `unauthenticated`, `api_key_revoked`, `api_key_expired` |
 | 403 | `permission_denied`, `environment_disabled` (mainnet not enabled), `no_active_organization`, `two_factor_required`, `reauthentication_required`, `origin_not_allowed` |
 | 404 | `resource_not_found` |
-| 409 | `conflict`, `idempotency_request_in_progress`, `external_ref_taken`, `destination_already_registered`, `destination_archived`, `exception_closed`, `last_owner`, `member_exists`, `invitation_pending`, `invitation_not_pending`, `invitation_limit_reached`, `two_factor_setup_required` |
+| 409 | `conflict`, `idempotency_request_in_progress`, `external_ref_taken`, `destination_already_registered`, `destination_archived`, `exception_closed`, `last_owner`, `member_exists`, `invitation_pending`, `invitation_not_pending`, `invitation_limit_reached`, `reconciliation_limit_reached`, `two_factor_setup_required` |
 | 422 | `idempotency_key_reused`, `destination_not_found_on_chain`, `destination_unsupported`, `asset_not_allowed`, `routing_strategy_unsupported` |
 | 429 | `rate_limited` (+ `Retry-After`) |
 | 500/503 | `internal_error`, `service_unavailable` |

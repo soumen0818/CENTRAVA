@@ -70,8 +70,8 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 | `webhook.ping` | test sent from an endpoint (`POST /v1/webhook-endpoints/{id}/test`); delivered to that endpoint only, whatever its `event_types`; not in the event log | ✅ |
 
 `reconciliation.completed` carries the run without its items, because a run can cover many
-destinations and a payload is at most 64 KB: `id`, `status`, `status_reason`, `snapshot_ledger`,
-`summary` (`items`, `matched`, `discrepancies`) and the timestamps. `incomplete` and `failed` mean that
+destinations and a payload is at most 64 KB. It is the object that `GET /v1/reconciliation-runs` lists,
+built by the same function; get the run by its ID for the items. `incomplete` and `failed` mean that
 nothing was compared; `status_reason` says why. Each discrepancy also has its `exception.opened`.
 
 `exception.opened` and `exception.resolved` carry the Exception object of `GET /v1/exceptions/{id}`

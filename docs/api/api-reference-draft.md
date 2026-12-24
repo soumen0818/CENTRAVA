@@ -41,8 +41,8 @@
 | `POST` | `/v1/outflows/{id}/classify` | `outflows:write` | Beta | |
 | `GET` | `/v1/balances` | `balances:read` | ✅ | per destination + asset: holdings, suspense, unclassified outflow; filters `destination`, `asset`, `as_of_ledger` |
 | `GET` | `/v1/ledger/entries` · `/v1/ledger/entries/{id}` | `ledger:read` | ✅ | journal entries with postings; filters `type`, `deposit`, `outflow`, ranges |
-| `POST` | `/v1/reconciliation-runs` | `reconciliation:run` | ✅ | |
-| `GET` | `/v1/reconciliation-runs` · `/{id}` | `reconciliation:read` | ✅ | items inline |
+| `POST` | `/v1/reconciliation-runs` | `reconciliation:run` | ✅ | `destinations`, `assets` (at most 100 each; `{}` = everything); at most 5 in progress per environment (`409 reconciliation_limit_reached`); audited |
+| `GET` | `/v1/reconciliation-runs` · `/{id}` | `reconciliation:read` | ✅ | filters `status` (repeatable), `started[gte\|lt]`; items and asset checks inline on `/{id}` |
 | `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | filters `status` (repeatable), `type`, `severity`, `deposit`, `outflow`, `opened[gte\|lt]`; `expand[]=trail` |
 | `PATCH` | `/v1/exceptions/{id}` | `exceptions:write` | ✅ | `status` and/or `note`; a note is required to resolve or dismiss; closed is final (`409 exception_closed`), notes still allowed; status changes audited |
 | `GET` | `/v1/events` · `/{id}` | `events:read` | ✅ | event log (what webhooks send, kept for polling and gap-filling); filters `type` (repeatable), `created[gte\|lt]` |
@@ -200,17 +200,29 @@ postings up to and including that ledger count. Both lists are unpaginated.
 ```json
 {
   "id": "rec_…", "object": "reconciliation_run", "environment": "testnet",
-  "status": "discrepancy", "status_reason": null, "snapshot_ledger": 1234600,
-  "summary": { "items": 1, "matched": 0, "discrepancies": 1 },
-  "items": [ { "destination": "dst_…", "asset": { … }, "onchain_balance": "1200000000",
-               "ledger_vault_balance": "1250000000", "diff": "-50000000",
-               "components": { "customer_liability_total": "…", "suspense_total": "…", "unclassified_outflow_total": "…" },
-               "identity_ok": true, "status": "discrepancy", "exception": "exc_…" } ],
-  "started_at": "…", "finished_at": "…"
+  "status": "discrepancy", "status_reason": null,
+  "scope": { "destinations": ["dst_…"], "assets": null },
+  "requested_by": { "type": "user", "id": "usr_…" },
+  "snapshot_ledger": 1234600,
+  "summary": { "items": 1, "matched": 0, "discrepancies": 1, "unbalanced_assets": 0 },
+  "started_at": "…", "finished_at": "…",
+  "items": [ { "destination": "dst_…", "asset": { … }, "ledger": 1234600,
+               "onchain_balance": { "amount": "1200000000", "amount_formatted": "120" },
+               "ledger_balance": { "amount": "1250000000", "amount_formatted": "125" },
+               "difference": { "amount": "-50000000", "amount_formatted": "-5" },
+               "suspense": { … }, "unclassified_outflow": { … },
+               "status": "discrepancy", "flags": [], "exception": "exc_…" } ],
+  "asset_checks": [ { "asset": { … }, "ledger": 1234600, "holdings": { … }, "customer_liability": { … },
+                      "suspense": { … }, "unclassified_outflow": { … }, "treasury_out": { … },
+                      "adjustments": { … }, "imbalance": { "amount": "0", "amount_formatted": "0" },
+                      "balanced": true, "flags": [], "exception": null } ]
 }
 ```
-`status_reason` is set exactly for `incomplete` and `failed` runs. `reconciliation.completed` carries the
-same object without `items`.
+`POST` answers `201` with the run as `running`; the worker finishes it, usually within seconds. `items`
+and `asset_checks` come only with `GET /{id}`; the rest is what lists, the `POST` answer and
+`reconciliation.completed` carry. In `scope`, null means all. `status_reason` is set exactly for
+`incomplete` and `failed` runs: nothing was compared. Signs follow `GET /v1/balances`: money owed
+(`customer_liability`, `suspense`) is positive.
 
 ### Exception
 ```json

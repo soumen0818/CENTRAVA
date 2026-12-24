@@ -247,7 +247,7 @@ its entry. The list is mirrored in
 | `deposit.manually_attributed` | deposit attributed by hand | Beta |
 | `outflow.classified` | outflow classified by hand | Beta |
 | `ledger.adjustment_created` | ledger adjustment entry created | Beta |
-| `reconciliation.run_started` | reconciliation run started by hand | P8-T03 |
+| `reconciliation.run_started` | reconciliation run started by hand (dashboard or API key) | recorded |
 | `exception.status_changed` | exception status changed | recorded |
 | `indexer.replay_requested` | replay of a ledger range requested (by an operator, or automatically after a destination is registered) | recorded |
 | `indexer.stream_resumed` | halted or paused stream resumed by a platform operator (`pnpm db:resume-stream`) | recorded |
