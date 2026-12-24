@@ -28,7 +28,8 @@ import {
   type JournalEntryDraft,
 } from "@centrava/ledger";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { type ExceptionToOpen, exceptionSubject, type OpenedException, openException } from "../exceptions.js";
+import { OUTBOX_API_VERSION } from "../events.js";
+import { announceException, type ExceptionToOpen, openException } from "../exceptions.js";
 import { environmentOf, PLATFORM_ORGANIZATION_ID } from "../indexer/halt.js";
 import type { NetworkId } from "../indexer/streams.js";
 import { postJournalEntry } from "../ledger.js";
@@ -127,7 +128,6 @@ export type ProcessResult =
   | { readonly status: "retry"; readonly eventId: string; readonly attempts: number; readonly error: string };
 
 /** The payload schema version of outbox events written here (webhooks.md §3). */
-export const OUTBOX_API_VERSION = "2026-12-15";
 export const DEFAULT_MAX_ATTEMPTS = 5;
 const I64_MAX = 9_223_372_036_854_775_807n;
 const MAX_ERROR_LENGTH = 1_000;
@@ -666,7 +666,7 @@ async function recordDeposit(
     subject: { type: "deposit", id: depositId },
   };
   const exception = await openException(tx, toOpen);
-  await announceException(tx, tenant, exception, toOpen);
+  await announceException(tx, exception, toOpen);
   tally.exceptions++;
 }
 
@@ -762,7 +762,7 @@ async function recordOutflow(
       subject: { type: "outflow", id: outflowId },
     };
     const exception = await openException(tx, toOpen);
-    await announceException(tx, tenant, exception, toOpen);
+    await announceException(tx, exception, toOpen);
     tally.exceptions++;
   }
 }
@@ -800,7 +800,7 @@ async function reportUnsupportedAsset(
     subject: { type: "chain_event", id: row.id },
   };
   const exception = await openException(tx, toOpen);
-  await announceException(tx, tenant, exception, toOpen);
+  await announceException(tx, exception, toOpen);
   tally.exceptions++;
 }
 
@@ -828,33 +828,6 @@ async function insertOutbox(
     eventKey: `${type}:${objectId}`,
     apiVersion: OUTBOX_API_VERSION,
     payload: { object },
-  });
-}
-
-/**
- * `exception.opened`, for a tenant's newly opened exception only (an update is not news). The
- * object is the API's Exception (webhooks.md §3), without the `trail` expansion.
- */
-async function announceException(
-  tx: Tx,
-  tenant: TenantPrincipal,
-  exception: OpenedException,
-  opened: ExceptionToOpen,
-): Promise<void> {
-  if (!exception.inserted) return;
-  await insertOutbox(tx, tenant, "exception.opened", exception.id, {
-    id: toPublicId("exc", exception.id as Uuid),
-    object: "exception",
-    environment: tenant.environment,
-    type: opened.type,
-    severity: opened.severity,
-    status: "open",
-    title: opened.title,
-    subject: opened.subject === undefined ? null : exceptionSubject(opened.subject.type, opened.subject.id),
-    details: opened.details,
-    opened_at: exception.openedAt.toISOString(),
-    resolved_at: null,
-    resolution_note: null,
   });
 }
 
@@ -965,7 +938,7 @@ async function reportDivergence(
     subject: { type: stored.kind, id: stored.id },
   };
   const exception = await openException(tx, toOpen);
-  await announceException(tx, tenant, exception, toOpen);
+  await announceException(tx, exception, toOpen);
   tally.divergences++;
   tally.exceptions++;
 }

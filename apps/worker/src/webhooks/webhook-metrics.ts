@@ -1,17 +1,25 @@
-// The worker's webhook metrics (P6-T04; delivery metrics join with the dispatcher, P6-T05). Counters
-// are per instance: sum() them. The backlog gauges come from the database, so every instance reports
+// The worker's webhook metrics: fan-out (P6-T04) and delivery attempts (P6-T05). Counters and the
+// in-flight gauge are per instance: sum() them. The backlog gauges come from the database, so every instance reports
 // the same value: max() them. An alert on the oldest queued event's age catches a stuck fan-out.
-import { Counter, Gauge, METRIC_PREFIX, type Registry } from "@centrava/observability";
+import { Counter, Gauge, Histogram, METRIC_PREFIX, type Registry } from "@centrava/observability";
 
 export interface FanOutBacklog {
   readonly events: number;
   readonly oldestAgeSeconds: number;
 }
 
+/** How an attempt ended, as a bounded label set (never the URL or the endpoint). */
+export type AttemptResult = "succeeded" | "retrying" | "failed" | "dead" | "gone";
+
 export class WebhookMetrics {
   readonly #fannedOut: Counter;
   readonly #deliveriesCreated: Counter;
   readonly #failures: Counter;
+  readonly #attempts: Counter<"result">;
+  readonly #attemptDuration: Histogram;
+  readonly #attemptErrors: Counter;
+  readonly #claimErrors: Counter;
+  readonly #inFlight: Gauge;
 
   constructor(registry: Registry, backlog: () => Promise<FanOutBacklog>) {
     const registers = [registry];
@@ -29,6 +37,33 @@ export class WebhookMetrics {
     this.#failures = new Counter({
       name: name("webhook_fanout_failures_total"),
       help: "Fan-out batches that failed and were retried.",
+      registers,
+    });
+    this.#attempts = new Counter({
+      name: name("webhook_delivery_attempts_total"),
+      help: "Webhook delivery attempts recorded, by result.",
+      labelNames: ["result"],
+      registers,
+    });
+    this.#attemptDuration = new Histogram({
+      name: name("webhook_delivery_attempt_duration_seconds"),
+      help: "Time from sending a webhook to its response or failure (the deadline is 10 s).",
+      buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+      registers,
+    });
+    this.#attemptErrors = new Counter({
+      name: name("webhook_delivery_record_failures_total"),
+      help: "Delivery attempts whose result could not be recorded (the lease expires and the attempt repeats).",
+      registers,
+    });
+    this.#claimErrors = new Counter({
+      name: name("webhook_dispatch_claim_failures_total"),
+      help: "Failed claims of due deliveries (retried with backoff).",
+      registers,
+    });
+    this.#inFlight = new Gauge({
+      name: name("webhook_deliveries_in_flight"),
+      help: "Webhook delivery attempts in flight in this instance.",
       registers,
     });
 
@@ -72,5 +107,22 @@ export class WebhookMetrics {
 
   failure(): void {
     this.#failures.inc();
+  }
+
+  attempt(result: AttemptResult, durationMs: number): void {
+    this.#attempts.inc({ result });
+    this.#attemptDuration.observe(durationMs / 1000);
+  }
+
+  recordFailure(): void {
+    this.#attemptErrors.inc();
+  }
+
+  claimFailure(): void {
+    this.#claimErrors.inc();
+  }
+
+  inFlight(count: number): void {
+    this.#inFlight.set(count);
   }
 }

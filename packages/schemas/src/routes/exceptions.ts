@@ -25,6 +25,7 @@ export const EXCEPTION_TYPES = [
   "webhook_dead_letter",
   "replay_divergence",
   "clawback",
+  "webhook_endpoint_disabled",
 ] as const;
 export const EXCEPTION_STATUSES = ["open", "investigating", "resolved", "dismissed"] as const;
 const SEVERITIES = ["info", "warning", "critical"] as const;
@@ -62,7 +63,7 @@ export const ExceptionSchema = z
       .meta({ examples: ["Deposit of 5 USDC to Main vault could not be attributed (unknown_routing_id)"] }),
     subject: z
       .object({
-        type: z.enum(["deposit", "outflow", "chain_event"]),
+        type: z.enum(["deposit", "outflow", "chain_event", "webhook_endpoint"]),
         id: z.string().meta({ examples: ["dep_01jfzq3v8se6fa5gq2k1v0m3xd"] }),
       })
       .nullable()

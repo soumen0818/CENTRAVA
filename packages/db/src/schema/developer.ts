@@ -176,6 +176,12 @@ export const webhookDeliveries = pgTable(
     attemptCount: integer("attempt_count").notNull().default(0),
     nextAttemptAt: timestamptz("next_attempt_at"),
     lastAttemptAt: timestamptz("last_attempt_at"),
+    /**
+     * Set while a worker is sending it (a lease): other workers skip it until then, and it counts
+     * towards the endpoint's in-flight limit. A worker that dies lets the lease run out and the
+     * delivery is sent again (P6-T05).
+     */
+    lockedUntil: timestamptz("locked_until"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -194,6 +200,8 @@ export const webhookDeliveries = pgTable(
     // Tenant list index, and target of tenant-safe foreign keys (org and environment must match).
     unique("webhook_deliveries_tenant_id_unique").on(t.orgId, t.environment, t.id),
     index("webhook_deliveries_endpoint_idx").on(t.endpointId, t.id),
+    // Deliveries being sent now, counted per endpoint for its in-flight limit (P6-T05).
+    index("webhook_deliveries_leased_idx").on(t.endpointId).where(sql`${t.lockedUntil} IS NOT NULL`),
     // The worker's queue.
     index("webhook_deliveries_due_idx").on(t.nextAttemptAt).where(sql`${t.status} IN ('pending', 'failed_retrying')`),
     check("webhook_deliveries_attempt_count_check", sql`${t.attemptCount} >= 0`),

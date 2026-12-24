@@ -1,6 +1,6 @@
 // The event log (P5-T11): the tenant's outbox events, in the envelope webhooks are sent with.
-import { parsePublicId, toPublicId, type Uuid } from "@centrava/core";
-import { type AppDatabase, type EventRecord, findEvent, listEvents } from "@centrava/db";
+import { parsePublicId } from "@centrava/core";
+import { type AppDatabase, type EventRecord, eventEnvelope, findEvent, listEvents } from "@centrava/db";
 import {
   DEFAULT_PAGE_SIZE,
   getEvent,
@@ -16,16 +16,10 @@ import { Input, Route } from "../http/route.js";
 
 type EventResponse = RouteOutput<typeof getEvent>;
 
+/** The shared envelope (`@centrava/db`): the same object a webhook for this event carries. */
 function toEventResponse(event: EventRecord): EventResponse {
-  return {
-    id: toPublicId("evt", event.id as Uuid),
-    object: "event",
-    type: event.type as EventResponse["type"],
-    api_version: event.apiVersion,
-    created_at: event.createdAt.toISOString(),
-    environment: event.environment,
-    data: { object: (event.payload["object"] ?? {}) as Record<string, unknown> },
-  };
+  const envelope = eventEnvelope(event);
+  return { ...envelope, type: envelope.type as EventResponse["type"] };
 }
 
 @Controller()

@@ -4,6 +4,7 @@
 // opening another one, and only a newly opened exception gets an 'opened' trail row.
 import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { and, asc, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { insertEvent, OUTBOX_API_VERSION } from "./events.js";
 import { exceptionEvents, exceptions } from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
 
@@ -69,8 +70,45 @@ export async function openException(tx: Tx, exception: ExceptionToOpen): Promise
   return row;
 }
 
+/**
+ * `exception.opened`, for a tenant's newly opened exception only (an update is not news). The
+ * object is the API's Exception (webhooks.md §3), without the `trail` expansion. Call it in the
+ * transaction that opened the exception.
+ */
+export async function announceException(tx: Tx, exception: OpenedException, opened: ExceptionToOpen): Promise<void> {
+  if (!exception.inserted) return;
+  await insertEvent(tx, {
+    id: newUuid(),
+    orgId: opened.orgId,
+    environment: opened.environment,
+    type: "exception.opened",
+    // Exactly once per exception.
+    eventKey: `exception.opened:${exception.id}`,
+    apiVersion: OUTBOX_API_VERSION,
+    object: {
+      id: toPublicId("exc", exception.id as Uuid),
+      object: "exception",
+      environment: opened.environment,
+      type: opened.type,
+      severity: opened.severity,
+      status: "open",
+      title: opened.title,
+      subject: opened.subject === undefined ? null : exceptionSubject(opened.subject.type, opened.subject.id),
+      details: opened.details,
+      opened_at: exception.openedAt.toISOString(),
+      resolved_at: null,
+      resolution_note: null,
+    },
+  });
+}
+
 /** What an exception can be about, and the public ID prefix of each (the API's `subject`). */
-export const EXCEPTION_SUBJECT_PREFIXES = { deposit: "dep", outflow: "out", chain_event: "cev" } as const;
+export const EXCEPTION_SUBJECT_PREFIXES = {
+  deposit: "dep",
+  outflow: "out",
+  chain_event: "cev",
+  webhook_endpoint: "we",
+} as const;
 export type ExceptionSubjectType = keyof typeof EXCEPTION_SUBJECT_PREFIXES;
 
 /** The public `{ type, id }` of a subject. A new subject type must be added to the map first. */

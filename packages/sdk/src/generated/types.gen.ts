@@ -853,7 +853,7 @@ export type Exception = {
     id: string;
     object: 'exception';
     environment: 'testnet' | 'mainnet';
-    type: 'unmatched_deposit' | 'unsupported_asset' | 'decode_failed' | 'indexer_gap' | 'indexer_reset' | 'reconciliation_discrepancy' | 'posting_failed' | 'webhook_dead_letter' | 'replay_divergence' | 'clawback';
+    type: 'unmatched_deposit' | 'unsupported_asset' | 'decode_failed' | 'indexer_gap' | 'indexer_reset' | 'reconciliation_discrepancy' | 'posting_failed' | 'webhook_dead_letter' | 'replay_divergence' | 'clawback' | 'webhook_endpoint_disabled';
     severity: 'info' | 'warning' | 'critical';
     /**
      * `open` → `investigating` → `resolved` or `dismissed`. Closing (resolved, dismissed) is final; if the problem happens again, a new exception opens.
@@ -864,7 +864,7 @@ export type Exception = {
      * What the exception is about; null for problems with no single record.
      */
     subject: {
-        type: 'deposit' | 'outflow' | 'chain_event';
+        type: 'deposit' | 'outflow' | 'chain_event' | 'webhook_endpoint';
         id: string;
     } | null;
     /**
@@ -3481,7 +3481,7 @@ export type ListExceptionsData = {
         /**
          * Only exceptions of this type.
          */
-        type?: 'unmatched_deposit' | 'unsupported_asset' | 'decode_failed' | 'indexer_gap' | 'indexer_reset' | 'reconciliation_discrepancy' | 'posting_failed' | 'webhook_dead_letter' | 'replay_divergence' | 'clawback';
+        type?: 'unmatched_deposit' | 'unsupported_asset' | 'decode_failed' | 'indexer_gap' | 'indexer_reset' | 'reconciliation_discrepancy' | 'posting_failed' | 'webhook_dead_letter' | 'replay_divergence' | 'clawback' | 'webhook_endpoint_disabled';
         /**
          * Only exceptions of this severity.
          */

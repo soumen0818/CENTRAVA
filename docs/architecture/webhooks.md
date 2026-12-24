@@ -31,6 +31,24 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
   `centrava_webhook_fanout_events_total`, `centrava_webhook_deliveries_created_total`,
   `centrava_webhook_fanout_failures_total`, `centrava_webhook_fanout_backlog_events`,
   `centrava_webhook_fanout_oldest_age_seconds` (alert `WebhookFanOutStuck`).
+- **How dispatch works (P6-T05):** the worker keeps up to 20 attempts running. When a slot is
+  free it **claims** due deliveries (`next_attempt_at` reached, endpoint `enabled`) by setting a
+  60 s lease (`locked_until`); claims are taken one at a time (a transaction-scoped advisory lock),
+  which keeps "at most 10 in flight per endpoint" exact across worker instances. The HTTP request
+  runs outside any transaction. The attempt is then **recorded** in one transaction: the
+  `webhook_attempts` row, the delivery's new status and schedule (lease cleared), and, when needed,
+  the endpoint set to `auto_disabled` and an exception opened (announced as `exception.opened`). A
+  worker that dies mid-send leaves the lease to expire and the delivery is sent again with the same
+  attempt number; a worker whose lease ran out and whose attempt another worker already recorded
+  changes nothing. So delivery is **at least once**: receivers deduplicate on `webhook-id`. The
+  body is the event envelope of §3, byte for byte the object `GET /v1/events/{id}` returns; each
+  attempt is signed with the current time and, during a rotation overlap, with both secrets.
+  Deliveries of an endpoint that was deleted (archived) before they went out end as `failed`
+  without an attempt. Metrics: `centrava_webhook_delivery_attempts_total{result}` (`succeeded`,
+  `retrying`, `failed`, `dead`, `gone`), `centrava_webhook_delivery_attempt_duration_seconds`,
+  `centrava_webhook_deliveries_in_flight`, `centrava_webhook_dispatch_claim_failures_total`,
+  `centrava_webhook_delivery_record_failures_total`. Logs carry IDs, status and error code only,
+  never the URL (it may hold tokens), a secret or a body.
 - Retries create new **attempts**, never new events. The `webhook-id` header is always the event
   ID (spec §11.3).
 - The **event log** (`GET /v1/events`) exposes the same objects, so integrators can catch up by
@@ -161,6 +179,26 @@ We follow the open [Standard Webhooks](https://www.standardwebhooks.com/) specif
 | Auto-disable | endpoint with 100 % failures for 5 consecutive days → `auto_disabled`, admins notified |
 | Ordering | **not guaranteed**. Receivers order by the object's `ledger` / `created_at`, never by arrival. |
 | Concurrency | up to 10 in-flight deliveries per endpoint |
+
+How each result is recorded (P6-T05):
+
+| Result | Delivery | Attempt `error_code` |
+|---|---|---|
+| `2xx` | `succeeded` | — |
+| `408`, `429`, `5xx` | `failed_retrying`, then `dead` after attempt 8 | — (status kept) |
+| other `4xx`, `3xx` | `failed` | — (status kept) |
+| `410` | `failed`; endpoint `auto_disabled`; exception `webhook_endpoint_disabled` (warning, one open per endpoint) | — |
+| deadline passed | retried | `timeout` |
+| connection refused or reset | retried | `connection` |
+| TLS failure | retried | `tls` |
+| URL refused by §6 (say DNS now gives a private address) | retried (DNS may change back) | `ssrf_blocked`, `dns`, `timeout` |
+| secret cannot be decrypted (wrong `WEBHOOK_SECRET_KEK`) | retried; nothing sent | `secret_unavailable` |
+
+A dead delivery opens `webhook_dead_letter` (warning; one open exception per endpoint, later dead
+letters update its details). Exception details hold the endpoint, delivery and event IDs, the
+URL's **host only**, the attempt count and the last status or error. An auto-disabled endpoint's
+other deliveries wait, unsent, until someone enables it again (`PATCH … status: enabled`). The
+5-day auto-disable sweep is part of housekeeping (P6-T07); manual retry is P6-T06.
 
 Manual actions (permission `webhooks:write`): retry one delivery, retry all failed deliveries for
 an endpoint in a time range, and send a test event (`ping`).

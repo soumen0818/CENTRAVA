@@ -2,9 +2,13 @@
 // `tenantTx` as centrava_app under row-level security. Events are immutable (trigger, migration
 // 0009); the same rows feed webhooks, so polling the log and receiving webhooks show the same objects.
 // Test pings (`webhook.ping`, aimed at one endpoint) are delivery-only and never appear in the log.
+import { toPublicId, type Uuid } from "@centrava/core";
 import { and, desc, eq, gte, inArray, isNull, lt, type SQL } from "drizzle-orm";
 import { outboxEvents } from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
+
+/** The schema version of event payloads written today (`api_version`). */
+export const OUTBOX_API_VERSION = "2026-12-15";
 
 export interface EventRecord {
   id: string;
@@ -78,4 +82,20 @@ export async function insertEvent(
 ): Promise<void> {
   const { object, ...columns } = event;
   await tx.insert(outboxEvents).values({ ...columns, payload: { object } });
+}
+
+/**
+ * An event as the API's event log shows it and as its webhook body is sent (webhooks.md §3): the
+ * same envelope in both places, so a receiver can compare a webhook with `GET /v1/events/{id}`.
+ */
+export function eventEnvelope(event: EventRecord) {
+  return {
+    id: toPublicId("evt", event.id as Uuid),
+    object: "event" as const,
+    type: event.type,
+    api_version: event.apiVersion,
+    created_at: event.createdAt.toISOString(),
+    environment: event.environment,
+    data: { object: (event.payload["object"] ?? {}) as Record<string, unknown> },
+  };
 }

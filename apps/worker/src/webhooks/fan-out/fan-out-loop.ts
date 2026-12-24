@@ -55,7 +55,7 @@ export function backoffDelay(failures: number, baseMs: number, maxMs: number, ra
 }
 
 /** A latch: `notify` wakes the current `wait`, or the next one if nobody is waiting yet. */
-class Wakeup {
+export class Wakeup {
   #pending = false;
   #wake: (() => void) | undefined;
 

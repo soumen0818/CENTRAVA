@@ -113,6 +113,8 @@ export const exceptionType = pgEnum("exception_type", [
   "webhook_dead_letter",
   "replay_divergence",
   "clawback",
+  // A webhook endpoint answered 410 Gone and was disabled automatically (P6-T05).
+  "webhook_endpoint_disabled",
 ]);
 export const exceptionSeverity = pgEnum("exception_severity", ["info", "warning", "critical"]);
 export const exceptionStatus = pgEnum("exception_status", ["open", "investigating", "resolved", "dismissed"]);

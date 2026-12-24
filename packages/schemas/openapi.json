@@ -6620,7 +6620,8 @@
                 "posting_failed",
                 "webhook_dead_letter",
                 "replay_divergence",
-                "clawback"
+                "clawback",
+                "webhook_endpoint_disabled"
               ]
             },
             "description": "Only exceptions of this type."
@@ -12504,7 +12505,8 @@
               "posting_failed",
               "webhook_dead_letter",
               "replay_divergence",
-              "clawback"
+              "clawback",
+              "webhook_endpoint_disabled"
             ]
           },
           "severity": {
@@ -12541,7 +12543,8 @@
                     "enum": [
                       "deposit",
                       "outflow",
-                      "chain_event"
+                      "chain_event",
+                      "webhook_endpoint"
                     ]
                   },
                   "id": {

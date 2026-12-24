@@ -41,7 +41,7 @@ async function insertEvent(type: string): Promise<string> {
 
 async function deliveriesOf(eventId: string): Promise<string[]> {
   const { rows } = await superuser.query<{ endpoint_id: string }>(
-    "select endpoint_id from webhook_deliveries where event_id = $1 and status = 'pending' order by endpoint_id",
+    "select endpoint_id from webhook_deliveries where event_id = $1 order by endpoint_id",
     [eventId],
   );
   return rows.map((row) => row.endpoint_id);

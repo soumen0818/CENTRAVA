@@ -409,10 +409,11 @@ there) and its entry afterwards. `centrava_system` can only `SELECT` and `INSERT
 exceptions
   id, org_id, environment
   type ('unmatched_deposit'|'unsupported_asset'|'decode_failed'|'indexer_gap'|'indexer_reset'
-        |'reconciliation_discrepancy'|'posting_failed'|'webhook_dead_letter'|'replay_divergence'|'clawback')
+        |'reconciliation_discrepancy'|'posting_failed'|'webhook_dead_letter'|'replay_divergence'|'clawback'
+        |'webhook_endpoint_disabled')
   severity ('info'|'warning'|'critical')
   status ('open'|'investigating'|'resolved'|'dismissed')
-  subject_type text null, subject_id uuid null  -- the deposit / run item / delivery …; both or neither
+  subject_type text null, subject_id uuid null  -- the deposit / run item / webhook endpoint …; both or neither
   title text, details jsonb (object)
   dedupe_key text                       -- UNIQUE (org_id, environment, dedupe_key) WHERE status IN ('open','investigating')
   opened_at, resolved_at null, resolved_by null, resolution_note text null
@@ -531,8 +532,11 @@ webhook_deliveries
   status ('pending'|'succeeded'|'failed_retrying'|'failed'|'dead')
   attempt_count int, next_attempt_at null, last_attempt_at null
                                   -- CHECK: next_attempt_at set ⇔ pending or failed_retrying
+  locked_until null               -- the dispatcher's lease while it sends (0029); cleared when the
+                                  -- attempt is recorded, or simply expires if the worker died
   UNIQUE (event_id, endpoint_id)
   INDEX (next_attempt_at) WHERE status IN ('pending','failed_retrying')
+  INDEX (endpoint_id) WHERE locked_until IS NOT NULL  -- in-flight count per endpoint
 
 webhook_attempts                  -- one row per HTTP attempt
   id, org_id, environment, delivery_id, attempt_number int, attempted_at, duration_ms int
@@ -585,7 +589,7 @@ also allows `environment IS NULL`).
 | webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (rotation through `rotate_webhook_endpoint_secret()`, which copies the current ciphertext without the API reading it) | SELECT; UPDATE status, updated_at | SELECT except the secret ciphertexts |
 | outbox_events | SELECT, INSERT | SELECT, INSERT | SELECT |
 | webhook_fanout_queue | INSERT (only through the trigger on outbox_events) | SELECT, INSERT, **DELETE**; UPDATE created_at (needed only to lock rows, 0028) | SELECT |
-| webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status and schedule | SELECT |
+| webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status, attempt_count, next_attempt_at, last_attempt_at, locked_until (lease, 0030) | SELECT |
 | webhook_attempts | SELECT | SELECT, INSERT; UPDATE response_body_excerpt (90-day cleanup) | SELECT |
 | idempotency_keys | SELECT, INSERT; UPDATE status, response, and request columns and times (reuse of an expired key, 0018) | SELECT, **DELETE** (expired keys) | none |
 | audit_logs | SELECT, INSERT | INSERT | none (holds IP addresses) |

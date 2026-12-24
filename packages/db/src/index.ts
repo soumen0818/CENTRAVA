@@ -61,8 +61,16 @@ export {
   requestDestinationCatchUpReplay,
   updateDestination,
 } from "./destinations.js";
-export { type EventRecord, findEvent, insertEvent, listEvents } from "./events.js";
 export {
+  type EventRecord,
+  eventEnvelope,
+  findEvent,
+  insertEvent,
+  listEvents,
+  OUTBOX_API_VERSION,
+} from "./events.js";
+export {
+  announceException,
   appendExceptionEvent,
   EXCEPTION_SUBJECT_PREFIXES,
   type ExceptionAction,
@@ -204,7 +212,6 @@ export {
   type EventDecoder,
   isTransient,
   type MovementRouting,
-  OUTBOX_API_VERSION,
   type ProcessBatchResult,
   type ProcessOptions,
   type ProcessorKey,
@@ -234,6 +241,16 @@ export {
   type TenantPrincipal,
   type Tx,
 } from "./tenant.js";
+export {
+  type ClaimedDelivery,
+  type ClaimedEndpoint,
+  claimDueDeliveries,
+  DELIVERY_LEASE_MS,
+  type DeliveryAttemptRecord,
+  type DeliveryStatusAfterAttempt,
+  MAX_IN_FLIGHT_PER_ENDPOINT,
+  recordDeliveryAttempt,
+} from "./webhook-dispatch.js";
 export {
   archiveWebhookEndpoint,
   countLiveWebhookEndpoints,

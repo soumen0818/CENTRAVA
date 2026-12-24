@@ -46,7 +46,8 @@ We do **not** publish these as an SLA (spec §16.4).
 | ReconciliationDiscrepancy | any run with `discrepancy` | page |
 | WebhookFanOutStuck | `max(centrava_webhook_fanout_oldest_age_seconds) > 60` for 5 min (no worker is fanning out: deliveries are not being created; RB-09) | page |
 | WebhookFanOutFailures | `sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0` (RB-09) | ticket |
-| WebhookFailureRate | org-agnostic failure rate > 50 % for 15 min | ticket |
+| WebhookFailureRate | `sum(rate(centrava_webhook_delivery_attempts_total{result!="succeeded"}[15m])) / sum(rate(centrava_webhook_delivery_attempts_total[15m])) > 0.5` for 15 min (all organizations together: one broken receiver alone rarely trips it; RB-10) | ticket |
+| WebhookDispatchFailures | `sum(increase(centrava_webhook_dispatch_claim_failures_total[10m]) + increase(centrava_webhook_delivery_record_failures_total[10m])) > 0` (the worker cannot claim or record deliveries; RB-10) | ticket |
 | API5xxRate | > 2 % for 5 min | page |
 | DBConnectionsSaturated | > 85 % of pool for 10 min | ticket |
 | BackupMissing | no successful backup in 26 h | page |
@@ -116,6 +117,20 @@ Check that at least one worker is running and can reach the database (`/healthz`
 `webhook_fanout_queue` until a worker fans it out, and a repeat never duplicates a delivery. Once a
 worker is back, the backlog drains in batches of 100; watch `centrava_webhook_fanout_backlog_events`
 fall to 0.
+
+### RB-10 Webhook deliveries failing
+`WebhookDispatchFailures`: the worker cannot reach the database to claim or record deliveries. Check
+the worker logs (`claiming due deliveries failed`, `could not record a webhook attempt`). Nothing is
+lost: an unrecorded attempt's lease expires after 60 s and the delivery is sent again (receivers
+deduplicate on `webhook-id`).
+
+`WebhookFailureRate`: many receivers are failing at once, which points at our side. Look at
+`webhook_attempts.error_code` for recent attempts: `secret_unavailable` means the worker's
+`WEBHOOK_SECRET_KEK` differs from the API's (fix the configuration; deliveries retry on their
+schedule); `ssrf_blocked` or `dns` across many hosts means DNS trouble near the worker;
+`timeout` or `connection` everywhere means outbound network trouble. A single organization's
+failures are theirs to fix: they see `webhook_dead_letter` and `webhook_endpoint_disabled`
+exceptions.
 
 ## 5. Incident process (lightweight)
 
