@@ -205,6 +205,17 @@ verified account with the invited address. If the person who sent the invitation
 lost the right to grant that role, the invitation stops working. One open invitation per address,
 and at most 50 at once, so nobody can use Centrava to send bulk email.
 
+### Cross-tenant test suite (proving one company never sees another's data)
+**What:** a test that creates two companies, A and B, each with one of everything (a vault,
+a customer, deposits, an exception, an API key, a member…). Then it calls **every** API endpoint
+as B, using A's IDs, and checks that B gets "not found" and that no answer contains anything of
+A's. It does the same with B's API key, and with A itself in mainnet using A's testnet IDs (the
+two environments are kept apart too). At the end it checks that A's data did not change at all.
+**Why it is generated:** the list of endpoints comes from the same route table that builds the
+API. A new endpoint without a test case makes the suite fail, so nobody can forget it.
+**How we know it works:** we switched off the database's tenant protection on one table on
+purpose, and the suite failed straight away.
+
 ### Idempotency-Key (API retries)
 **What:** a random value the client sends with a `POST`. If the network drops the answer and the
 client sends the same request again with the same key, Centrava returns the first answer instead

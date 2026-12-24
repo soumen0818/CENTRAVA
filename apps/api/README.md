@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11), members, invitations and organization settings (P5-T12) done; the cross-tenant suite follows |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11), members, invitations and organization settings (P5-T12), the cross-tenant suite over every route (P5-T13) done; the typed client follows |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 

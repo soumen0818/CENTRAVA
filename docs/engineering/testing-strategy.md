@@ -70,9 +70,16 @@ kept. Run with `pnpm contracts:test`; CI job "Contracts (Rust)" also runs rustfm
   change; metrics and `/readyz` agree; SIGTERM shuts down cleanly and leaves no advisory lock.
 
 ### 2.3 Backend (spec §17.3)
-- **Cross-tenant suite:** for every endpoint, create resources in org A and access them with
-  credentials of org B (and with the other environment of org A) → 404 / empty list. Generated
-  from the route table, so new endpoints are covered automatically.
+- **Cross-tenant suite** (`apps/api/test/integration/cross-tenant.test.ts`, P5-T13): orgs A and B
+  each get one object of every kind through the real API and processor. Every route in `ROUTES`
+  then runs in three passes: B's owner session, B's API key (all grantable permissions), and A's
+  own owner in mainnet against A's testnet objects. Path parameters and every query parameter that
+  accepts an ID are filled with A's IDs (matched by the parameter's schema); bodies come from one
+  small builder per route. A route naming A's object answers `404 resource_not_found`; no answer
+  contains any of A's public or raw IDs, names, emails, addresses or transaction hashes (except
+  what the caller itself sent); and A's own view of its data is identical before and after. A
+  route without a case fails the suite. Checked by sabotage: with row-level security switched off
+  on one table, the suite fails on the first leak.
 - API key: scopes enforced, revoked key rejected within 5 s, test key cannot touch mainnet.
 - Validation: unknown fields rejected, money as JSON number rejected, limits enforced.
 - Pagination: stable under concurrent inserts.
