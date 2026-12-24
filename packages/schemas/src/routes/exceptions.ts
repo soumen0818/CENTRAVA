@@ -90,7 +90,7 @@ export const listExceptions = defineRoute({
   tag: "Exceptions",
   summary: "List exceptions",
   description:
-    "Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work).",
+    "Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work). When a destination already has 20 open `unmatched_deposit` or `unsupported_asset` exceptions, later ones are collected in one exception about the destination: `details.collective` is true and `details.count` says how many reports it holds. `GET /v1/deposits?exception=` lists the deposits it collected.",
   access: { permission: "exceptions:read" },
   request: {
     query: z.strictObject({
@@ -98,7 +98,9 @@ export const listExceptions = defineRoute({
       status: repeatableQuery(EXCEPTION_STATUSES).meta({ description: "Only exceptions with these statuses." }),
       type: z.enum(EXCEPTION_TYPES).optional().meta({ description: "Only exceptions of this type." }),
       severity: z.enum(SEVERITIES).optional().meta({ description: "Only exceptions of this severity." }),
-      deposit: publicId("dep").optional().meta({ description: "Only exceptions about this deposit." }),
+      deposit: publicId("dep").optional().meta({
+        description: "Only exceptions about this deposit, including a collective exception that collected it.",
+      }),
       outflow: publicId("out").optional().meta({ description: "Only exceptions about this outflow." }),
       ...timeRangeQuery("opened", "exceptions"),
       ...exceptionExpand,

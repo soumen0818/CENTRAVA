@@ -29,8 +29,10 @@ import {
 type DepositQuery = RouteInput<typeof listDepositsRoute>["query"];
 type OutflowQuery = RouteInput<typeof listOutflowsRoute>["query"];
 
-const optionalId = <P extends "dep" | "out" | "cus" | "addr" | "dst" | "ast">(prefix: P, id: string | undefined) =>
-  id === undefined ? undefined : parsePublicId(prefix, id);
+const optionalId = <P extends "dep" | "out" | "cus" | "addr" | "dst" | "ast" | "exc">(
+  prefix: P,
+  id: string | undefined,
+) => (id === undefined ? undefined : parsePublicId(prefix, id));
 
 /** The filters deposits and outflows share. */
 function commonFilters(query: DepositQuery | OutflowQuery) {
@@ -63,6 +65,7 @@ export class MovementsService {
         status: query.status,
         customerId: optionalId("cus", query.customer),
         depositAddressId: optionalId("addr", query.deposit_address),
+        exceptionId: optionalId("exc", query.exception),
       });
       return { ...result, related: await loadRelated(tx, result.deposits, expand) };
     });

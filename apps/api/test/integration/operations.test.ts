@@ -11,6 +11,7 @@ import {
   type DecodeOutcome,
   type EventDecoder,
   ensureLiveStream,
+  MAX_SEPARATE_EXCEPTIONS,
   processPendingEvents,
   runMigrations,
   type SystemDatabase,
@@ -203,6 +204,53 @@ describe("GET /v1/exceptions", () => {
     const theirs = (await api().get("/v1/exceptions").set(as(other))).body.data[0];
     expect((await api().get(`/v1/exceptions/${theirs.id}`).set(as(owner))).status).toBe(404);
     expect((await api().patch(`/v1/exceptions/${theirs.id}`).set(as(owner)).send({ note: "hi" })).status).toBe(404);
+  });
+});
+
+describe("a flood of unmatched deposits", () => {
+  it("shows one collective exception, found from its deposits and the other way round", async () => {
+    const vault = await vaultOf(owner);
+    const extra = 3;
+    for (let i = 0; i < MAX_SEPARATE_EXCEPTIONS + extra; i++) await storeEvent({ to: vault.address, amount: 1n });
+    await drain();
+
+    const get = async (path: string, user = owner) => {
+      const response = await api().get(path).set(as(user));
+      expect(response.status, path).toBe(200);
+      return response.body.data as { id: string; subject: { type: string; id: string }; details: object }[];
+    };
+    const open = await get("/v1/exceptions?type=unmatched_deposit&status=open&limit=100");
+    const collective = open.filter((exception) => exception.subject.type === "destination");
+    expect(collective).toHaveLength(1);
+    const [flood] = collective;
+    if (flood === undefined) throw new Error("no collective exception");
+    expect(ExceptionSchema.parse(flood)).toEqual(flood);
+    expect(flood).toMatchObject({
+      subject: { type: "destination", id: vault.id },
+      details: { collective: true, count: extra, destination: vault.id },
+    });
+
+    const collected = await get(`/v1/deposits?exception=${flood.id}`);
+    expect(collected).toHaveLength(extra);
+    for (const deposit of collected) {
+      expect((await get(`/v1/exceptions?deposit=${deposit.id}`)).map((row) => row.id)).toEqual([flood.id]);
+    }
+    // An exception about one deposit lists that one.
+    const single = open.find((exception) => exception.subject.type === "deposit");
+    expect((await get(`/v1/deposits?exception=${single?.id}`)).map((row) => row.id)).toEqual([single?.subject.id]);
+
+    // Another organization learns nothing from the IDs.
+    expect(await get(`/v1/deposits?exception=${flood.id}`, other)).toEqual([]);
+    expect(await get(`/v1/exceptions?deposit=${collected[0]?.id}`, other)).toEqual([]);
+
+    // Leave a clean queue for the tests below.
+    for (const { id } of await get("/v1/exceptions?status=open&limit=100")) {
+      const closed = await api()
+        .patch(`/v1/exceptions/${id}`)
+        .set(as(owner))
+        .send({ status: "dismissed", note: "dust" });
+      expect(closed.status).toBe(200);
+    }
   });
 });
 

@@ -601,7 +601,7 @@ export const getReconciliationRun = <ThrowOnError extends boolean = false>(optio
 /**
  * List exceptions
  *
- * Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work).
+ * Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work). When a destination already has 20 open `unmatched_deposit` or `unsupported_asset` exceptions, later ones are collected in one exception about the destination: `details.collective` is true and `details.count` says how many reports it holds. `GET /v1/deposits?exception=` lists the deposits it collected.
  */
 export const listExceptions = <ThrowOnError extends boolean = false>(options?: Options<ListExceptionsData, ThrowOnError>): RequestResult<ListExceptionsResponses, ListExceptionsErrors, ThrowOnError> => (options?.client ?? client).get<ListExceptionsResponses, ListExceptionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

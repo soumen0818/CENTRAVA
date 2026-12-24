@@ -5205,6 +5205,19 @@
           },
           {
             "in": "query",
+            "name": "exception",
+            "schema": {
+              "description": "Only deposits this exception is about, including those a collective exception collected.",
+              "type": "string",
+              "pattern": "^exc_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "exc_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deposits this exception is about, including those a collective exception collected."
+          },
+          {
+            "in": "query",
             "name": "transaction_hash",
             "schema": {
               "type": "string",
@@ -7452,7 +7465,7 @@
       "get": {
         "operationId": "listExceptions",
         "summary": "List exceptions",
-        "description": "Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work).",
+        "description": "Newest first. Repeat `status` for several (`status=open&status=investigating` lists what still needs work). When a destination already has 20 open `unmatched_deposit` or `unsupported_asset` exceptions, later ones are collected in one exception about the destination: `details.collective` is true and `details.count` says how many reports it holds. `GET /v1/deposits?exception=` lists the deposits it collected.",
         "tags": [
           "Exceptions"
         ],
@@ -7561,14 +7574,14 @@
             "in": "query",
             "name": "deposit",
             "schema": {
-              "description": "Only exceptions about this deposit.",
+              "description": "Only exceptions about this deposit, including a collective exception that collected it.",
               "type": "string",
               "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
               "examples": [
                 "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
               ]
             },
-            "description": "Only exceptions about this deposit."
+            "description": "Only exceptions about this deposit, including a collective exception that collected it."
           },
           {
             "in": "query",

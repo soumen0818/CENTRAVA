@@ -117,6 +117,9 @@ export const listDeposits = defineRoute({
       deposit_address: publicId("addr").optional().meta({ description: "Only deposits to this address." }),
       destination: publicId("dst").optional().meta({ description: "Only deposits to this destination." }),
       asset: publicId("ast").optional().meta({ description: "Only deposits of this asset." }),
+      exception: publicId("exc").optional().meta({
+        description: "Only deposits this exception is about, including those a collective exception collected.",
+      }),
       transaction_hash: transactionHash.optional(),
       ...createdRangeQuery(),
       ...ledgerRangeQuery(),

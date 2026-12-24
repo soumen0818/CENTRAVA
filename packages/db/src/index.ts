@@ -86,6 +86,7 @@ export {
   findException,
   listExceptions,
   loadExceptionTrails,
+  MAX_SEPARATE_EXCEPTIONS,
   type OpenedException,
   openException,
   setExceptionStatus,

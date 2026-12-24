@@ -185,9 +185,13 @@ describe("stream supervisor", () => {
     instance: string,
     worker: (stream: StreamRow, signal: AbortSignal) => Promise<void>,
     events: SupervisorEvent[] = [],
+    isCutOff: () => boolean = () => false,
   ) {
     const s = new StreamSupervisor({
-      listStreams: () => system.systemTx((tx) => loadLiveStreams(tx, "stellar:testnet", 1)),
+      listStreams: async () => {
+        if (isCutOff()) throw new Error("database unreachable");
+        return system.systemTx((tx) => loadLiveStreams(tx, "stellar:testnet", 1));
+      },
       worker,
       lease: { url: database.urls.system, applicationName: `indexer-${instance}`, ...FAST },
       pollIntervalMs: 100,
@@ -216,7 +220,8 @@ describe("stream supervisor", () => {
   it("kill the active instance: the standby takes over its streams", async () => {
     const [stream] = await createStreams(1);
     const log = ownershipLog();
-    const a = supervisor("active", log.worker("active"));
+    let cutOff = false;
+    const a = supervisor("active", log.worker("active"), [], () => cutOff);
     a.start();
     await waitFor(() => a.heldStreamIds.length === 1, "active took the stream");
     const b = supervisor("standby", log.worker("standby"));
@@ -224,7 +229,9 @@ describe("stream supervisor", () => {
     await new Promise((done) => setTimeout(done, 300));
     expect(b.heldStreamIds).toEqual([]); // the standby waits
 
-    // The active instance's database connection dies (crash, network cut, failover).
+    // The active instance loses the database (crash, network cut, failover) and stays cut off. If it
+    // could reconnect, it might rightly win the free stream back before the standby's next tick.
+    cutOff = true;
     expect(await cutConnections("indexer-active")).toBe(1);
     await waitFor(() => log.runs.some((r) => r.instance === "active" && r.aborted), "active worker aborted");
     await waitFor(() => b.heldStreamIds.includes(stream?.id ?? ""), "standby took over", 5_000);

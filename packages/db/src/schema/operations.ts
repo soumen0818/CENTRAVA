@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, jsonObject, primaryId, rawAmountColumn, tenantColumns, timestamptz } from "./columns.js";
+import { deposits } from "./deposits.js";
 import { assets, destinationAssets, destinations } from "./destinations.js";
 import {
   actorType,
@@ -96,6 +97,34 @@ export const exceptionEvents = pgTable(
       "exception_events_note_check",
       sql`${t.action} <> 'commented' OR (${t.note} IS NOT NULL AND ${t.note} ~ '[^[:space:]]')`,
     ),
+  ],
+);
+
+/**
+ * The deposits a collective exception stands for (a flood, T-D3): each unmatched deposit that did not
+ * get an exception of its own is linked to the one that collected it. Append-only.
+ */
+export const exceptionDeposits = pgTable(
+  "exception_deposits",
+  {
+    /** A deposit is collected once, by one exception. */
+    depositId: uuid("deposit_id").primaryKey(),
+    ...tenantColumns(),
+    exceptionId: uuid("exception_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "exception_deposits_deposit_fk",
+      columns: [t.orgId, t.environment, t.depositId],
+      foreignColumns: [deposits.orgId, deposits.environment, deposits.id],
+    }),
+    foreignKey({
+      name: "exception_deposits_exception_fk",
+      columns: [t.orgId, t.environment, t.exceptionId],
+      foreignColumns: [exceptions.orgId, exceptions.environment, exceptions.id],
+    }),
+    index("exception_deposits_exception_idx").on(t.exceptionId, t.depositId),
   ],
 );
 

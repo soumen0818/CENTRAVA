@@ -938,3 +938,24 @@ often breaks, and then you would not know whether the work was done.
 result, so even a bug in the API cannot produce a false "matched".
 **In our code:** `apps/api/src/reconciliation` takes the request, `apps/worker/src/reconciliation` does the
 work.
+
+### Alarm floods (why 5,000 problems become one)
+**What:** anyone can send tiny payments ("dust") to a public address. If each opened its own alarm, a real
+problem would drown among thousands. So after 20 open alarms of one kind for a vault, one collective alarm
+counts the rest.
+**Analogy:** a post office that gets a sack of junk mail for you. It does not ring your bell 5,000 times;
+it leaves one note: "5,000 letters, here is the list."
+**What is not lost:** every payment is still in the ledger, and each one is linked to the collective alarm.
+Only the number of alarms shrinks.
+**Why it keeps collecting until you close it:** otherwise the attacker could refill the queue as fast as
+you empty it.
+**In our code:** `openOrCollectException` in `packages/db/src/exceptions.ts`.
+
+### Telling only the people concerned
+**What:** when our indexer stops, we keep a detailed technical alarm for ourselves and give every affected
+organization a short one of its own.
+**Analogy:** a power cut. The engineers get the fault report; each household gets "your street has no
+power". Nobody is told about other streets, or which cable broke.
+**Why in the same transaction:** either the stop and all its notices are saved, or none of them. We can
+never stop silently.
+**In our code:** `packages/db/src/indexer/halt.ts`.

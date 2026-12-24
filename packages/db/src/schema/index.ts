@@ -65,6 +65,7 @@ export {
 export { chainEvents, indexerStreams, replayRequests, streamWatches } from "./indexer.js";
 export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
 export {
+  exceptionDeposits,
   exceptionEvents,
   exceptions,
   RECONCILIATION_STATUS_REASONS,

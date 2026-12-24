@@ -120,8 +120,9 @@ retention → switch traffic → post-incident review.
 
 ### RB-08 Suspected fake-token or dust attack
 Exceptions spike for one destination → confirm the emitting contract is not allow-listed →
-confirm no credits were created → enable exception aggregation for that destination → inform
-the org.
+confirm no credits were created → check that a collective exception took over (automatic after 20
+open ones per destination and type; `details.count` shows the size, `GET /v1/deposits?exception=` the
+deposits) → inform the org, which closes it once the flood is over.
 
 ### RB-09 Webhook fan-out stuck or failing
 Events are queued but no deliveries are created (`WebhookFanOutStuck`, `WebhookFanOutFailures`).

@@ -6,7 +6,16 @@
 // Rows inserted while a client pages through have newer IDs and land before its cursor, so a page
 // never repeats or skips a row that existed when the first page was read.
 import { and, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
-import { assets, deposits, journalEntries, ledgerAccounts, ledgerPostings, outflows } from "./schema/index.js";
+import {
+  assets,
+  deposits,
+  exceptionDeposits,
+  exceptions,
+  journalEntries,
+  ledgerAccounts,
+  ledgerPostings,
+  outflows,
+} from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
 
 /** The asset fields a deposit, outflow, posting or balance shows. */
@@ -162,6 +171,8 @@ export interface DepositFilters extends MovementFilters {
   status?: DepositStatus | undefined;
   customerId?: string | undefined;
   depositAddressId?: string | undefined;
+  /** Deposits this exception is about: its subject, or those it collected. */
+  exceptionId?: string | undefined;
 }
 
 /** A page of the tenant's deposits, newest first. */
@@ -173,6 +184,23 @@ export async function listDeposits(
   if (filters.status !== undefined) conditions.push(depositStatusCondition(filters.status) as SQL);
   if (filters.customerId !== undefined) conditions.push(eq(deposits.customerId, filters.customerId));
   if (filters.depositAddressId !== undefined) conditions.push(eq(deposits.depositAddressId, filters.depositAddressId));
+  if (filters.exceptionId !== undefined) {
+    conditions.push(
+      inArray(
+        deposits.id,
+        tx
+          .select({ id: exceptionDeposits.depositId })
+          .from(exceptionDeposits)
+          .where(eq(exceptionDeposits.exceptionId, filters.exceptionId))
+          .unionAll(
+            tx
+              .select({ id: sql<string>`${exceptions.subjectId}` })
+              .from(exceptions)
+              .where(and(eq(exceptions.id, filters.exceptionId), eq(exceptions.subjectType, "deposit"))),
+          ),
+      ),
+    );
+  }
   const rows = await selectDeposits(tx)
     .where(and(...conditions))
     .orderBy(desc(deposits.id))

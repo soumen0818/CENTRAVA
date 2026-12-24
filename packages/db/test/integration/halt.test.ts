@@ -1,15 +1,30 @@
 // Halting a stream (P4-T03): status and platform exception in one transaction, deduplicated per
 // stream while open, never for a stream that moved on; and the platform organization itself.
-import { newUuid } from "@centrava/core";
-import { eq } from "drizzle-orm";
+import { newUuid, toPublicId, type Uuid } from "@centrava/core";
+import { and, eq, like } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { haltStream, latestStoredEvent, PLATFORM_ORGANIZATION_ID } from "../../src/indexer/halt.js";
 import { type PageEvent, readStreamPosition, storePage } from "../../src/indexer/ingest.js";
+import { resumeStream } from "../../src/indexer/resume.js";
 import { ensureLiveStream, type StreamRow } from "../../src/indexer/streams.js";
 import { runMigrations } from "../../src/migrate.js";
-import { exceptionEvents, exceptions, organizations } from "../../src/schema/index.js";
-import { type AppDatabase, createAppDatabase, createSystemDatabase, type SystemDatabase } from "../../src/tenant.js";
+import {
+  destinations,
+  exceptionEvents,
+  exceptions,
+  organizations,
+  outboxEvents,
+  streamWatches,
+} from "../../src/schema/index.js";
+import {
+  type AppDatabase,
+  createAppDatabase,
+  createSystemDatabase,
+  type SystemDatabase,
+  type TenantPrincipal,
+} from "../../src/tenant.js";
+import { destinationRow } from "../factories.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { insertOrganization } from "../support/tenants.js";
 
@@ -157,6 +172,128 @@ describe("haltStream", () => {
       ["indexer_gap", "mainnet"],
       ["indexer_reset", "testnet"],
     ]);
+  });
+});
+
+describe("notices to affected organizations", () => {
+  const A: TenantPrincipal = { orgId: newUuid(), environment: "testnet" };
+  const B: TenantPrincipal = { orgId: newUuid(), environment: "testnet" };
+  const UNAFFECTED: TenantPrincipal = { orgId: newUuid(), environment: "testnet" };
+
+  beforeAll(async () => {
+    await insertOrganization(database, A.orgId, "org-notice-a");
+    await insertOrganization(database, B.orgId, "org-notice-b");
+    await insertOrganization(database, UNAFFECTED.orgId, "org-notice-c");
+  });
+
+  async function watched(tenant: TenantPrincipal, streamId = stream.id) {
+    const row = destinationRow(tenant);
+    await app.tenantTx(tenant, (tx) => tx.insert(destinations).values(row));
+    await system.systemTx((tx) =>
+      tx.insert(streamWatches).values({
+        id: newUuid(),
+        network: "stellar:testnet",
+        networkEpoch: 1,
+        streamId,
+        destinationId: row.id,
+        address: row.address,
+        status: "watching",
+      }),
+    );
+    return toPublicId("dst", row.id as Uuid);
+  }
+  /** What the tenant itself can see about the current stream. */
+  const noticesOf = (tenant: TenantPrincipal) =>
+    app.tenantTx(tenant, (tx) =>
+      tx
+        .select()
+        .from(exceptions)
+        .where(like(exceptions.dedupeKey, `%:${stream.id}:%`))
+        .orderBy(exceptions.id),
+    );
+  const announced = (tenant: TenantPrincipal, id: string) =>
+    system.systemTx((tx) =>
+      tx
+        .select()
+        .from(outboxEvents)
+        .where(and(eq(outboxEvents.orgId, tenant.orgId), eq(outboxEvents.eventKey, `exception.opened:${id}`))),
+    );
+  const resume = () =>
+    resumeStream(system, {
+      network: "stellar:testnet",
+      networkEpoch: 1,
+      destinationGroup: group,
+      requestedBy: newUuid(),
+      actorLabel: "ops@example.com",
+      reason: "internal: switched RPC provider",
+    });
+
+  it("gives each one its own notice with its own destinations only, announced", async () => {
+    const [a1, a2, b1] = [await watched(A), await watched(A), await watched(B)];
+    await storePage(system, stream, null, { cursor: endOf(99), cursorLedger: 99, events: [] });
+    await haltStream(system, stream, endOf(99), GAP);
+
+    for (const [tenant, own] of [
+      [A, [a1, a2]],
+      [B, [b1]],
+    ] as const) {
+      const [notice, ...more] = await noticesOf(tenant);
+      expect(more).toEqual([]);
+      expect(notice).toMatchObject({ type: "indexer_gap", severity: "critical", status: "open", subjectType: null });
+      // Exactly these facts: no RPC, stream, cursor or other organization.
+      const { destinations: listed, ...rest } = (notice?.details ?? {}) as { destinations: string[] };
+      expect([...listed].sort()).toEqual([...own].sort());
+      expect(rest).toEqual({ network: "stellar:testnet", lastLedgerRead: 99 });
+      const [event] = await announced(tenant, notice?.id ?? "");
+      expect(event?.payload).toMatchObject({
+        object: { type: "indexer_gap", subject: null, details: notice?.details },
+      });
+    }
+    expect(await noticesOf(UNAFFECTED)).toEqual([]);
+  });
+
+  it("is not repeated for the same stop, and is new for a later one", async () => {
+    await watched(A);
+    await haltStream(system, stream, null, GAP);
+    await resume();
+    await haltStream(system, stream, null, GAP); // the gap is still there
+    expect(await noticesOf(A)).toHaveLength(1);
+
+    await resume();
+    await storePage(system, stream, null, { cursor: endOf(300), cursorLedger: 300, events: [] });
+    await haltStream(system, stream, endOf(300), GAP);
+    const notices = await noticesOf(A);
+    expect(notices.map((row) => row.details["lastLedgerRead"])).toEqual([null, 300]);
+    for (const { id } of notices) expect(await announced(A, id)).toHaveLength(1);
+  });
+
+  it("a resume adds a note for each side, and only operators see the operator's reason", async () => {
+    await watched(A);
+    await haltStream(system, stream, null, GAP);
+    await resume();
+
+    const [notice] = await noticesOf(A);
+    expect(notice?.status).toBe("open");
+    const trail = await trailOf([notice?.id ?? ""]);
+    expect(trail.map((row) => [row.action, row.actorType])).toEqual([
+      ["opened", "system"],
+      ["commented", "system"],
+    ]);
+    expect(trail[1]?.note).toMatch(/reading the network again/);
+    expect(JSON.stringify(trail)).not.toContain("RPC provider");
+
+    const [platform] = await openExceptions();
+    expect((await trailOf([platform?.id ?? ""])).at(-1)).toMatchObject({
+      action: "commented",
+      actorType: "user",
+      note: "Stream resumed: internal: switched RPC provider",
+    });
+  });
+
+  it("a reset is announced as a reset", async () => {
+    await watched(A);
+    await haltStream(system, stream, null, { reason: "halted_reset", title: "testnet was reset", details: {} });
+    expect((await noticesOf(A)).map((row) => row.type)).toEqual(["indexer_reset"]);
   });
 });
 

@@ -7,6 +7,7 @@ import { customerLiability, suspense, unclassifiedOutflow, vaultHoldings } from 
 import { and, eq, sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { MAX_SEPARATE_EXCEPTIONS } from "../../src/exceptions.js";
 import { PLATFORM_ORGANIZATION_ID } from "../../src/indexer/halt.js";
 import { NotificationListener } from "../../src/indexer/notifications.js";
 import { advisoryLockKey, StreamLease } from "../../src/indexer/stream-lease.js";
@@ -30,6 +31,7 @@ import {
   type TenantPrincipal,
 } from "../../src/tenant.js";
 import { addressRow, chainEventRow, customerRow, destinationRow, fakeAddress } from "../factories.js";
+import { expectPgError } from "../support/errors.js";
 import { startTestDatabase, type TestDatabase } from "../support/postgres.js";
 import { asOwner, insertOrganization } from "../support/tenants.js";
 
@@ -40,6 +42,7 @@ const {
   deposits,
   destinationAssets,
   destinations,
+  exceptionDeposits,
   exceptions,
   journalEntries,
   outboxEvents,
@@ -449,6 +452,156 @@ describe("the allow-list (fake-token defence)", () => {
   });
 });
 
+describe("floods (threat model D3)", () => {
+  const EXTRA = 5;
+  const about = (tenant: TenantPrincipal, target: Vault) =>
+    system.systemTx((tx) =>
+      tx
+        .select()
+        .from(exceptions)
+        .where(
+          and(
+            eq(exceptions.orgId, tenant.orgId),
+            sql`${exceptions.details} ->> 'destination' = ${toPublicId("dst", target.id)}`,
+          ),
+        )
+        .orderBy(exceptions.id),
+    );
+  const collectedBy = (exceptionId: string) =>
+    system.systemTx((tx) => tx.select().from(exceptionDeposits).where(eq(exceptionDeposits.exceptionId, exceptionId)));
+  const isCollective = (row: typeof exceptions.$inferSelect) => row.dedupeKey.includes("_flood:");
+  const close = (ids: string[]) =>
+    admin.query(
+      "UPDATE exceptions SET status = 'dismissed', resolved_at = now(), resolution_note = 'dust' WHERE id = ANY($1)",
+      [ids],
+    );
+
+  it("collects a dust flood in one exception, while every deposit is still booked and linked", async () => {
+    const target = await vault();
+    const calm = await vault();
+    const events = [];
+    for (let i = 0; i < MAX_SEPARATE_EXCEPTIONS + EXTRA; i++) {
+      events.push(await storeEvent({ to: target.address, amount: 1n }));
+    }
+    await storeEvent({ to: calm.address, amount: 1n });
+    await drain();
+
+    const rows = await about(TENANT, target);
+    expect(rows).toHaveLength(MAX_SEPARATE_EXCEPTIONS + 1);
+    const [collective, ...others] = rows.filter(isCollective);
+    if (collective === undefined) throw new Error("no collective exception");
+    expect(others).toEqual([]);
+    expect(collective).toMatchObject({
+      type: "unmatched_deposit",
+      severity: "warning",
+      status: "open",
+      subjectType: "destination",
+      subjectId: target.id,
+      details: { collective: true, count: EXTRA, latest: { transactionHash: events.at(-1)?.txHash } },
+    });
+    // Announced once, not once per deposit; the ledger and deposit.unmatched miss nothing.
+    expect(await outboxFor(TENANT, `exception.opened:${collective.id}`)).toHaveLength(1);
+    const total = BigInt(MAX_SEPARATE_EXCEPTIONS + EXTRA);
+    expect(await balance(TENANT, vaultHoldings(target.id))).toBe(total);
+    expect(await balance(TENANT, suspense(target.id))).toBe(-total);
+
+    const expected = [];
+    for (const event of events.slice(MAX_SEPARATE_EXCEPTIONS)) {
+      const [deposit] = await depositsOf(event.id);
+      expected.push(deposit?.id);
+      expect(await outboxFor(TENANT, `deposit.unmatched:${deposit?.id}`)).toHaveLength(1);
+    }
+    expect((await collectedBy(collective.id)).map((link) => link.depositId).sort()).toEqual(expected.sort());
+    // Another destination is not affected.
+    expect((await about(TENANT, calm)).map(isCollective)).toEqual([false]);
+
+    // The links are evidence: other tenants see none, the API cannot add any, nobody can change them.
+    const links = (tenant: TenantPrincipal) => app.tenantTx(tenant, (tx) => tx.select().from(exceptionDeposits));
+    expect((await links(TENANT)).filter((link) => link.exceptionId === collective.id)).toHaveLength(EXTRA);
+    expect(await links(OTHER)).toEqual([]);
+    const [separate] = await depositsOf(events[0]?.id ?? "");
+    const link = { ...TENANT, depositId: separate?.id ?? "", exceptionId: collective.id };
+    await expectPgError(
+      app.tenantTx(TENANT, (tx) => tx.insert(exceptionDeposits).values(link)),
+      "42501",
+      /permission denied for table exception_deposits/,
+    );
+    await expectPgError(
+      system.systemTx((tx) => tx.insert(exceptionDeposits).values({ ...link, ...OTHER })),
+      "23503",
+      /exception_deposits_(deposit|exception)_fk/,
+    );
+    await expect(
+      admin.query("DELETE FROM exception_deposits WHERE exception_id = $1", [collective.id]),
+    ).rejects.toThrow(/not allowed/);
+  });
+
+  it("keeps collecting until the collective exception is closed, then starts again", async () => {
+    const target = await vault();
+    const flood = async (n: number) => {
+      for (let i = 0; i < n; i++) await storeEvent({ to: target.address, amount: 1n });
+      await drain();
+    };
+    await flood(MAX_SEPARATE_EXCEPTIONS + 1);
+    const first = await about(TENANT, target);
+    const collective = first.find(isCollective);
+
+    // Clearing the separate ones does not bring the flood back into the queue.
+    await close(first.filter((row) => !isCollective(row)).map((row) => row.id));
+    await flood(2);
+    const second = await about(TENANT, target);
+    expect(second).toHaveLength(first.length);
+    expect(second.find(isCollective)?.details).toMatchObject({ count: 3 });
+
+    // Closed: the next deposit gets its own exception, and the closed one keeps its evidence.
+    await close([collective?.id ?? ""]);
+    await flood(1);
+    const third = await about(TENANT, target);
+    expect(third).toHaveLength(first.length + 1);
+    expect(third.at(-1)).toMatchObject({ status: "open", subjectType: "deposit" });
+    expect(await collectedBy(collective?.id ?? "")).toHaveLength(3);
+  });
+
+  it("counts exactly when workers collect at the same time, and a replay collects nothing twice", async () => {
+    const target = await vault();
+    const events = [];
+    for (let i = 0; i < MAX_SEPARATE_EXCEPTIONS + EXTRA; i++) {
+      events.push(await storeEvent({ to: target.address, amount: 1n }));
+    }
+    await Promise.all([1, 2, 3, 4].map(() => processPendingEvents(system, KEY, decoder, { maxEvents: 1_000 })));
+    await drain();
+    const collective = (await about(TENANT, target)).find(isCollective);
+    expect(await about(TENANT, target)).toHaveLength(MAX_SEPARATE_EXCEPTIONS + 1);
+    expect(collective?.details).toMatchObject({ count: EXTRA });
+
+    await admin.query("UPDATE chain_events SET processing_status = 'pending', processed_at = NULL WHERE id = ANY($1)", [
+      events.map((event) => event.id),
+    ]);
+    expect(await drain()).toMatchObject({ processed: events.length, booked: { unmatchedDeposits: 0 } });
+    const after = await about(TENANT, target);
+    expect(after).toHaveLength(MAX_SEPARATE_EXCEPTIONS + 1);
+    expect(after.find(isCollective)?.details).toMatchObject({ count: EXTRA });
+  });
+
+  it("collects fake tokens from many contracts too, but keeps updating a contract already reported", async () => {
+    const target = await vault();
+    const known = fakeAddress("C");
+    await storeEvent({ to: target.address, contractId: known });
+    for (let i = 0; i < MAX_SEPARATE_EXCEPTIONS + 1; i++) {
+      await storeEvent({ to: target.address, contractId: fakeAddress("C") });
+    }
+    const repeat = await storeEvent({ to: target.address, contractId: known });
+    await drain();
+
+    const rows = await about(TENANT, target);
+    expect(rows).toHaveLength(MAX_SEPARATE_EXCEPTIONS + 1);
+    expect(rows.find(isCollective)).toMatchObject({ type: "unsupported_asset", details: { count: 2 } });
+    const [own] = await exceptionsBy(TENANT, `unsupported_asset:${target.id}:${known}`);
+    expect(own?.details).toMatchObject({ latestTransactionHash: repeat.txHash });
+    expect(await balance(TENANT, vaultHoldings(target.id))).toBe(0n);
+  });
+});
+
 describe("outflows", () => {
   it("records an outflow: unclassified_outflow entry and outflow.detected", async () => {
     const target = await vault();
@@ -689,7 +842,34 @@ describe("event status", () => {
     );
     expect(exception).toMatchObject({ type: "posting_failed", severity: "critical" });
 
+    // The organization whose payment is missing gets a notice of its own, without the internal error.
+    const [notice, ...more] = await exceptionsBy(TENANT, `posting_failed:${poison.id}:${target.id}`);
+    expect(more).toEqual([]);
+    expect(notice).toMatchObject({ type: "posting_failed", severity: "critical", subjectType: "chain_event" });
+    expect(notice?.details).toEqual({
+      destination: toPublicId("dst", target.id),
+      direction: "inbound",
+      amount: "10000000",
+      asset: USDC.contractId,
+      network: NETWORK,
+      transactionHash: poison.txHash,
+      ledger: poison.ledger,
+    });
+    expect(await outboxFor(TENANT, `exception.opened:${notice?.id}`)).toHaveLength(1);
+    expect(await exceptionsBy(OTHER, `posting_failed:${poison.id}:${target.id}`)).toEqual([]);
+
     expect(await processNextEvent(system, KEY, decoder)).toMatchObject({ status: "processed", eventId: next.eventId });
+  });
+
+  it("tells no organization about a failed event of a token it does not accept", async () => {
+    const target = await vault();
+    const poison = await storeEvent({ to: target.address, contractId: fakeAddress("C") });
+    const outcome = outcomes.get(poison.eventId);
+    if (outcome?.status !== "ok") throw new Error("setup");
+    outcomes.set(poison.eventId, { status: "ok", event: { ...outcome.event, amount: 0n } });
+
+    expect(await processNextEvent(system, KEY, decoder, { maxAttempts: 1 })).toMatchObject({ status: "failed" });
+    expect(await exceptionsBy(TENANT, `posting_failed:${poison.id}:${target.id}`)).toEqual([]);
   });
 
   it("stops a batch at an event to retry, so the caller can back off", async () => {

@@ -33,7 +33,7 @@
 | `GET` | `/v1/deposit-addresses` | `deposit_addresses:read` | ✅ | filters `customer`, `destination` |
 | `GET` | `/v1/deposit-addresses/{id}` | `deposit_addresses:read` | ✅ | |
 | `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | final; audited; built in P5-T09 |
-| `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: `status`, `customer`, `deposit_address`, `destination`, `asset`, `transaction_hash`, `created[gte\|lt]`, `ledger[gte\|lt]`; `expand[]` |
+| `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: `status`, `customer`, `deposit_address`, `destination`, `asset`, `exception`, `transaction_hash`, `created[gte\|lt]`, `ledger[gte\|lt]`; `expand[]` |
 | `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer` (+`customers:read`), `journal_entry` (+`ledger:read`), `evidence` |
 | `GET` | `/v1/deposit-totals` | `deposits:read` | ✅ | number and exact sum per asset and status; `created[gte]` required, `created[lt]`, `destination` |
 | `POST` | `/v1/deposits/{id}/attribute` | `deposits:attribute` | Beta | manual attribution; reason required |
@@ -43,7 +43,7 @@
 | `GET` | `/v1/ledger/entries` · `/v1/ledger/entries/{id}` | `ledger:read` | ✅ | journal entries with postings; filters `type`, `deposit`, `outflow`, ranges |
 | `POST` | `/v1/reconciliation-runs` | `reconciliation:run` | ✅ | `destinations`, `assets` (at most 100 each; `{}` = everything); at most 5 in progress per environment (`409 reconciliation_limit_reached`); audited |
 | `GET` | `/v1/reconciliation-runs` · `/{id}` | `reconciliation:read` | ✅ | filters `status` (repeatable), `started[gte\|lt]`; items and asset checks inline on `/{id}` |
-| `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | filters `status` (repeatable), `type`, `severity`, `deposit`, `outflow`, `opened[gte\|lt]`; `expand[]=trail` |
+| `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | filters `status` (repeatable), `type`, `severity`, `deposit`, `outflow`, `opened[gte\|lt]`; `expand[]=trail`. `deposit` also finds the collective exception that took it in a flood |
 | `PATCH` | `/v1/exceptions/{id}` | `exceptions:write` | ✅ | `status` and/or `note`; a note is required to resolve or dismiss; closed is final (`409 exception_closed`), notes still allowed; status changes audited |
 | `GET` | `/v1/events` · `/{id}` | `events:read` | ✅ | event log (what webhooks send, kept for polling and gap-filling); filters `type` (repeatable), `created[gte\|lt]` |
 | `POST` | `/v1/webhook-endpoints` | `webhooks:write` | ✅ | returns secret once (stored encrypted, never readable again); URL checked against the SSRF rules (`422 webhook_url_not_allowed`); at most 16 non-archived endpoints per environment (`409 webhook_endpoint_limit_reached`); no `Idempotency-Key` (the response holds the secret) |

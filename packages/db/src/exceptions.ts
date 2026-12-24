@@ -3,9 +3,9 @@
 // investigating) exception with the same dedupe key updates that exception's details instead of
 // opening another one, and only a newly opened exception gets an 'opened' trail row.
 import { newUuid, toPublicId, type Uuid } from "@centrava/core";
-import { and, asc, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { insertEvent, OUTBOX_API_VERSION } from "./events.js";
-import { exceptionEvents, exceptions } from "./schema/index.js";
+import { exceptionDeposits, exceptionEvents, exceptions } from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
 
 export type ExceptionType = (typeof exceptions.type.enumValues)[number];
@@ -102,6 +102,84 @@ export async function announceException(tx: Tx, exception: OpenedException, open
   });
 }
 
+/**
+ * How many exceptions of one type a destination may have open one by one. Anyone can send dust to a
+ * public address, so later ones are collected in a single exception (threat model D3).
+ */
+export const MAX_SEPARATE_EXCEPTIONS = 20;
+
+export interface CollectiveException {
+  readonly destinationId: Uuid;
+  /** Title of the exception that collects the rest. */
+  readonly title: string;
+  /** The deposit to link when it is collected, so it can still be found from either side. */
+  readonly depositId?: Uuid;
+}
+
+/**
+ * Opens and announces a tenant exception that outsiders can cause at will. The first
+ * MAX_SEPARATE_EXCEPTIONS open ones per destination and type stay separate; after that one
+ * collective exception counts the rest, and keeps doing so until someone closes it. Collecting is
+ * not announced again. `details.latest` holds the evidence of the newest report.
+ */
+export async function openOrCollectException(
+  tx: Tx,
+  exception: ExceptionToOpen,
+  collective: CollectiveException,
+): Promise<void> {
+  const { orgId, environment, type } = exception;
+  const destination = toPublicId("dst", collective.destinationId);
+  const collectiveKey = `${type}_flood:${collective.destinationId}`;
+  // Reports about one destination and type take turns: the limit and the count stay exact.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`centrava.exceptions:${collectiveKey}`}, 0))`);
+
+  const open = and(
+    eq(exceptions.orgId, orgId),
+    eq(exceptions.environment, environment),
+    inArray(exceptions.status, ["open", "investigating"]),
+  );
+  // Locked, so nobody closes them between this check and the update below.
+  const known = await tx
+    .select({ dedupeKey: exceptions.dedupeKey, details: exceptions.details })
+    .from(exceptions)
+    .where(and(open, inArray(exceptions.dedupeKey, [exception.dedupeKey, collectiveKey])))
+    .for("update");
+  const collecting = known.find((row) => row.dedupeKey === collectiveKey);
+
+  let separate = known.some((row) => row.dedupeKey === exception.dedupeKey);
+  if (!separate && collecting === undefined) {
+    const others = await tx
+      .select({ id: exceptions.id })
+      .from(exceptions)
+      .where(and(open, eq(exceptions.type, type), sql`${exceptions.details} ->> 'destination' = ${destination}`))
+      .limit(MAX_SEPARATE_EXCEPTIONS);
+    separate = others.length < MAX_SEPARATE_EXCEPTIONS;
+  }
+  if (separate) {
+    await announceException(tx, await openException(tx, exception), exception);
+    return;
+  }
+
+  const count = Number(collecting?.details["count"] ?? 0) + 1;
+  const toOpen: ExceptionToOpen = {
+    orgId,
+    environment,
+    type,
+    severity: exception.severity,
+    title: collective.title,
+    details: { destination, collective: true, count, latest: exception.details },
+    dedupeKey: collectiveKey,
+    subject: { type: "destination", id: collective.destinationId },
+  };
+  const opened = await openException(tx, toOpen);
+  await announceException(tx, opened, toOpen);
+  if (collective.depositId !== undefined) {
+    await tx
+      .insert(exceptionDeposits)
+      .values({ depositId: collective.depositId, orgId, environment, exceptionId: opened.id });
+  }
+}
+
 /** What an exception can be about, and the public ID prefix of each (the API's `subject`). */
 export const EXCEPTION_SUBJECT_PREFIXES = {
   deposit: "dep",
@@ -184,7 +262,19 @@ export async function listExceptions(
     filters.severity === undefined ? undefined : eq(exceptions.severity, filters.severity),
     filters.subject === undefined
       ? undefined
-      : and(eq(exceptions.subjectType, filters.subject.type), eq(exceptions.subjectId, filters.subject.id)),
+      : or(
+          and(eq(exceptions.subjectType, filters.subject.type), eq(exceptions.subjectId, filters.subject.id)),
+          // A deposit is also covered by the exception that collected it.
+          filters.subject.type === "deposit"
+            ? inArray(
+                exceptions.id,
+                tx
+                  .select({ id: exceptionDeposits.exceptionId })
+                  .from(exceptionDeposits)
+                  .where(eq(exceptionDeposits.depositId, filters.subject.id)),
+              )
+            : undefined,
+        ),
     filters.openedGte === undefined ? undefined : gte(exceptions.openedAt, filters.openedGte),
     filters.openedLt === undefined ? undefined : lt(exceptions.openedAt, filters.openedLt),
   ];

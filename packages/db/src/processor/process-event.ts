@@ -29,7 +29,13 @@ import {
 } from "@centrava/ledger";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { OUTBOX_API_VERSION } from "../events.js";
-import { announceException, type ExceptionToOpen, openException } from "../exceptions.js";
+import {
+  announceException,
+  type ExceptionToOpen,
+  MAX_SEPARATE_EXCEPTIONS,
+  openException,
+  openOrCollectException,
+} from "../exceptions.js";
 import { environmentOf, PLATFORM_ORGANIZATION_ID } from "../indexer/halt.js";
 import type { NetworkId } from "../indexer/streams.js";
 import { postJournalEntry } from "../ledger.js";
@@ -213,7 +219,7 @@ export async function processNextEvent(
     });
   } catch (error) {
     if (claimed === undefined || isTransient(error)) throw error;
-    return recordFailure(database, claimed, error, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
+    return recordFailure(database, claimed, error, decoder, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
   }
 }
 
@@ -277,8 +283,8 @@ export async function processPendingEvents(
   return { ...counts(), idle: false };
 }
 
-async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<ProcessResult> {
-  const outcome = decoder.decode({
+function toRawEvent(row: EventRow): RawStoredEvent {
+  return {
     eventId: row.eventId,
     type: row.eventType,
     ledger: row.ledger,
@@ -288,7 +294,11 @@ async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Pro
     contractId: row.contractId,
     topicsXdr: row.topicsXdr,
     valueXdr: row.valueXdr,
-  });
+  };
+}
+
+async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<ProcessResult> {
+  const outcome = decoder.decode(toRawEvent(row));
 
   const recorded = await loadRecorded(tx, row.id);
   if (outcome.status !== "ok" && recorded.length > 0) {
@@ -312,7 +322,7 @@ async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Pro
     // Such a contract could never create a deposit, so its events are ignored, not escalated:
     // otherwise a fake token could flood the exception queue. A verified asset that we cannot
     // decode is different (a real payment may be hidden): failed, with a critical exception.
-    if (!(await isVerifiedAsset(tx, row))) {
+    if ((await findVerifiedAsset(tx, row)) === undefined) {
       await finish(tx, row, "ignored", decoder.version, error);
       return { status: "ignored", eventId: row.eventId, reason: `untrusted_contract_${outcome.reason}` };
     }
@@ -352,23 +362,7 @@ async function applyMovement(
   if (amount <= 0n) throw new DomainError("invariant_violation", `event ${row.eventId} has a non-positive amount`);
 
   // The emitting contract must be a verified catalogue asset (derived SAC ID) to count at all.
-  const [asset] = await tx
-    .select({
-      id: assets.id,
-      contractId: assets.contractId,
-      code: assets.code,
-      decimals: assets.decimals,
-      displaySymbol: assets.displaySymbol,
-    })
-    .from(assets)
-    .where(
-      and(
-        eq(assets.network, row.network),
-        eq(assets.networkEpoch, row.networkEpoch),
-        eq(assets.contractId, row.contractId),
-        eq(assets.verified, true),
-      ),
-    );
+  const asset = await findVerifiedAsset(tx, row);
 
   // A replay: what was recorded must still be what the event says. If not, flag it and post nothing.
   if (recorded.length > 0) {
@@ -405,27 +399,9 @@ async function applyMovement(
   // A transfer to oneself moves nothing: no balance changes, so there is nothing to record.
   if (movement.from !== null && movement.from === movement.to) return nothingToRecord("self_transfer");
 
-  const parties = [movement.from, movement.to].filter((address): address is string => address !== null);
-  const involved = await tx
-    .select({
-      id: destinations.id,
-      orgId: destinations.orgId,
-      environment: destinations.environment,
-      address: destinations.address,
-      label: destinations.label,
-    })
-    .from(destinations)
-    .where(
-      and(
-        eq(destinations.network, row.network),
-        eq(destinations.networkEpoch, row.networkEpoch),
-        inArray(destinations.address, parties),
-        // Payments count from the destination's first watched ledger (P4-T04).
-        or(isNull(destinations.watchFromLedger), lte(destinations.watchFromLedger, row.ledger)),
-      ),
-    );
-  const sender = involved.find((d) => d.address === movement.from) as DestinationRow | undefined;
-  const receiver = involved.find((d) => d.address === movement.to) as DestinationRow | undefined;
+  const involved = await findInvolved(tx, row, [movement.from, movement.to]);
+  const sender = involved.find((d) => d.address === movement.from);
+  const receiver = involved.find((d) => d.address === movement.to);
   if (sender === undefined && receiver === undefined) return nothingToRecord("no_destination");
 
   const allowList = asset === undefined ? new Map<string, boolean>() : await loadAllowList(tx, asset.id, involved);
@@ -665,8 +641,11 @@ async function recordDeposit(
     dedupeKey: `unmatched_deposit:${depositId}`,
     subject: { type: "deposit", id: depositId },
   };
-  const exception = await openException(tx, toOpen);
-  await announceException(tx, exception, toOpen);
+  await openOrCollectException(tx, toOpen, {
+    destinationId: destination.id,
+    title: `More than ${MAX_SEPARATE_EXCEPTIONS} deposits to ${destination.label} could not be attributed; further ones are collected here`,
+    depositId,
+  });
   tally.exceptions++;
 }
 
@@ -799,8 +778,11 @@ async function reportUnsupportedAsset(
     dedupeKey: `unsupported_asset:${destination.id}:${row.contractId}`,
     subject: { type: "chain_event", id: row.id },
   };
-  const exception = await openException(tx, toOpen);
-  await announceException(tx, exception, toOpen);
+  // Anyone can deploy contracts, so many different ones are collected too.
+  await openOrCollectException(tx, toOpen, {
+    destinationId: destination.id,
+    title: `More than ${MAX_SEPARATE_EXCEPTIONS} contracts that are not allowed moved tokens on ${destination.label}; further ones are collected here`,
+  });
   tally.exceptions++;
 }
 
@@ -943,9 +925,16 @@ async function reportDivergence(
   tally.exceptions++;
 }
 
-async function isVerifiedAsset(tx: Tx, row: EventRow): Promise<boolean> {
+/** The verified catalogue asset whose contract emitted the event, if any. */
+async function findVerifiedAsset(tx: Tx, row: EventRow): Promise<AssetRow | undefined> {
   const [asset] = await tx
-    .select({ id: assets.id })
+    .select({
+      id: assets.id,
+      contractId: assets.contractId,
+      code: assets.code,
+      decimals: assets.decimals,
+      displaySymbol: assets.displaySymbol,
+    })
     .from(assets)
     .where(
       and(
@@ -955,7 +944,32 @@ async function isVerifiedAsset(tx: Tx, row: EventRow): Promise<boolean> {
         eq(assets.verified, true),
       ),
     );
-  return asset !== undefined;
+  return asset;
+}
+
+/** The registered destinations among the parties, counted from their first watched ledger (P4-T04). */
+async function findInvolved(tx: Tx, row: EventRow, parties: readonly (string | null)[]): Promise<DestinationRow[]> {
+  const rows = await tx
+    .select({
+      id: destinations.id,
+      orgId: destinations.orgId,
+      environment: destinations.environment,
+      address: destinations.address,
+      label: destinations.label,
+    })
+    .from(destinations)
+    .where(
+      and(
+        eq(destinations.network, row.network),
+        eq(destinations.networkEpoch, row.networkEpoch),
+        inArray(
+          destinations.address,
+          parties.filter((address): address is string => address !== null),
+        ),
+        or(isNull(destinations.watchFromLedger), lte(destinations.watchFromLedger, row.ledger)),
+      ),
+    );
+  return rows as DestinationRow[];
 }
 
 async function finish(
@@ -981,6 +995,7 @@ async function recordFailure(
   database: SystemDatabase,
   row: EventRow,
   error: unknown,
+  decoder: EventDecoder,
   maxAttempts: number,
 ): Promise<ProcessResult> {
   const message = truncate(describeError(error));
@@ -1005,8 +1020,53 @@ async function recordFailure(
       details: { ...evidence(row), attempts: counted.attempts, error: message },
       dedupeKey: `posting_failed:${row.id}`,
     });
+    await notifyPostingFailed(tx, row, decoder);
     return { status: "failed", eventId: row.eventId, reason: "processing_error" };
   });
+}
+
+/**
+ * Tells the organizations whose destination the failed event names that a payment is missing from
+ * their ledger. The platform exception keeps the technical cause; theirs says only what concerns them.
+ * Fake tokens tell nobody: only a verified asset on the destination's allow-list is real value.
+ */
+async function notifyPostingFailed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<void> {
+  let outcome: DecodeOutcome;
+  try {
+    outcome = decoder.decode(toRawEvent(row));
+  } catch {
+    return; // Unreadable, so nobody can be named; the platform exception stands.
+  }
+  if (outcome.status !== "ok") return;
+  const { from, to, amount } = outcome.event;
+  const asset = await findVerifiedAsset(tx, row);
+  if (asset === undefined) return;
+  const involved = await findInvolved(tx, row, [from, to]);
+  const allowList = await loadAllowList(tx, asset.id, involved);
+  for (const destination of involved) {
+    const inbound = destination.address === to;
+    const allowed = inbound ? allowList.get(destination.id) === true : allowList.has(destination.id);
+    if (!allowed) continue;
+    const toOpen: ExceptionToOpen = {
+      orgId: destination.orgId,
+      environment: destination.environment,
+      type: "posting_failed",
+      severity: "critical",
+      title: `A payment ${inbound ? "to" : "from"} ${destination.label} is not in your ledger yet: Centrava could not process it`,
+      details: {
+        destination: toPublicId("dst", destination.id),
+        direction: inbound ? "inbound" : "outbound",
+        amount: amount.toString(),
+        asset: asset.contractId,
+        network: row.network,
+        transactionHash: row.txHash,
+        ledger: row.ledger,
+      },
+      dedupeKey: `posting_failed:${row.id}:${destination.id}`,
+      subject: { type: "chain_event", id: row.id },
+    };
+    await announceException(tx, await openException(tx, toOpen), toOpen);
+  }
 }
 
 function evidence(row: EventRow) {

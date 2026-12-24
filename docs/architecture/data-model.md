@@ -445,7 +445,24 @@ stored with `org_id = <platform org>` and fanned out as notices to the affected 
 The platform organization is created by migration 0012 with the fixed ID
 `01900000-0000-7000-8000-000000000001` (slug `centrava-platform`, exported as
 `PLATFORM_ORGANIZATION_ID`). It has no members, and row-level security keeps it invisible to
-tenants. Fan-out of notices comes with the exception workflows (P8).
+tenants. The notices to the affected organizations are described in indexer-and-processing §7.2.
+
+```
+exception_deposits                      -- append-only (immutable trigger): what a flood exception collected
+  deposit_id PK                         -- a deposit is collected once
+  org_id, environment, exception_id     -- tenant-safe foreign keys to the deposit and the exception
+  created_at
+```
+
+**Floods (P8-T04, threat D3).** Anyone can send dust to a public address, so at most 20
+(`MAX_SEPARATE_EXCEPTIONS`) `unmatched_deposit` exceptions, and 20 `unsupported_asset` ones, are open one
+by one per destination. Later ones go into one collective exception: subject = the destination, dedupe
+key `<type>_flood:<destination id>`, details `{destination, collective: true, count, latest}`. It keeps
+collecting until someone closes it, even if the separate ones are closed first. It is announced once.
+Nothing is lost: every deposit is still posted, still sends `deposit.unmatched`, and is linked in
+`exception_deposits`, so `GET /v1/exceptions?deposit=` and `GET /v1/deposits?exception=` work both ways.
+A transaction-level advisory lock per destination and type keeps the limit and `count` exact.
+`count` counts reports: for unsupported assets, a replay of the same event counts again.
 
 ### 4.8 Reconciliation
 
@@ -592,6 +609,7 @@ also allows `environment IS NULL`).
 |---|---|---|---|
 | exceptions | SELECT; UPDATE status and resolution columns | SELECT, INSERT; UPDATE status, resolution, details | SELECT |
 | exception_events | SELECT, INSERT | SELECT, INSERT | SELECT |
+| exception_deposits | SELECT | SELECT, INSERT | SELECT |
 | reconciliation_runs | SELECT; INSERT id, org_id, environment, requested_by_type, requested_by, scope (a request, never a result) | SELECT, INSERT; UPDATE snapshot_ledger, status, status_reason, attempts, lease_expires_at, finished_at | SELECT |
 | reconciliation_items | SELECT | SELECT, INSERT | SELECT |
 | reconciliation_asset_checks | SELECT | SELECT, INSERT | SELECT |

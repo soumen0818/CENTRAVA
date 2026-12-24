@@ -153,12 +153,13 @@ Properties:
   *enabled* allow-list entry; outflows need any entry (a disabled asset can still leave). Otherwise
   nothing is posted and the tenant gets an `unsupported_asset` exception (warning), **one open
   exception per destination and contract**: repeats update its details, so a fake token cannot
-  flood the queue.
+  flood the queue. Beyond 20 contracts, one collective exception takes the rest (data-model §4.7).
 - **Attribution:** a u64 routing ID is looked up among the destination's own deposit addresses
   (IDs above 2^63 − 1 cannot be ours → `unknown_routing_id`); a disabled address gives
   `address_disabled` and the deposit keeps the address for operators; text or bytes memos give
   `unsupported_memo_type`; nothing gives `no_routing_id`. Unmatched deposits post to suspense and
-  open an `unmatched_deposit` exception (warning, subject = the deposit).
+  open an `unmatched_deposit` exception (warning, subject = the deposit); from the 21st open one per
+  destination, a collective exception takes the rest (data-model §4.7).
 - **Two destinations in one transfer:** same organization (and environment) and both accept the
   asset → **one** outflow row on the sender with an `internal_transfer` entry, and no deposit row
   (spec: recorded once, both legs in one entry). Different organizations → an outflow for one and a
@@ -175,7 +176,8 @@ Properties:
   deposit, and escalating it would let anyone flood the exception queue.
 - **Poison events:** an event whose transaction throws is rolled back, then `attempts` and
   `last_error` are recorded in a separate transaction; the 5th failure (`DEFAULT_MAX_ATTEMPTS`)
-  marks it `failed` with a critical platform `posting_failed` exception, and later events flow.
+  marks it `failed` with a critical platform `posting_failed` exception, and later events flow. The
+  organizations concerned get a notice (§7.2).
   Lost connections (SQLSTATE class 08 or a socket error), serialization failures and deadlocks
   (40), resource errors (53) and shutdowns (57P) are *not* counted against the event.
 - **Destinations registered late:** an event stored for one destination and processed *before*
@@ -323,9 +325,28 @@ retention window. A stream that never stored an event cannot tell a reset whose 
 passed its cursor while the indexer was down; on testnet that takes months, on the local network
 about an hour and a half (recreate the local database too; see local-development).
 
-**Operator runbook (until the exception workflows of P8):**
+### 7.2 Notices to affected organizations (implemented in P8-T04)
+
+Platform exceptions are invisible to tenants, so each affected organization gets its own exception, in
+the same transaction, announced as `exception.opened`. It holds only what concerns that organization,
+never the RPC, the stream, the internal error or another tenant.
+
+| Platform exception | Who is told | Notice |
+|---|---|---|
+| `indexer_gap`, `indexer_reset` | every organization with a destination on the stopped stream | same type, critical: network, their destinations, last ledger read. The dedupe key holds the cursor: stopping again at the same place is the same notice, a later stop is a new one |
+| `posting_failed` | the owner of each destination the event names, if the asset is verified and on its allow-list | same type, critical: destination, direction, amount, transaction |
+| `decode_failed` | nobody: the event cannot be read, so its parties are unknown | a missing payment shows as a difference in the next reconciliation |
+
+Resuming a stream (`pnpm db:resume-stream`) adds the operator's reason to the trail of the platform
+exception, and a note to each open notice that reading started again. Notices are never closed
+automatically: a reconciliation shows whether something is missing, and a person decides. A destination
+registered while its stream is stopped gets no notice; `GET /v1/indexer/status` shows the halt.
+
+There is no command to close a platform exception yet.
+
+**Operator runbook:**
 - `halted_gap`: fetch the missing ledgers from an archive-capable source (backfill, Beta), or,
-  for testnet only, accept the loss in writing on the exception; then set the stream back to
+  for testnet only, accept the loss in writing (the `--reason` below lands on the exception); then set the stream back to
   `running` with `pnpm db:resume-stream --network <n> --group <g> --requested-by <user uuid>
   --actor <name> --reason <why>` (audited as `indexer.stream_resumed`; it keeps the cursor). Never
   move the cursor past ledgers that were not read.

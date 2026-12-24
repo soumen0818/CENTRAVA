@@ -3601,6 +3601,10 @@ export type ListDepositsData = {
          */
         asset?: string;
         /**
+         * Only deposits this exception is about, including those a collective exception collected.
+         */
+        exception?: string;
+        /**
          * The transaction hash (64 lower-case hex characters).
          */
         transaction_hash?: string;
@@ -4419,7 +4423,7 @@ export type ListExceptionsData = {
          */
         severity?: 'info' | 'warning' | 'critical';
         /**
-         * Only exceptions about this deposit.
+         * Only exceptions about this deposit, including a collective exception that collected it.
          */
         deposit?: string;
         /**

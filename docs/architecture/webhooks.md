@@ -80,6 +80,11 @@ transaction that opens the exception; the API emits `exception.resolved` in the 
 resolves or dismisses it (P5-T11). Each event is stored once per exception (event key
 `<type>:<exception id>`).
 
+During a flood, a collective exception is announced once, not for every deposit it collects; each
+deposit still sends its own `deposit.unmatched` (data-model §4.7). When Centrava stops reading a
+network, or cannot process a payment, the affected organizations receive `exception.opened` with type
+`indexer_gap`, `indexer_reset` or `posting_failed` (indexer-and-processing §7.2).
+
 Not emitted: `deposit.observed` and `deposit.confirmed`. On Stellar these are simultaneous with
 processing and would add noise (spec-review A5). They can be added for chains with
 probabilistic finality.

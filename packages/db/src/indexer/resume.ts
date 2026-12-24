@@ -7,7 +7,7 @@ import { DomainError, newUuid, type Uuid } from "@centrava/core";
 import { and, eq, isNull } from "drizzle-orm";
 import { auditLogs, indexerStreams } from "../schema/index.js";
 import type { SystemDatabase } from "../tenant.js";
-import { environmentOf, PLATFORM_ORGANIZATION_ID } from "./halt.js";
+import { environmentOf, noteStreamResumed, PLATFORM_ORGANIZATION_ID } from "./halt.js";
 import type { NetworkId } from "./streams.js";
 
 const RESUMABLE = new Set(["halted_gap", "halted_error", "paused"]);
@@ -29,7 +29,10 @@ export interface ResumeResult {
   readonly cursorLedger: number | null;
 }
 
-/** Sets the live stream back to `running` and writes `indexer.stream_resumed`, in one transaction. */
+/**
+ * Sets the live stream back to `running` writes `indexer.stream_resumed` and notes it on the gap's
+ * exceptions, in one transaction.
+ */
 export async function resumeStream(database: SystemDatabase, request: ResumeRequest): Promise<ResumeResult> {
   const invalid = (reason: string, message: string): never => {
     throw new DomainError("validation_failed", message, { details: { reason } });
@@ -67,6 +70,7 @@ export async function resumeStream(database: SystemDatabase, request: ResumeRequ
     if (!RESUMABLE.has(stream.status)) invalid("not_stopped", `the stream is ${stream.status}, not halted or paused`);
 
     await tx.update(indexerStreams).set({ status: "running" }).where(eq(indexerStreams.id, stream.id));
+    await noteStreamResumed(tx, stream.id, { id: request.requestedBy, reason: request.reason });
     await tx.insert(auditLogs).values({
       id: newUuid(),
       orgId: PLATFORM_ORGANIZATION_ID,
