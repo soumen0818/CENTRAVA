@@ -4,9 +4,10 @@
 //
 // For an entry that depends on what the handler found (for example "revoked" only the first
 // time), call `AuditService.record` inside the handler's transaction instead.
+
+import type { AuditAction } from "@centrava/schemas";
 import { SetMetadata } from "@nestjs/common";
 import type { AuditTarget } from "./audit.service.js";
-import type { AuditAction } from "./audit-actions.js";
 
 export const AUDITED = "centrava:audited";
 

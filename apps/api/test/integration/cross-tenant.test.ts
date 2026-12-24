@@ -299,6 +299,8 @@ const CASES: Record<string, RouteCase> = {
   createApiKey: { body: () => ({ name: "Mine", permissions: ["org:read"] }), expectOtherTenant: { status: 201 } },
   listApiKeys: {},
   revokeApiKey: {},
+  // Owners and admins only; B's full-access key is refused (no API key can hold audit:read).
+  listAuditLogs: {},
 };
 
 /** Routes without authentication: nothing tenant-specific to test. */
@@ -316,6 +318,8 @@ const ORGANIZATION_WIDE_ROUTES = new Set([
   "createInvitation",
   "listInvitations",
   "cancelInvitation",
+  // Organization-wide entries (members, settings) show in both environments by design.
+  "listAuditLogs",
 ]);
 
 // ---------------------------------------------------------------------------------------------

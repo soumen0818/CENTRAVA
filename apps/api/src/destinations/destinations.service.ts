@@ -166,7 +166,7 @@ export class DestinationsService {
           target: { type: "replay_request", id: replay.id },
           metadata: {
             reason: "catch-up after registration",
-            destination_id: destination.id,
+            destination: toPublicId("dst", destination.id as Uuid),
             network: destination.network,
             network_epoch: destination.networkEpoch,
             ledger_from: replay.ledgerFrom,
@@ -270,7 +270,11 @@ export class DestinationsService {
         await this.audit.record(tx, principal, origin, {
           action: "destination.asset_allowed",
           target: { type: "destination", id },
-          metadata: { asset_id: assetId, symbol: asset.displaySymbol, contract_id: asset.contractId },
+          metadata: {
+            asset: toPublicId("ast", assetId as Uuid),
+            symbol: asset.displaySymbol,
+            contract_id: asset.contractId,
+          },
         });
       }
       return this.reload(tx, id);
@@ -291,7 +295,11 @@ export class DestinationsService {
         await this.audit.record(tx, principal, origin, {
           action: "destination.asset_disallowed",
           target: { type: "destination", id },
-          metadata: { asset_id: assetId, symbol: asset?.displaySymbol ?? null, contract_id: asset?.contractId ?? null },
+          metadata: {
+            asset: toPublicId("ast", assetId as Uuid),
+            symbol: asset?.displaySymbol ?? null,
+            contract_id: asset?.contractId ?? null,
+          },
         });
       }
       return this.reload(tx, id);

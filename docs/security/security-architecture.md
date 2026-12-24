@@ -192,7 +192,7 @@ Actions that MUST be audited (spec §16.3 + additions). **Status** is `recorded`
 writes the entry today (each with an integration test: `apps/api/test/integration/audit.test.ts`,
 or the feature's own test such as `destinations.test.ts`), or the task that brings the feature and
 its entry. The list is mirrored in
-`apps/api/src/audit/audit-actions.ts`, and a test keeps the two identical.
+`packages/schemas/src/audit/audit-actions.ts`, and a test keeps the two identical.
 
 | Action | When | Status |
 |---|---|---|
@@ -247,7 +247,10 @@ How entries are written (P5-T07, `apps/api/src/audit`):
 
 Each entry: actor (type, id, label), org, environment, action, target, request ID, IP, user agent,
 timestamp, and metadata (field diffs; never secrets or full PII). Append-only (trigger + grants).
-Visible to owner and admin; exportable later.
+Visible to owner and admin through `GET /v1/audit-logs` (P5-T15; `audit:read`, which no API key
+can hold); exportable later. The API shows entries as stored, so writers keep two rules: target
+types come from `AUDIT_TARGET_TYPES` (`@centrava/schemas`, each with its public ID prefix or
+none), and IDs in metadata are public IDs (`dst_…`, `usr_…`), never database UUIDs.
 
 ## 5. Application security controls
 

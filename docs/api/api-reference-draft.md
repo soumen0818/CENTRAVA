@@ -55,7 +55,7 @@
 | `POST` | `/v1/api-keys` | `api_keys:write` | ✅ | **dashboard session only**; returns secret once |
 | `GET` | `/v1/api-keys` | `api_keys:read` | ✅ | metadata only |
 | `POST` | `/v1/api-keys/{id}/revoke` | `api_keys:write` | ✅ | session only |
-| `GET` | `/v1/audit-logs` | `audit:read` | ✅ | session only |
+| `GET` | `/v1/audit-logs` | `audit:read` | ✅ | session only (no API key can hold `audit:read`); filters `action` (repeatable), `actor` (`usr_…`/`key_…`), `created[gte\|lt]`; this environment's entries plus organization-wide ones |
 | `GET` | `/v1/indexer/status` | `indexer:read` | ✅ | the environment's network: status, halt reason, lag in ledgers (platform-level, read-only; resuming a stream is the operator command `pnpm db:resume-stream`) |
 | `POST` | `/v1/indexer/replays` | `indexer:replay` | S | platform operators (MVP) |
 

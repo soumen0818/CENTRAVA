@@ -9,12 +9,12 @@
 //   an environment: visible in both). Better Auth commits first, so this runs after the change.
 import { newUuid } from "@centrava/core";
 import { type AppDatabase, type AuthDatabase, insertAuditLog, loadUserForAudit, type Tx } from "@centrava/db";
+import type { AuditAction, AuditTargetType } from "@centrava/schemas";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Request } from "express";
 import type { Principal } from "../auth/principal.js";
 import { AUTH_DATABASE } from "../auth/tokens.js";
 import { APP_DATABASE } from "../database/database.module.js";
-import type { AuditAction } from "./audit-actions.js";
 
 /** Where a request came from. */
 export interface RequestOrigin {
@@ -24,7 +24,8 @@ export interface RequestOrigin {
 }
 
 export interface AuditTarget {
-  type: string;
+  /** One of the known target types, each shown with its public ID prefix (or none). */
+  type: AuditTargetType;
   /** Database UUID. */
   id: string;
 }

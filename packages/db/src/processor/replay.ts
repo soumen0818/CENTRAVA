@@ -9,7 +9,7 @@
 //
 // Every replay is requested first (a `replay_requests` row plus an audit log entry, in one
 // transaction), then carried out by the network's processor (`runPendingReplays`).
-import { DomainError, newUuid, type Uuid } from "@centrava/core";
+import { DomainError, newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { and, asc, between, eq, ne, sql } from "drizzle-orm";
 import { environmentOf, PLATFORM_ORGANIZATION_ID } from "../indexer/halt.js";
 import type { NetworkId } from "../indexer/streams.js";
@@ -80,7 +80,8 @@ export async function requestReplay(database: SystemDatabase, request: ReplayReq
         networkEpoch: request.networkEpoch,
         ledgerFrom: request.ledgerFrom,
         ledgerTo: request.ledgerTo,
-        destinationId: request.destinationId ?? null,
+        // Public ID: audit metadata is shown by the API as it is stored.
+        destination: request.destinationId === undefined ? null : toPublicId("dst", request.destinationId as Uuid),
         reason: request.reason,
       },
     });

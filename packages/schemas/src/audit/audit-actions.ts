@@ -1,6 +1,8 @@
 // Every action that must leave an audit entry (security-architecture.md §4). The value says whether
 // the API records it today, or which task brings the feature (and then its audit entry, with a
 // test). Mainnet is enabled per organization only after the mainnet gate (P12). A test keeps this list and the table in §4 identical.
+import type { IdPrefix } from "@centrava/core";
+
 export const AUDIT_ACTIONS = {
   "auth.sign_in.failed": "Beta",
   "auth.two_factor.enabled": "recorded",
@@ -36,3 +38,33 @@ export const AUDIT_ACTIONS = {
 } as const satisfies Record<string, "recorded" | `P${number}-T${number}` | "P12" | "Beta">;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
+
+/** Every action name, for the API's `action` filter and response type. */
+export const AUDIT_ACTION_NAMES = Object.keys(AUDIT_ACTIONS) as [AuditAction, ...AuditAction[]];
+
+/**
+ * What an entry can be about, and the public ID prefix its target is shown with. `null`: the
+ * target has no public ID (a session, an operator's replay request or indexer stream), so the
+ * API shows only its type. Writers must use one of these types (the API's AuditService is typed
+ * with them), so no entry exposes a raw database ID.
+ */
+export const AUDIT_TARGET_TYPES = {
+  api_key: "key",
+  deposit_address: "addr",
+  destination: "dst",
+  exception: "exc",
+  invitation: "inv",
+  member: "mem",
+  organization: "org",
+  user: "usr",
+  session: null,
+  replay_request: null,
+  indexer_stream: null,
+  webhook_endpoint: "we",
+  webhook_delivery: "wd",
+  reconciliation_run: "rec",
+} as const satisfies Record<string, IdPrefix | null>;
+
+export type AuditTargetType = keyof typeof AUDIT_TARGET_TYPES;
+
+export const AUDIT_TARGET_TYPE_NAMES = Object.keys(AUDIT_TARGET_TYPES) as [AuditTargetType, ...AuditTargetType[]];

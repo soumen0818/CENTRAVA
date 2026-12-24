@@ -5,6 +5,7 @@ import { LoggerModule } from "nestjs-pino";
 import type { DestinationStream } from "pino";
 import { ApiKeysController } from "./api-keys/api-keys.controller.js";
 import { ApiKeysService } from "./api-keys/api-keys.service.js";
+import { AuditLogsController } from "./audit/audit-logs.controller.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { AUTH_BASE_PATH } from "./auth/better-auth.js";
 import type { EmailSender } from "./auth/email/email-sender.js";
@@ -83,6 +84,7 @@ export class AppModule {
         LedgerController,
         ExceptionsController,
         EventsController,
+        AuditLogsController,
         IndexerStatusController,
         MembersController,
         ApiKeysController,

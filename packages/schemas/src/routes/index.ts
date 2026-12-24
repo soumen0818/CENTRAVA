@@ -2,6 +2,7 @@
 // start a route that is not listed here, and every route listed here must be mounted (meta-test).
 import type { RouteContract } from "../contract/route.js";
 import { createApiKey, listApiKeys, revokeApiKey } from "./api-keys.js";
+import { listAuditLogs } from "./audit-logs.js";
 import { createCustomer, getCustomer, listCustomers, updateCustomer } from "./customers.js";
 import {
   createDepositAddress,
@@ -44,6 +45,7 @@ export {
   listApiKeys,
   revokeApiKey,
 } from "./api-keys.js";
+export { AuditLogListSchema, AuditLogSchema, listAuditLogs } from "./audit-logs.js";
 export {
   CustomerListSchema,
   CustomerSchema,
@@ -178,6 +180,7 @@ export const ROUTES: readonly RouteContract[] = [
   createApiKey,
   listApiKeys,
   revokeApiKey,
+  listAuditLogs,
   getHealth,
   getReadiness,
 ];
@@ -239,6 +242,11 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "API keys",
     description:
       "Keys for server-to-server calls. Managed from the dashboard (a signed-in member), never with another key.",
+  },
+  {
+    name: "Audit log",
+    description:
+      "Who did what in the organization: sign-in security, members, keys, destinations and other sensitive actions. Owners and admins, from the dashboard.",
   },
   { name: "Health", description: "Probes for load balancers and orchestrators." },
 ];

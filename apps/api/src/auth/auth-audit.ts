@@ -7,10 +7,11 @@
 //   Better Auth only writes the flag then), or with 2FA off by `/two-factor/disable`;
 // - a session row deleted by the revoke endpoints, or by a password change or reset (which sign
 //   out other sessions). Signing out and the cleanup of expired sessions are not audited.
+
+import type { AuditAction, AuditTargetType } from "@centrava/schemas";
 import type { BetterAuthOptions } from "better-auth";
 import type { RequestOrigin } from "../audit/audit.service.js";
 import { truncateUserAgent } from "../audit/audit.service.js";
-import type { AuditAction } from "../audit/audit-actions.js";
 
 /** Where Better Auth's actions are recorded (`AuditService.recordForUser`). */
 export interface AuthAuditSink {
@@ -19,7 +20,7 @@ export interface AuthAuditSink {
     origin: RequestOrigin,
     entry: {
       action: AuditAction;
-      target?: { type: string; id: string } | undefined;
+      target?: { type: AuditTargetType; id: string } | undefined;
       metadata?: Record<string, unknown>;
     },
   ): Promise<void>;
@@ -30,7 +31,7 @@ export interface AuthAuditSink {
     origin: RequestOrigin,
     entry: {
       action: AuditAction;
-      target?: { type: string; id: string } | undefined;
+      target?: { type: AuditTargetType; id: string } | undefined;
       metadata?: Record<string, unknown>;
     },
   ): Promise<void>;

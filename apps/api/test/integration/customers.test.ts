@@ -296,7 +296,15 @@ describe("reading and disabling deposit addresses", () => {
     );
     const entries = rows.filter((row) => row.metadata["routing_id"] === original.body.routing_id);
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ actor_id: owner.id, metadata: { address: original.body.address } });
+    expect(entries[0]).toMatchObject({
+      actor_id: owner.id,
+      // Public IDs only: the audit log API shows metadata as stored.
+      metadata: {
+        address: original.body.address,
+        customer: original.body.customer,
+        destination: original.body.destination,
+      },
+    });
 
     const replacement = await getOrCreate(owner, { customer: customer.id, destination: vault.id });
     expect(replacement.status).toBe(201);

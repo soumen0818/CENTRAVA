@@ -5,7 +5,7 @@ port (9464).
 
 | | |
 |---|---|
-| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11), members, invitations and organization settings (P5-T12), the cross-tenant suite over every route (P5-T13) and the typed client generated from the contract (P5-T14, `@centrava/sdk/api`) done |
+| **Status** | P5 in progress: HTTP foundation (P5-T01), authentication (P5-T02), access control (P5-T03), API keys (P5-T04), idempotency (P5-T05), rate limits (P5-T06), audit logging (P5-T07), organization, assets and destinations (P5-T08), customers and deposit addresses (P5-T09), deposits, outflows, balances and ledger entries (P5-T10), exceptions, the event log and indexer status (P5-T11), members, invitations and organization settings (P5-T12), the cross-tenant suite over every route (P5-T13) the typed client generated from the contract (P5-T14, `@centrava/sdk/api`) and the audit log endpoint (P5-T15): **P5 done** |
 | **Guidelines** | [API guidelines](../../docs/api/api-guidelines.md) · [error catalogue](../../docs/api/errors.md) · [reference draft](../../docs/api/api-reference-draft.md) |
 | **Reference** | http://localhost:4000/v1/reference (Scalar) · http://localhost:4000/v1/openapi.json |
 
@@ -96,9 +96,11 @@ processor writes (an integration test compares them).
 
 Audit (`src/audit`): `AuditService` writes every entry. Mark a route `@Audited({ action, target,
 metadata })` and its entry is written in the request's transaction (no entry, no change); call
-`AuditService.record(tx, …)` when the entry depends on what happened. Actions are listed in
-`audit-actions.ts`, mirrored in security-architecture §4. Better Auth's 2FA and session changes are
-recorded by its database hooks (`src/auth/auth-audit.ts`).
+`AuditService.record(tx, …)` when the entry depends on what happened. Actions and target types
+are listed in `packages/schemas/src/audit/audit-actions.ts` (actions mirrored in
+security-architecture §4); put public IDs, never database UUIDs, in metadata. Better Auth's 2FA
+and session changes are recorded by its database hooks (`src/auth/auth-audit.ts`). Owners and
+admins read the log with `GET /v1/audit-logs` (`src/audit/audit-logs.controller.ts`).
 `ApiKeyUsageRecorder` sets `last_used_at` off the request path, at most once a minute.
 
 A protected handler reads the caller with `@CurrentPrincipal()` and passes it to `tenantTx`, so

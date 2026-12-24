@@ -373,7 +373,12 @@ describe("catch-up replay after registration (O15)", () => {
       actor_type: "user",
       actor_id: owner.id,
       target_type: "replay_request",
-      metadata: { destination_id: id, ledger_from: from, ledger_to: from + 2, network: "stellar:local" },
+      metadata: {
+        destination: toPublicId("dst", id as Uuid),
+        ledger_from: from,
+        ledger_to: from + 2,
+        network: "stellar:local",
+      },
     });
   });
 

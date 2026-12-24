@@ -188,8 +188,8 @@ export class DepositAddressesService {
           action: "deposit_address.disabled",
           target: { type: "deposit_address", id },
           metadata: {
-            customer_id: outcome.address.customerId,
-            destination_id: outcome.address.destinationId,
+            customer: toPublicId("cus", outcome.address.customerId as Uuid),
+            destination: toPublicId("dst", outcome.address.destinationId as Uuid),
             strategy: outcome.address.strategy,
             address: outcome.address.encodedAddress,
             routing_id: outcome.address.routingId.toString(),

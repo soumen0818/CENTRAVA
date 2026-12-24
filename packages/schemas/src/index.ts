@@ -12,6 +12,14 @@ export {
   type Role,
 } from "./access/permissions.js";
 export {
+  AUDIT_ACTION_NAMES,
+  AUDIT_ACTIONS,
+  AUDIT_TARGET_TYPE_NAMES,
+  AUDIT_TARGET_TYPES,
+  type AuditAction,
+  type AuditTargetType,
+} from "./audit/audit-actions.js";
+export {
   AssetRefSchema,
   DEFAULT_PAGE_SIZE,
   listOf,

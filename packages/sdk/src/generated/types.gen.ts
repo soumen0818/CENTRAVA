@@ -1073,6 +1073,78 @@ export type ApiKey = {
 };
 
 /**
+ * A page of items, newest first.
+ */
+export type AuditLogList = {
+    object: 'list';
+    data: Array<AuditLog>;
+    /**
+     * Whether more items follow this page.
+     */
+    has_more: boolean;
+    /**
+     * Pass as `starting_after` to get the next page; null on the last page.
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * One action in the organization's audit log.
+ */
+export type AuditLog = {
+    /**
+     * ID starting with `aud_`.
+     */
+    id: string;
+    object: 'audit_log';
+    action: 'auth.sign_in.failed' | 'auth.two_factor.enabled' | 'auth.two_factor.disabled' | 'session.revoked' | 'member.invited' | 'member.invitation_canceled' | 'member.joined' | 'member.removed' | 'member.role_changed' | 'org.settings_changed' | 'org.mainnet_enabled' | 'api_key.created' | 'api_key.revoked' | 'webhook_endpoint.created' | 'webhook_endpoint.updated' | 'webhook_endpoint.deleted' | 'webhook_endpoint.secret_rotated' | 'webhook_delivery.manual_retry' | 'destination.created' | 'destination.updated' | 'destination.archived' | 'destination.asset_allowed' | 'destination.asset_disallowed' | 'deposit_address.disabled' | 'deposit.manually_attributed' | 'outflow.classified' | 'ledger.adjustment_created' | 'reconciliation.run_started' | 'exception.status_changed' | 'indexer.replay_requested' | 'indexer.stream_resumed';
+    created_at: string;
+    /**
+     * Null for organization-wide actions (members, settings), which show in both environments.
+     */
+    environment: 'testnet' | 'mainnet' | null;
+    /**
+     * Who did it.
+     */
+    actor: {
+        type: 'user' | 'api_key' | 'system';
+        /**
+         * `usr_…` for a member, `key_…` for an API key, null for the system.
+         */
+        id: string | null;
+        /**
+         * Who it was at the time (an email address or key name).
+         */
+        label: string;
+    };
+    /**
+     * What it was done to.
+     */
+    target: {
+        type: 'api_key' | 'deposit_address' | 'destination' | 'exception' | 'invitation' | 'member' | 'organization' | 'user' | 'session' | 'replay_request' | 'indexer_stream' | 'webhook_endpoint' | 'webhook_delivery' | 'reconciliation_run';
+        /**
+         * The target's ID (`dst_…`, `key_…`, …); null for targets without a public ID.
+         */
+        id: string | null;
+    } | null;
+    /**
+     * The request that did it (`Centrava-Request-Id`).
+     */
+    request_id: string | null;
+    /**
+     * The client address the request came from.
+     */
+    ip: string | null;
+    user_agent: string | null;
+    /**
+     * What changed, per action. Never secrets; IDs are public IDs.
+     */
+    metadata: {
+        [key: string]: unknown;
+    };
+};
+
+/**
  * The process is up.
  */
 export type Health = {
@@ -3880,6 +3952,78 @@ export type RevokeApiKeyResponses = {
 };
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
+
+export type ListAuditLogsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path?: never;
+    query?: {
+        /**
+         * How many items to return, 1–100 (default 25).
+         */
+        limit?: string;
+        /**
+         * Return the items after this one (the previous page's `next_cursor`).
+         */
+        starting_after?: string;
+        /**
+         * Only these actions.
+         */
+        action?: 'auth.sign_in.failed' | 'auth.two_factor.enabled' | 'auth.two_factor.disabled' | 'session.revoked' | 'member.invited' | 'member.invitation_canceled' | 'member.joined' | 'member.removed' | 'member.role_changed' | 'org.settings_changed' | 'org.mainnet_enabled' | 'api_key.created' | 'api_key.revoked' | 'webhook_endpoint.created' | 'webhook_endpoint.updated' | 'webhook_endpoint.deleted' | 'webhook_endpoint.secret_rotated' | 'webhook_delivery.manual_retry' | 'destination.created' | 'destination.updated' | 'destination.archived' | 'destination.asset_allowed' | 'destination.asset_disallowed' | 'deposit_address.disabled' | 'deposit.manually_attributed' | 'outflow.classified' | 'ledger.adjustment_created' | 'reconciliation.run_started' | 'exception.status_changed' | 'indexer.replay_requested' | 'indexer.stream_resumed' | Array<'auth.sign_in.failed' | 'auth.two_factor.enabled' | 'auth.two_factor.disabled' | 'session.revoked' | 'member.invited' | 'member.invitation_canceled' | 'member.joined' | 'member.removed' | 'member.role_changed' | 'org.settings_changed' | 'org.mainnet_enabled' | 'api_key.created' | 'api_key.revoked' | 'webhook_endpoint.created' | 'webhook_endpoint.updated' | 'webhook_endpoint.deleted' | 'webhook_endpoint.secret_rotated' | 'webhook_delivery.manual_retry' | 'destination.created' | 'destination.updated' | 'destination.archived' | 'destination.asset_allowed' | 'destination.asset_disallowed' | 'deposit_address.disabled' | 'deposit.manually_attributed' | 'outflow.classified' | 'ledger.adjustment_created' | 'reconciliation.run_started' | 'exception.status_changed' | 'indexer.replay_requested' | 'indexer.stream_resumed'>;
+        /**
+         * Only actions by this member (`usr_…`) or API key (`key_…`).
+         */
+        actor?: string | string;
+        /**
+         * Only entries created at or after this time (RFC 3339).
+         */
+        'created[gte]'?: string;
+        /**
+         * Only entries created before this time (RFC 3339).
+         */
+        'created[lt]'?: string;
+    };
+    url: '/v1/audit-logs';
+};
+
+export type ListAuditLogsErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type ListAuditLogsError = ListAuditLogsErrors[keyof ListAuditLogsErrors];
+
+export type ListAuditLogsResponses = {
+    /**
+     * A page of audit log entries.
+     */
+    200: AuditLogList;
+};
+
+export type ListAuditLogsResponse = ListAuditLogsResponses[keyof ListAuditLogsResponses];
 
 export type GetHealthData = {
     body?: never;
