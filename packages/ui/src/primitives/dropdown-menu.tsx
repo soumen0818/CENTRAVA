@@ -7,7 +7,13 @@ import { cn } from "../lib/cn.js";
 
 // Adapted from shadcn/ui (MIT). Radix: arrow keys move, type-ahead, Esc closes, focus returns.
 
-export const DropdownMenu = MenuPrimitive.Root;
+/**
+ * Not modal: a modal menu puts `aria-hidden` on the rest of the page while its buttons can still
+ * take focus. Focus still moves into the menu, and Esc or a click outside closes it.
+ */
+export function DropdownMenu(props: ComponentProps<typeof MenuPrimitive.Root>) {
+  return <MenuPrimitive.Root modal={false} {...props} />;
+}
 export const DropdownMenuTrigger = MenuPrimitive.Trigger;
 export const DropdownMenuGroup = MenuPrimitive.Group;
 

@@ -21,7 +21,7 @@ export default async function CreateOrganizationPage() {
             {invitations.map((invitation) => (
               <li key={invitation.id}>
                 <Link
-                  className="text-info underline-offset-4 hover:underline"
+                  className="text-info underline underline-offset-4 hover:no-underline"
                   href={`/invitations/${toPublicId("inv", invitation.id as Uuid)}`}
                 >
                   Join {invitation.organizationName} as {invitation.role}

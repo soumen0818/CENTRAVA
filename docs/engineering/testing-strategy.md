@@ -108,7 +108,7 @@ Auth and onboarding · theme switching (persisted, no flash) · org and environm
 + banner) · table filtering and pagination via URL · deposit detail for every status · loading,
 empty, error and stale states · role-based action visibility · confirmation dialogs ·
 `SecretReveal` shows once · responsive at 1024 px · keyboard-only run of critical flows ·
-axe: zero serious or critical violations in both themes.
+axe: zero violations of any severity (WCAG 2.2 A and AA) in both themes.
 
 ### 2.5 Reliability (spec §17.5)
 Implemented with `FakeChain` / `FakeChainSource` from `@centrava/stellar/testing` (an in-memory
@@ -175,7 +175,7 @@ ci.yml (on PR + main)
 ├── lint + typecheck + unit + property         ← fast lane, required
 ├── integration-db (Testcontainers)            ← required
 ├── migrations (fresh DB, drift, upgrade from previous version with seed data) ← required
-├── chain-integration (stellar quickstart: chain tests, then Playwright; axe: P7-T08) ← required
+├── chain-integration (stellar quickstart: chain tests, then Playwright with axe) ← required
 ├── api-e2e (+ cross-tenant suite)             ← required
 ├── contracts (cargo fmt/clippy/test)          ← required when contracts change
 ├── openapi-diff (breaking change detector)    ← required

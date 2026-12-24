@@ -221,5 +221,10 @@ deposit, acknowledge an exception), and complex configuration is not optimised f
 
 ## 7. Keyboard shortcuts
 
-`⌘K` command menu · `g` then `d` Deposits · `g c` Customers · `g e` Exceptions · `/` focus
-filter · `j`/`k` move between table rows · `Enter` open · `Esc` close drawer. All listed under `?`.
+`⌘K` / `Ctrl+K` opens the command menu: type a page's name, or paste an ID, hash or address. `Esc`
+closes a menu, dialog or drawer, and focus returns to where it was. Everything else works with `Tab`,
+arrow keys and `Enter`; the first `Tab` on a page offers "Skip to content".
+
+Single-key shortcuts (`g d`, `/`, `j`/`k`, `?`) were planned and dropped in P7-T08. They misfire for
+people who use speech input, so WCAG 2.1.4 requires a way to switch them off or change them. The
+command menu reaches the same pages without that setting.

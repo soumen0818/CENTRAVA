@@ -36,9 +36,13 @@ export function usePath() {
   return (path: string) => shellPath(organization.slug, environment, path);
 }
 
+/** Underlined, so that it does not depend on colour (WCAG 1.4.1), except in tables, where whole columns are links. */
 export function RecordLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-info underline-offset-4 hover:underline">
+    <Link
+      href={href}
+      className="text-info underline underline-offset-4 in-[table]:no-underline in-[table]:hover:underline"
+    >
       {children}
     </Link>
   );
@@ -173,7 +177,7 @@ export function EvidencePanel({ evidence, ledger }: { evidence: Evidence; ledger
             href={explorer_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-info underline-offset-4 hover:underline"
+            className="text-info underline underline-offset-4 in-[table]:no-underline in-[table]:hover:underline"
           >
             View the transaction in an explorer (new tab)
           </a>

@@ -10,7 +10,7 @@ export default function NotFound() {
         title="Page not found"
         description="This page does not exist, or it belongs to an organization you are not a member of."
         action={
-          <Link href="/" className="text-label text-info underline-offset-4 hover:underline">
+          <Link href="/" className="text-label text-info underline underline-offset-4 hover:no-underline">
             Go to the dashboard
           </Link>
         }

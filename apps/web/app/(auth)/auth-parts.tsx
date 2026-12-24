@@ -22,7 +22,7 @@ export function FormError({ message }: { message: string | null }) {
 
 export function AuthLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-info underline-offset-4 hover:underline">
+    <Link href={href} className="text-info underline underline-offset-4 hover:no-underline">
       {children}
     </Link>
   );

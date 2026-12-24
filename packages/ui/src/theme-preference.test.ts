@@ -95,22 +95,39 @@ describe("themeInitScript (runs before first paint)", () => {
         return key === THEME_STORAGE_KEY ? (options.stored ?? null) : null;
       },
     };
-    const window = options.noMatchMedia
-      ? {}
-      : { matchMedia: (q: string) => ({ matches: q === "(prefers-color-scheme: dark)" && !!options.dark }) };
+    const listeners: Record<string, () => void> = {};
+    const addEventListener = (name: string, listener: () => void) => {
+      listeners[name] = listener;
+    };
+    const system = { matches: !!options.dark, addEventListener };
+    const window = options.noMatchMedia ? { addEventListener } : { addEventListener, matchMedia: () => system };
     runInNewContext(themeInitScript, { window, document: { documentElement }, localStorage });
-    return { theme: attributes["data-theme"], colorScheme: documentElement.style.colorScheme };
+    const now = () => ({ theme: attributes["data-theme"], colorScheme: documentElement.style.colorScheme });
+    return { ...now(), now, system, listeners };
   }
 
   it("uses the stored choice", () => {
-    expect(run({ stored: "dark" })).toEqual({ theme: "dark", colorScheme: "dark" });
-    expect(run({ stored: "light", dark: true })).toEqual({ theme: "light", colorScheme: "light" });
+    expect(run({ stored: "dark" })).toMatchObject({ theme: "dark", colorScheme: "dark" });
+    expect(run({ stored: "light", dark: true })).toMatchObject({ theme: "light", colorScheme: "light" });
   });
 
   it("follows the OS for system, missing or tampered values", () => {
     expect(run({ stored: "system", dark: true }).theme).toBe("dark");
     expect(run({ stored: null, dark: true }).theme).toBe("dark");
     expect(run({ stored: "</script><script>alert(1)", dark: false }).theme).toBe("light");
+  });
+
+  it("keeps following the OS and other tabs on every page", () => {
+    const options: { stored: string | null; dark: boolean } = { stored: null, dark: false };
+    const page = run(options);
+    page.system.matches = true;
+    page.listeners["change"]?.();
+    expect(page.now()).toEqual({ theme: "dark", colorScheme: "dark" });
+    options.stored = "light"; // chosen in another tab
+    page.listeners["storage"]?.();
+    expect(page.now().theme).toBe("light");
+    page.listeners["change"]?.();
+    expect(page.now().theme).toBe("light");
   });
 
   it("never throws, even without storage or matchMedia", () => {

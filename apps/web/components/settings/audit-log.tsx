@@ -55,10 +55,10 @@ function Details({ entry }: { entry: AuditLog }) {
       <summary className="w-fit cursor-pointer text-caption text-secondary">
         Details<span className="sr-only"> of {entry.id}</span>
       </summary>
+      <div className="mt-1 text-caption md:hidden">
+        <Target target={entry.target} />
+      </div>
       <dl className="mt-1 flex max-w-xl flex-col gap-1 text-caption">
-        <div className="md:hidden">
-          <Target target={entry.target} />
-        </div>
         {facts.map(([name, value]) => (
           <div key={name}>
             <dt className="inline text-secondary">{name}: </dt>

@@ -44,7 +44,8 @@ export function DataTable<T>({ label, columns, rows, rowKey, busy = false, class
   return (
     <div
       data-slot="data-table"
-      className={cn("overflow-x-auto rounded-card border border-subtle bg-surface", className)}
+      // `relative` keeps the absolutely positioned sr-only text inside: without it, that text widens the page.
+      className={cn("relative overflow-x-auto rounded-card border border-subtle bg-surface", className)}
     >
       <table aria-label={label} aria-busy={busy} className={cn("w-full border-collapse", busy && "opacity-60")}>
         <thead>

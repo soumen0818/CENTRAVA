@@ -4,6 +4,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expectAccessible, expectPagesAccessible, firstRecord } from "./support/accessibility.js";
 import { createOrganization, fromStack, newPerson, signIn, signUp } from "./support/people.js";
 import { WEB_URL } from "./support/ports.js";
 
@@ -202,7 +203,7 @@ test("on a phone, no table hides its amounts or statuses off-screen", async () =
       .evaluateAll((tables) => tables.map((table) => table.scrollWidth - table.clientWidth));
     expect(hidden, page.url()).toEqual(hidden.map(() => 0));
   };
-  for (const list of ["overview", "customers", "outflows", "deposits"]) {
+  for (const list of ["overview", "customers", "balances", "outflows", "deposits"]) {
     await page.goto(`${base}/${list}`);
     await expectTablesToFit();
   }
@@ -212,6 +213,18 @@ test("on a phone, no table hides its amounts or statuses off-screen", async () =
   await expect(postings.getByText("Credit", { exact: true }).last()).toBeVisible();
   await expectTablesToFit();
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("the pages with records meet WCAG 2.2 AA in both themes, and fit 1024 px", async () => {
+  const lists = ["overview", "deposits", "customers", "balances", "outflows"].map((path) => `${base}/${path}`);
+  const records = [];
+  for (const list of ["deposits", "customers", "outflows"]) records.push(await firstRecord(page, `${base}/${list}`));
+  await expectPagesAccessible(page, [...lists, ...records, `${base}/deposits?status=nonsense`]);
+
+  await page.goto(`${base}/customers`);
+  await page.getByRole("button", { name: "Create customer" }).first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectAccessible(page, "create a customer");
 });
 
 test("an ID that is not ours does not exist", async () => {

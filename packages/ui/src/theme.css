@@ -181,7 +181,9 @@
     font-family: --theme(--font-mono);
   }
 
-  :focus-visible {
+  /* A date field's calendar button is a Tab stop of its own, where the field is not :focus-visible. */
+  :focus-visible,
+  input[type="date"]:focus-within {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }

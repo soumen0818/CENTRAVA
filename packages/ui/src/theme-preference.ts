@@ -32,13 +32,14 @@ export function resolveTheme(preference: ThemePreference, systemPrefersDark: boo
 /**
  * Inline script for <head>. Plain ES5 with no dependencies: it runs before React and before
  * the stylesheet paints. Every browser API is guarded (storage can throw in private modes or
- * when disabled); on any failure the CSS default (light) stays.
+ * when disabled); on any failure the CSS default (light) stays. It then keeps every page in step
+ * with the operating system and with other tabs, also pages without a theme switcher.
  */
-export const themeInitScript = `(function(){try{var p;try{p=localStorage.getItem(${JSON.stringify(
+export const themeInitScript = `(function(){var w=window,m;function a(){var p;try{p=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)})}catch(e){}if(p!=="light"&&p!=="dark"){p=window.matchMedia&&window.matchMedia(${JSON.stringify(
+)})}catch(e){}if(p!=="light"&&p!=="dark")p=m&&m.matches?"dark":"light";var d=document.documentElement;d.setAttribute("data-theme",p);d.style.colorScheme=p}try{m=w.matchMedia&&w.matchMedia(${JSON.stringify(
   DARK_SCHEME_QUERY,
-)}).matches?"dark":"light"}var d=document.documentElement;d.setAttribute("data-theme",p);d.style.colorScheme=p}catch(e){}})()`;
+)});a();m&&m.addEventListener("change",a);w.addEventListener("storage",a)}catch(e){}})()`;
 
 /** Minimal browser surface used below; injectable for tests. */
 export interface ThemeEnvironment {

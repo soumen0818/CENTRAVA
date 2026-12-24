@@ -112,7 +112,7 @@ function useDepositColumns(show: { customer: boolean }): [DataColumn<Deposit>, .
     {
       id: "transaction",
       header: "Transaction",
-      hideBelow: "lg",
+      hideBelow: "xl",
       cell: ({ transaction_hash }) => <HashDisplay hash={transaction_hash} />,
     },
   ];

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import {
-  applyThemePreference,
-  DARK_SCHEME_QUERY,
   readThemePreference,
   setThemePreference,
   THEME_PREFERENCES,
@@ -20,12 +18,9 @@ const LABELS: Record<ThemePreference, string> = {
 };
 
 function subscribe(onChange: () => void): () => void {
+  // Another tab changed it. ThemeScript applies the theme; this shows the choice.
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === THEME_STORAGE_KEY) {
-      // Another tab changed it: apply here too.
-      applyThemePreference(readThemePreference());
-      onChange();
-    }
+    if (event.key === null || event.key === THEME_STORAGE_KEY) onChange();
   };
   window.addEventListener("storage", onStorage);
   window.addEventListener(CHANGE_EVENT, onChange);
@@ -46,16 +41,6 @@ export interface ThemeSwitcherProps {
 export function ThemeSwitcher({ className }: ThemeSwitcherProps) {
   const name = useId();
   const preference = useSyncExternalStore<ThemePreference | null>(subscribe, readThemePreference, getServerSnapshot);
-
-  // While following the system, react to OS theme changes.
-  useEffect(() => {
-    if (preference !== "system") return;
-    const query = window.matchMedia?.(DARK_SCHEME_QUERY);
-    if (!query) return;
-    const onChange = () => applyThemePreference("system");
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, [preference]);
 
   const choose = (next: ThemePreference) => {
     setThemePreference(next);

@@ -1,5 +1,6 @@
 // P7-T07: an owner protects the organization and manages its people; a member meets the rule.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expectAccessible, expectPagesAccessible } from "./support/accessibility.js";
 import {
   ageSignIns,
   authenticatorCode,
@@ -55,6 +56,7 @@ async function setUpTwoFactor(on: Page, person: Person): Promise<{ key: string; 
     () => on.getByRole("img", { name: /QR code/ }).waitFor(),
   );
   await on.getByText("I cannot scan it").click();
+  await expectAccessible(on, "scan the QR code");
   const key = await on.locator("details code").innerText();
   const codes = on.getByRole("list", { name: "Backup codes" });
   await withinLimit(
@@ -66,6 +68,7 @@ async function setUpTwoFactor(on: Page, person: Person): Promise<{ key: string; 
     () => codes.waitFor(),
   );
   const shown = await codes.getByRole("listitem").allInnerTexts();
+  await expectAccessible(on, "backup codes");
   await on.getByLabel("I have stored them somewhere safe").check();
   await on.getByRole("button", { name: "Done" }).click();
   return { key, codes: shown };
@@ -88,10 +91,13 @@ test("a person is invited, joins, and gets another role", async () => {
   await page.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByRole("table", { name: "Pending invitations" })).toContainText(member.email);
 
-  await memberPage.goto(await emailedLink(member.email, "/invitations/"));
+  const invitation = await emailedLink(member.email, "/invitations/");
+  await expectPagesAccessible(memberPage, [invitation]);
   await memberPage.getByRole("link", { name: "Create an account" }).click();
   await signUp(memberPage, member);
   await signIn(memberPage, member);
+  await expect(memberPage.getByRole("button", { name: "Join organization" })).toBeVisible();
+  await expectAccessible(memberPage, "join an organization");
   await memberPage.getByRole("button", { name: "Join organization" }).click();
   await expect(memberPage).toHaveURL(/\/overview$/);
 
@@ -141,6 +147,7 @@ test("a member without two-factor sets it up on the way in", async () => {
   await memberPage.goto(`${base}/overview`);
   await expect(memberPage.getByRole("heading", { name: "Turn on two-factor authentication" })).toBeVisible();
   await expect(memberPage.getByRole("navigation")).toHaveCount(0);
+  await expectAccessible(memberPage, "two-factor required");
   await setUpTwoFactor(memberPage, member);
   await expect(memberPage.getByRole("heading", { name: "Overview" })).toBeVisible();
 });
@@ -239,6 +246,18 @@ test("on a phone, no settings table hides anything off-screen", async () => {
     expect(hidden, path).toEqual(hidden.map(() => 0));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("the settings pages meet WCAG 2.2 AA in both themes, and fit 1024 px", async () => {
+  await expectPagesAccessible(
+    page,
+    ["organization", "members", "security", "audit-log"].map((path) => `${base}/settings/${path}`),
+  );
+  await page.getByText("Details").first().click();
+  await expectAccessible(page, "an audit entry's details");
+  await page.goto(`${base}/settings/members`);
+  await page.getByRole("button", { name: "Invite someone" }).click();
+  await expectAccessible(page, "invite someone");
 });
 
 test("a removed member loses access at once", async () => {

@@ -230,7 +230,7 @@ Decisions worth knowing:
 | `OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner` | context | environment always visible; switching confirms if it would discard form input |
 | `CommandMenu` (⌘K) | navigation and search by ID or hash | paste a `dep_…`, tx hash, `W…` or `C…` to jump directly |
 | `StatCard` | KPI tiles | value, label, delta vs previous period, "as of ledger N", loading skeleton |
-| `DataTable` | all lists | a real `<table>`; the API filters, orders and pages (newest first), so there is no table library; lesser columns hide on narrow screens. Not yet: sorting, choosing columns, sticky header, j/k keys |
+| `DataTable` | all lists | a real `<table>`; the API filters, orders and pages (newest first), so there is no table library; lesser columns hide on narrow screens. Not yet: sorting, choosing columns, sticky header |
 | `FilterBar`, `DateRangePicker` | filtering | filters reflected in the URL (shareable) |
 | `StatusBadge` | statuses | from §8 only |
 | `AmountDisplay` | money | raw + decimals → exact string; asset symbol; tooltip with raw units |
@@ -262,10 +262,16 @@ typed) and the two-factor set-up with its once-only backup codes.
 
 ## 11. Accessibility checklist (per component and page)
 
+The browser tests check much of this by themselves: a new page goes into `expectPagesAccessible`
+(`apps/web/e2e/support/accessibility.ts`), a new dialog or menu into `expectAccessible`. They run axe
+in both themes and check the page's width. `tabTo` checks the focus ring at every Tab stop. Axe finds
+only part of what can be wrong, so the list still applies.
+
 - [ ] Keyboard reachable and operable; visible focus ring (`accent`, 2 px, 2 px offset).
 - [ ] Contrast per §3; verified in both themes (automated with axe in Playwright).
+- [ ] Links inside text are underlined, never marked by colour alone. In a table column of links, the underline appears on hover.
 - [ ] Labels for all inputs; errors announced (`aria-live="polite"`); `aria-describedby` for help text.
 - [ ] Tables use proper `<th scope>`; sortable headers announce their state.
-- [ ] Dialogs trap focus and restore it on close; `Esc` closes non-destructive dialogs.
+- [ ] Dialogs trap focus and restore it on close, also when code opens them (the shared dialogs do this); `Esc` closes non-destructive dialogs.
 - [ ] Target size ≥ 24×24 px (WCAG 2.2 2.5.8).
-- [ ] Works at 200 % zoom and 1024 px width.
+- [ ] Works at 200 % zoom and 1024 px width; no sideways scrolling of the page down to 320 px.

@@ -4,8 +4,9 @@ import { X } from "lucide-react";
 import { AlertDialog as AlertDialogPrimitive, Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../lib/cn.js";
+import { RememberOpener, useReturnFocus } from "./return-focus.js";
 
-// Adapted from shadcn/ui (MIT). Radix traps focus, restores it on close and closes on Esc.
+// Adapted from shadcn/ui (MIT). Radix traps focus and closes on Esc.
 
 const overlay = "fixed inset-0 z-50 bg-[rgb(11_18_32/0.55)]";
 const content =
@@ -20,16 +21,24 @@ export function DialogContent({
   children,
   closeLabel = "Close",
   closable = true,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   closeLabel?: string;
   /** False hides the X, while closing would lose something (a secret shown once). */
   closable?: boolean;
 }) {
+  const { opener, ...returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
-      <DialogPrimitive.Content data-slot="dialog-content" className={cn(content, className)} {...props}>
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(content, className)}
+        {...props}
+        {...returnFocus}
+      >
+        <RememberOpener opener={opener} />
         {children}
         {closable ? (
           <DialogPrimitive.Close
@@ -65,11 +74,25 @@ export const AlertDialog = AlertDialogPrimitive.Root;
 export const AlertDialogCancel = AlertDialogPrimitive.Cancel;
 export const AlertDialogAction = AlertDialogPrimitive.Action;
 
-export function AlertDialogContent({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+export function AlertDialogContent({
+  className,
+  children,
+  onCloseAutoFocus,
+  ...props
+}: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const { opener, ...returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay className={overlay} />
-      <AlertDialogPrimitive.Content data-slot="alert-dialog-content" className={cn(content, className)} {...props} />
+      <AlertDialogPrimitive.Content
+        data-slot="alert-dialog-content"
+        className={cn(content, className)}
+        {...props}
+        {...returnFocus}
+      >
+        <RememberOpener opener={opener} />
+        {children}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>
   );
 }

@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import { verifyWebhook } from "@centrava/core/webhooks";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expectAccessible, expectPagesAccessible, firstRecord } from "./support/accessibility.js";
 import { ageSignIns, createOrganization, fromStack, newPerson, type Person, signIn, signUp } from "./support/people.js";
 import { API_URL } from "./support/ports.js";
 
@@ -227,6 +228,29 @@ test("on a phone, no table hides its amounts or statuses off-screen", async () =
     expect(hidden, list).toEqual(hidden.map(() => 0));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("the pages with records meet WCAG 2.2 AA in both themes, and fit 1024 px", async () => {
+  const lists = ["quick-start", "destinations", "api-keys", "webhooks", "events"].map(
+    (path) => `${base}/developers/${path}`,
+  );
+  const records = [];
+  for (const list of ["destinations", "webhooks", "events"]) {
+    records.push(await firstRecord(page, `${base}/developers/${list}`));
+  }
+  await expectPagesAccessible(page, [...lists, ...records]);
+
+  await page.goto(records[1] as string);
+  await page.getByRole("table", { name: "Deliveries" }).locator("tbody a").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectAccessible(page, "one delivery");
+  await page.goto(`${base}/developers/api-keys`);
+  await page.getByRole("button", { name: "Create API key" }).click();
+  await page.getByLabel(/^Custom/).check();
+  await expectAccessible(page, "create an API key");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Revoke Backend" }).click();
+  await expectAccessible(page, "revoke an API key");
 });
 
 test("an old sign-in cannot make a key until the password is given again", async () => {

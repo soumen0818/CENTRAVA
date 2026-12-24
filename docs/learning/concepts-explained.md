@@ -881,3 +881,14 @@ Hiding a button is a courtesy, not security.
 **What:** a list of who did what and when, which nobody can edit, not even an owner.
 **Analogy:** the visitors' book at a security desk, written in ink.
 **Why:** when something looks wrong, you can find out what happened, and nobody can hide it.
+
+### Accessibility (WCAG, axe)
+**What:** people who use only a keyboard, a screen reader or large text can use the dashboard too. WCAG
+is the international rule book for this; "AA" is the level most laws and companies ask for. Axe is a
+program that checks a page against the rules a computer can judge.
+**Analogy:** a ramp next to the stairs. It is built for wheelchairs, and everyone with a suitcase uses it.
+**Why:** a finance team works in this screen all day, and larger customers often ask for it before they
+buy. Many of the fixes help everyone, like the cursor returning to where you were after a dialog closes.
+**What it does not prove:** axe finds only part of the problems. A person who uses a screen reader finds
+the rest, so we say "checked automatically", not "certified".
+**In our code:** `apps/web/e2e/accessibility.spec.ts`.

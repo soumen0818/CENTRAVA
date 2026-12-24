@@ -15,14 +15,44 @@ function Money({ of: { amount }, asset }: { of: { amount: string }; asset: Desti
 
 const COLUMNS: [DataColumn<DestinationBalance>, ...DataColumn<DestinationBalance>[]] = [
   { id: "destination", header: "Destination", cell: (b) => <DestinationLink id={b.destination} /> },
-  { id: "asset", header: "Asset", cell: (b) => b.asset.symbol },
-  { id: "holdings", header: "Held", align: "end", cell: (b) => <Money of={b.holdings} asset={b.asset} /> },
-  { id: "suspense", header: "In suspense", align: "end", cell: (b) => <Money of={b.suspense} asset={b.asset} /> },
+  // Every amount names its asset too, so narrower screens lose nothing.
+  { id: "asset", header: "Asset", hideBelow: "xl", cell: (b) => b.asset.symbol },
+  {
+    id: "holdings",
+    header: "Held",
+    align: "end",
+    hideBelow: "md",
+    cell: (b) => <Money of={b.holdings} asset={b.asset} />,
+  },
+  {
+    id: "suspense",
+    header: "In suspense",
+    align: "end",
+    hideBelow: "md",
+    cell: (b) => <Money of={b.suspense} asset={b.asset} />,
+  },
   {
     id: "outflow",
     header: "Unexplained outflows",
     align: "end",
+    hideBelow: "md",
     cell: (b) => <Money of={b.unclassified_outflow} asset={b.asset} />,
+  },
+  {
+    id: "amounts",
+    header: "Amounts",
+    align: "end",
+    phoneOnly: true,
+    cell: (b) => (
+      <>
+        <span className="block text-caption text-secondary">Held</span>
+        <Money of={b.holdings} asset={b.asset} />
+        <span className="block text-caption text-secondary">In suspense</span>
+        <Money of={b.suspense} asset={b.asset} />
+        <span className="block text-caption text-secondary">Unexplained outflows</span>
+        <Money of={b.unclassified_outflow} asset={b.asset} />
+      </>
+    ),
   },
 ];
 
