@@ -1,0 +1,27 @@
+import { NextRequest } from "next/server";
+import { describe, expect, it } from "vitest";
+import { proxy } from "./proxy";
+
+const page = "http://localhost:3000/acme/testnet/deposits?status=credited";
+
+describe("the sign-in redirect", () => {
+  it("sends a visitor without a session cookie to sign in, remembering the page", () => {
+    const response = proxy(new NextRequest(page));
+    expect(response.status).toBe(307);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/sign-in");
+    expect(location.searchParams.get("next")).toBe("/acme/testnet/deposits?status=credited");
+  });
+
+  it("lets a session cookie through (http and https names) and overwrites a forged path header", () => {
+    for (const name of ["centrava.session_token", "__Secure-centrava.session_token"]) {
+      const response = proxy(
+        new NextRequest(page, { headers: { cookie: `${name}=x`, "x-centrava-requested-path": "/forged" } }),
+      );
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("x-middleware-request-x-centrava-requested-path")).toBe(
+        "/acme/testnet/deposits?status=credited",
+      );
+    }
+  });
+});

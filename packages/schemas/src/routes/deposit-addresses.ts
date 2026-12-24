@@ -101,6 +101,15 @@ export const listDepositAddresses = defineRoute({
       ...paginationQuery("addr"),
       customer: publicId("cus").optional().meta({ description: "Only this customer's addresses." }),
       destination: publicId("dst").optional().meta({ description: "Only addresses on this destination." }),
+      address: z
+        .string()
+        .regex(/^(G[A-Z2-7]{55}|[MW][A-Z2-7]{68})$/)
+        .optional()
+        .meta({
+          description:
+            "Only this exact address (`W…`, `M…`, or the shared `G…` of memo addresses, which matches every address on that account).",
+          examples: ["WAQDCGGFPA4ZBV2YRWXGM7LQMZNPAVWEPTQHHDDUHSKYGBKF2LBJLDXQAAAAAAAAAAAAA"],
+        }),
     }),
   },
   response: { status: 200, description: "A page of deposit addresses.", schema: DepositAddressListSchema },

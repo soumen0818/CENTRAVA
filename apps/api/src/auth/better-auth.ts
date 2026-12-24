@@ -16,6 +16,7 @@ import { type AuthAuditSink, auditDatabaseHooks } from "./auth-audit.js";
 import type { EmailSender } from "./email/email-sender.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
 import { invitationHooks } from "./invitation-hooks.js";
+import { checkOrganizationSlug } from "./organization-slug-hook.js";
 import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
 
@@ -151,7 +152,11 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         // Checked when an invitation is accepted (Better Auth's default, stated on purpose).
         membershipLimit: MAX_MEMBERS,
         // Invitations are created by our API (src/members); accepting goes through Better Auth.
-        organizationHooks: invitationHooks(database, audit, CLIENT_IP_HEADER),
+        organizationHooks: {
+          ...invitationHooks(database, audit, CLIENT_IP_HEADER),
+          // The slug names the organization in dashboard URLs (`/acme/testnet/...`).
+          beforeCreateOrganization: checkOrganizationSlug,
+        },
       }),
       twoFactor({
         issuer: env.STELLAR_NETWORK === "mainnet" ? "Centrava" : "Centrava (testnet)",

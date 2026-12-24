@@ -214,12 +214,16 @@ export async function listDepositAddresses(
     startingAfter?: string | undefined;
     customerId?: string | undefined;
     destinationId?: string | undefined;
+    /** Exact encoded address (W…, M…, or the shared G… of memo addresses). */
+    encodedAddress?: string | undefined;
   },
 ): Promise<{ addresses: DepositAddressRecord[]; hasMore: boolean }> {
   const conditions: SQL[] = [];
   if (options.startingAfter !== undefined) conditions.push(lt(depositAddresses.id, options.startingAfter));
   if (options.customerId !== undefined) conditions.push(eq(depositAddresses.customerId, options.customerId));
   if (options.destinationId !== undefined) conditions.push(eq(depositAddresses.destinationId, options.destinationId));
+  if (options.encodedAddress !== undefined)
+    conditions.push(eq(depositAddresses.encodedAddress, options.encodedAddress));
   const rows = await selectAddresses(tx)
     .where(and(...conditions))
     .orderBy(desc(depositAddresses.id))

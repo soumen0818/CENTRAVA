@@ -134,7 +134,7 @@ The environment (for example mainnet) is not enabled for this organization.
 
 **HTTP 403: No active organization**
 
-The signed-in member has not chosen an organization, or is no longer a member of it. Choose one with `POST /v1/auth/organization/set-active`.
+The signed-in member has not chosen an organization, or is not (or no longer) a member of the one chosen. Send `Centrava-Organization` with an organization you belong to, or choose one with `POST /v1/auth/organization/set-active`.
 
 ## two_factor_required
 

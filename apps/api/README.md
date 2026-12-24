@@ -59,7 +59,7 @@ Deny by default ([security architecture §2.1](../../docs/security/security-arch
 |---|---|
 | `access.ts` | `@Public(reason)`, `accessOf(handler)`, and `handlersWithoutAccess` used by the meta-test |
 | `access.guard.ts` | the global guard: undeclared → 403; public → open; otherwise resolve the caller and check the contract's permission |
-| `principal-resolver.ts` | API key or session (+ `Centrava-Environment`) → `Principal` `{ orgId, environment, permissions, actor }` |
+| `principal-resolver.ts` | API key or session (+ `Centrava-Environment`, `Centrava-Organization`) → `Principal` `{ orgId, environment, permissions, actor }` |
 | `principal.ts` | the `Principal` type and `@CurrentPrincipal()` |
 | `api-keys/api-key-format.ts` | key format, checksum, HMAC with the pepper |
 

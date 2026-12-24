@@ -1,7 +1,7 @@
 // Principal resolution and the access guard against a real PostgreSQL (P5-T03): dashboard sessions
 // (role, active organization, environment header, CSRF origin rule, required 2FA) and API keys
 // (verification, revocation, expiry, environments, permissions).
-import { newUuid } from "@centrava/core";
+import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
 import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { defineRoute } from "@centrava/schemas";
@@ -63,7 +63,7 @@ let app: NestExpressApplication;
 let dashboard: Dashboard;
 
 /** Organization created through Better Auth by `owner`; `viewer` is added as a viewer. */
-const ORG = { id: "" };
+const ORG = { id: "" as Uuid };
 const ORG_B = newUuid();
 let owner: TestUser;
 let viewer: TestUser;
@@ -199,6 +199,48 @@ describe("dashboard sessions", () => {
     ]);
   });
 
+  it("act in the organization named by Centrava-Organization, whatever the active one is", async () => {
+    // Creating a second organization makes it the session's active one.
+    const second = await authPost("/organization/create", { name: "Beta", slug: `beta-${newUuid()}` }, owner.cookie);
+    expect(second.status).toBe(200);
+    const orgA = toPublicId("org", ORG.id);
+    const orgB = toPublicId("org", second.body.id);
+
+    // Two tabs on two organizations: each request acts in the organization its header names.
+    const tabA = await whoami({ ...session(owner), "Centrava-Organization": orgA });
+    expect(tabA.status).toBe(200);
+    expect(tabA.body.organization).toBe(orgA);
+    const tabB = await whoami({ ...session(owner), "Centrava-Organization": orgB });
+    expect(tabB.body.organization).toBe(orgB);
+    const again = await whoami({ ...session(owner), "Centrava-Organization": orgA });
+    expect(again.body.organization).toBe(orgA);
+
+    // An organization the member does not belong to is refused like no organization at all.
+    const foreign = await whoami({ ...session(owner), "Centrava-Organization": toPublicId("org", ORG_B) });
+    expect(foreign.status).toBe(403);
+    expect(foreign.body.code).toBe("no_active_organization");
+    const unknown = await whoami({ ...session(owner), "Centrava-Organization": toPublicId("org", newUuid()) });
+    expect(unknown.status).toBe(403);
+    expect(unknown.body.code).toBe("no_active_organization");
+
+    // Anything but an organization ID is a bad request, not a fallback to the active one.
+    for (const bad of ["acme", ORG.id, toPublicId("cus", ORG.id), ""]) {
+      const response = await whoami({ ...session(owner), "Centrava-Organization": bad });
+      expect(response.status, bad).toBe(400);
+      expect(response.body.code).toBe("invalid_request");
+    }
+
+    // Changes named by the header still need the dashboard's origin.
+    const write = await request(app.getHttpServer())
+      .post("/v1/test-customers")
+      .set({ ...session(owner), "Centrava-Organization": orgA, Origin: "https://evil.example" });
+    expect(write.status).toBe(403);
+    expect(write.body.code).toBe("origin_not_allowed");
+
+    // Leave the owner's active organization as the other tests expect it.
+    expect((await authPost("/organization/set-active", { organizationId: ORG.id }, owner.cookie)).status).toBe(200);
+  });
+
   it("follow role changes on the next request", async () => {
     const denied = await request(app.getHttpServer()).get("/v1/test-keys").set(session(viewer));
     expect(denied.status).toBe(403);
@@ -307,6 +349,15 @@ describe("API keys", () => {
     const mismatch = await whoami({ ...bearer(key), "Centrava-Environment": "mainnet" });
     expect(mismatch.status).toBe(400);
     expect(mismatch.body.code).toBe("invalid_request");
+  });
+
+  it("must agree with Centrava-Organization if it is sent", async () => {
+    const { key } = await insertKey();
+    const same = await whoami({ ...bearer(key), "Centrava-Organization": toPublicId("org", ORG.id) });
+    expect(same.status).toBe(200);
+    const other = await whoami({ ...bearer(key), "Centrava-Organization": toPublicId("org", ORG_B) });
+    expect(other.status).toBe(400);
+    expect(other.body.code).toBe("invalid_request");
   });
 
   it("belong to their own organization only", async () => {

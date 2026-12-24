@@ -21,4 +21,19 @@ describe("dashboard API client", () => {
     expect(request?.headers.get("cookie")).toBeNull();
     expect(request?.credentials).toBe("same-origin");
   });
+
+  it("names the page's organization on every request when given one", async () => {
+    const requests: Request[] = [];
+    const client = createDashboardClient("mainnet", {
+      organization: "org_01HZY0000000000000000000",
+      origin: "http://localhost:3000",
+      fetch: async (input, init) => {
+        requests.push(new Request(input, init));
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      },
+    });
+    await getCustomer({ client, path: { id: "cus_01HZY0000000000000000000" } });
+    expect(requests[0]?.headers.get("centrava-organization")).toBe("org_01HZY0000000000000000000");
+    expect(requests[0]?.headers.get("centrava-environment")).toBe("mainnet");
+  });
 });

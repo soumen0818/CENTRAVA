@@ -1,0 +1,1 @@
+CREATE INDEX "deposit_addresses_encoded_idx" ON "deposit_addresses" USING btree ("org_id","environment","encoded_address");

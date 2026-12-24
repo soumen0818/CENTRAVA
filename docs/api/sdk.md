@@ -49,7 +49,7 @@ const { data, error } = await getDeposit({ client, path: { id: 'dep_…' } }); /
 ```
 
 - The dashboard (`apps/web/lib/api-client.ts`) creates its client with base URL `/api` (the
-  same-origin proxy, ADR-0015) and the `Centrava-Environment` header. The browser sends the
+  same-origin proxy, ADR-0015) and the `Centrava-Environment` and `Centrava-Organization` headers. The browser sends the
   session cookie, and no token is stored in the client.
 - Known gap for P9: query parameters are typed as on the wire (`limit?: string`); the
   handwritten resources will accept numbers.

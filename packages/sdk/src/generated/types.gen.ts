@@ -1384,6 +1384,11 @@ export type Readiness = {
 export type Environment = 'testnet' | 'mainnet';
 
 /**
+ * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+ */
+export type Organization2 = string;
+
+/**
  * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
  */
 export type IdempotencyKey = string;
@@ -1400,6 +1405,10 @@ export type GetAuthContextData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -1447,6 +1456,10 @@ export type GetOrganizationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -1497,6 +1510,10 @@ export type UpdateOrganizationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -1556,6 +1573,10 @@ export type ListAssetsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -1603,6 +1624,10 @@ export type ListMembersData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -1663,6 +1688,10 @@ export type RemoveMemberData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -1723,6 +1752,10 @@ export type GetMemberData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -1784,6 +1817,10 @@ export type UpdateMemberData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -1852,6 +1889,10 @@ export type ListInvitationsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -1918,6 +1959,10 @@ export type CreateInvitationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -1986,6 +2031,10 @@ export type CancelInvitationData = {
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
         /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+        /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
         'Idempotency-Key'?: string;
@@ -2053,6 +2102,10 @@ export type ListDestinationsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -2118,6 +2171,10 @@ export type CreateDestinationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -2189,6 +2246,10 @@ export type GetDestinationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2251,6 +2312,10 @@ export type UpdateDestinationData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2319,6 +2384,10 @@ export type DisallowDestinationAssetData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2383,6 +2452,10 @@ export type AllowDestinationAssetData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2451,6 +2524,10 @@ export type ListCustomersData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -2527,6 +2604,10 @@ export type CreateCustomerData = {
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
         /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+        /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
         'Idempotency-Key'?: string;
@@ -2593,6 +2674,10 @@ export type GetCustomerData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2664,6 +2749,10 @@ export type UpdateCustomerData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2728,6 +2817,10 @@ export type ListCustomerBalancesData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2789,6 +2882,10 @@ export type ListDepositAddressesData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -2808,6 +2905,10 @@ export type ListDepositAddressesData = {
          * Only addresses on this destination.
          */
         destination?: string;
+        /**
+         * Only this exact address (`W…`, `M…`, or the shared `G…` of memo addresses, which matches every address on that account).
+         */
+        address?: string;
     };
     url: '/v1/deposit-addresses';
 };
@@ -2866,6 +2967,10 @@ export type CreateDepositAddressData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -2941,6 +3046,10 @@ export type GetDepositAddressData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -2997,6 +3106,10 @@ export type DisableDepositAddressData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -3065,6 +3178,10 @@ export type ListDepositsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3165,6 +3282,10 @@ export type GetDepositData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3226,6 +3347,10 @@ export type ListOutflowsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3322,6 +3447,10 @@ export type GetOutflowData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3383,6 +3512,10 @@ export type ListBalancesData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3443,6 +3576,10 @@ export type ListJournalEntriesData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3527,6 +3664,10 @@ export type GetJournalEntryData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3583,6 +3724,10 @@ export type ListExceptionsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3671,6 +3816,10 @@ export type GetExceptionData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3738,6 +3887,10 @@ export type UpdateExceptionData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3811,6 +3964,10 @@ export type ListEventsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -3879,6 +4036,10 @@ export type GetEventData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -3935,6 +4096,10 @@ export type ListWebhookEndpointsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -4004,6 +4169,10 @@ export type CreateWebhookEndpointData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -4067,6 +4236,10 @@ export type DeleteWebhookEndpointData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -4123,6 +4296,10 @@ export type GetWebhookEndpointData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -4196,6 +4373,10 @@ export type UpdateWebhookEndpointData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -4273,6 +4454,10 @@ export type RotateWebhookEndpointSecretData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -4342,6 +4527,10 @@ export type TestWebhookEndpointData = {
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
         /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+        /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
         'Idempotency-Key'?: string;
@@ -4409,6 +4598,10 @@ export type ListWebhookDeliveriesData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -4485,6 +4678,10 @@ export type GetWebhookDeliveryData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path: {
         /**
@@ -4541,6 +4738,10 @@ export type RetryWebhookDeliveryData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -4625,6 +4826,10 @@ export type RetryWebhookEndpointDeliveriesData = {
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
         /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+        /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
         'Idempotency-Key'?: string;
@@ -4700,6 +4905,10 @@ export type GetIndexerStatusData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -4747,6 +4956,10 @@ export type ListApiKeysData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {
@@ -4816,6 +5029,10 @@ export type CreateApiKeyData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: never;
@@ -4871,6 +5088,10 @@ export type RevokeApiKeyData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
         /**
          * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
          */
@@ -4939,6 +5160,10 @@ export type ListAuditLogsData = {
          * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
          */
         'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
     };
     path?: never;
     query?: {

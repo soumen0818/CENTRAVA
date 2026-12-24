@@ -24,6 +24,14 @@ export { Alert, AlertDescription, type AlertProps, AlertTitle, alertVariants } f
 export { Badge, type BadgeProps, badgeVariants } from "../primitives/badge.js";
 export { Button, type ButtonProps, buttonVariants } from "../primitives/button.js";
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../primitives/card.js";
+export {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "../primitives/command.js";
 export { CopyButton, type CopyButtonProps } from "../primitives/copy-button.js";
 export {
   AlertDialog,
@@ -41,8 +49,20 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "../primitives/dialog.js";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../primitives/dropdown-menu.js";
 export { Input } from "../primitives/input.js";
 export { Label } from "../primitives/label.js";
+export { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "../primitives/sheet.js";
 export { Skeleton } from "../primitives/skeleton.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "../primitives/tabs.js";
 export { Tooltip, TooltipContent, TooltipTrigger, WithTooltip } from "../primitives/tooltip.js";

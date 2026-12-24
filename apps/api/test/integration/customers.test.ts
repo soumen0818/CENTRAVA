@@ -279,6 +279,18 @@ describe("reading and disabling deposit addresses", () => {
       expect((await call.set(as(other))).status).toBe(404);
     }
     expect((await api().get(`/v1/deposit-addresses?customer=${customer.id}`).set(as(other))).body.data).toEqual([]);
+
+    // Look-up by the address a payer used: exact match, only within the tenant.
+    const byAddress = await api().get(`/v1/deposit-addresses?address=${created.body.address}`).set(as(viewer));
+    expect(byAddress.status).toBe(200);
+    expect(byAddress.body.data.map((a: { id: string }) => a.id)).toEqual([created.body.id]);
+    expect((await api().get(`/v1/deposit-addresses?address=${created.body.address}`).set(as(other))).body.data).toEqual(
+      [],
+    );
+    const lower = await api()
+      .get(`/v1/deposit-addresses?address=${created.body.address.toLowerCase()}`)
+      .set(as(viewer));
+    expect(lower.status).toBe(400);
   });
 
   it("disables once with an audit entry; the next request gives a new routing ID", async () => {

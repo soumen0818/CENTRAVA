@@ -225,6 +225,13 @@
       "when": 1798122000176,
       "tag": "0031_housekeeping-jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798126492811,
+      "tag": "0032_deposit-address-lookup",
+      "breakpoints": true
     }
   ]
 }

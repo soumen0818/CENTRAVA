@@ -100,6 +100,7 @@ describe("OpenAPI document", () => {
     expect(thing.security).toEqual([{ apiKey: [] }, { session: [] }]);
     expect(thing["x-centrava-permission"]).toBe("customers:write");
     expect(thing.parameters).toContainEqual({ $ref: "#/components/parameters/Environment" });
+    expect(thing.parameters).toContainEqual({ $ref: "#/components/parameters/Organization" });
     expect(Object.keys(doc.components.securitySchemes)).toEqual(["apiKey", "session"]);
     // Protected operations document the authentication and authorization errors.
     expect(routeErrorCodes(sample)).toEqual(expect.arrayContaining(["unauthenticated", "permission_denied"]));

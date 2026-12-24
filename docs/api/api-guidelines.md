@@ -13,7 +13,7 @@
 | Naming | plural kebab-case paths (`/deposit-addresses`), `snake_case` JSON fields, `object` field on every resource (`"object": "deposit"`) |
 | IDs | TypeIDs (`cus_01h…`). Opaque to clients. Prefix tells the type. |
 | Status codes | `200` read or change, `201` created. A get-or-create endpoint (`POST /v1/deposit-addresses`) answers `201` when it created the object and `200` when it returns the one that already existed (same body shape; `existing` in the route contract). A replay with the same `Idempotency-Key` repeats the original status. |
-| Environment | determined by the API key (`ck_test_…` → testnet, `ck_live_…` → mainnet). Dashboard sessions send `Centrava-Environment: testnet|mainnet`. Every response includes `"environment"` where relevant. |
+| Environment | determined by the API key (`ck_test_…` → testnet, `ck_live_…` → mainnet). Dashboard sessions send `Centrava-Environment: testnet|mainnet` and `Centrava-Organization: org_…`. Every response includes `"environment"` where relevant. |
 | Contract | OpenAPI 3.1 **generated from Zod route contracts** in `packages/schemas/src/routes` (`defineRoute`; code-first, single source). The API mounts each handler with `@Route(contract)`, so method, path, status, input and output cannot differ from the document. `pnpm api:contract` writes `packages/schemas/openapi.json` and regenerates the typed client (`@centrava/sdk/api`, P5-T14); CI fails when either committed copy is out of date. Automatic breaking-change detection against the last release is added with the first release (P10-T08); until then `/v1` has no external users. |
 
 ## 2. Authentication
@@ -27,9 +27,10 @@
 - Every operation states its permission (`x-centrava-permission` in OpenAPI) or that it is
   public (`security: []`). `GET /v1/whoami` shows what the current credentials resolve to.
 - A dashboard session must send `Centrava-Environment` (missing or invalid → `400
-  invalid_request`), act in its active organization (`no_active_organization` otherwise), and send
-  changes from the dashboard's origin (`origin_not_allowed` otherwise). With an API key the header
-  may be left out; if sent, it must match the key.
+  invalid_request`) and send changes from the dashboard's origin (`origin_not_allowed` otherwise).
+  It acts in the organization named by `Centrava-Organization` (`org_…`), or in the session's active
+  organization without it; not being a member answers `no_active_organization`. With an API key
+  both headers may be left out; if sent, they must match the key.
 - Sign-up, sign-in, sessions, 2FA and creating an organization live under **`/v1/auth`** and
   follow **Better Auth's own protocol** (ADR-0009), which the dashboard uses through Better Auth's
   client: its request and response shapes and its error bodies (`{ "code", "message" }`), not our
@@ -187,6 +188,7 @@ as long as it likes.
 | `Idempotency-Key` | request | see §8 |
 | `Idempotent-Replayed` | response | `true` on replay |
 | `Centrava-Environment` | request (dashboard) | environment selection |
+| `Centrava-Organization` | request (dashboard) | organization selection; membership is still checked |
 | `traceparent` | both | W3C trace context (OpenTelemetry) |
 
 ## 11. Design checklist for every new endpoint

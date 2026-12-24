@@ -3,10 +3,13 @@
 // - `Authorization: Bearer ck_…`: an API key. The key alone decides the organization and the
 //   environment (`ck_test_` → testnet, `ck_live_` → mainnet) and its permissions.
 // - otherwise the dashboard's session cookie (Better Auth), plus `Centrava-Environment`. The
-//   organization is the session's active one; the permissions are the member's role.
+//   organization is the one named in `Centrava-Organization` (the dashboard sends the one in its
+//   URL, so two tabs on two organizations never mix), else the session's active one; either way
+//   re-checked against `members`. The permissions are the member's role.
 //
 // Every failure is an `ApiError`; nothing here trusts a value the client chose (organization,
 // environment, role) without checking it against the database.
+import { isPublicId, parsePublicId } from "@centrava/core";
 import {
   type AppDatabase,
   type AuthDatabase,
@@ -30,6 +33,17 @@ import type { Principal } from "./principal.js";
 import { AUTH, AUTH_DATABASE } from "./tokens.js";
 
 export const ENVIRONMENT_HEADER = "centrava-environment";
+export const ORGANIZATION_HEADER = "centrava-organization";
+
+/** The organization a request names, as a UUID; undefined when the header is absent. */
+function requestedOrganization(request: Request): string | undefined {
+  const value = request.headers[ORGANIZATION_HEADER];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !isPublicId("org", value)) {
+    throw new ApiError("invalid_request", "Centrava-Organization must be an organization ID (`org_…`).");
+  }
+  return parsePublicId("org", value);
+}
 
 /** RFC 9110 §11.6.1: a 401 response says how to authenticate. */
 const CHALLENGE = { "WWW-Authenticate": 'Bearer realm="Centrava"' };
@@ -101,6 +115,13 @@ export class PrincipalResolver {
         `Centrava-Environment does not match this API key, which is a ${row.environment} key. Leave the header out.`,
       );
     }
+    const organization = requestedOrganization(request);
+    if (organization !== undefined && organization !== row.orgId) {
+      throw new ApiError(
+        "invalid_request",
+        "Centrava-Organization does not match this API key's organization. Leave the header out.",
+      );
+    }
     await this.assertEnvironmentEnabled(row.orgId, row.environment);
     // Ignore anything a key may not hold, even if a row somehow lists it.
     const permissions = new Set<Permission>(
@@ -135,11 +156,13 @@ export class PrincipalResolver {
         "Send `Centrava-Environment: testnet` or `mainnet` with a dashboard session.",
       );
     }
-    const orgId = current.session.activeOrganizationId;
+    // The organization named by the request wins over the session's active one: the active
+    // organization is shared by every tab, the header belongs to this tab's URL.
+    const orgId = requestedOrganization(request) ?? current.session.activeOrganizationId;
     if (orgId === null || orgId === undefined) {
       throw new ApiError(
         "no_active_organization",
-        "Choose an organization first (`POST /v1/auth/organization/set-active`).",
+        "Choose an organization: send `Centrava-Organization`, or `POST /v1/auth/organization/set-active`.",
       );
     }
     if (environment === "mainnet" && !this.env.FEATURE_MAINNET) throw this.environmentDisabled(environment);
@@ -153,7 +176,7 @@ export class PrincipalResolver {
     if (found.role === undefined || found.organization === undefined) {
       throw new ApiError(
         "no_active_organization",
-        "You are not a member of the active organization. Choose another one (`POST /v1/auth/organization/set-active`).",
+        "You are not a member of this organization. Choose one you belong to.",
       );
     }
     const { role } = found;

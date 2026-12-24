@@ -72,7 +72,8 @@
 ```
 
 `[org]` (slug) and `[env]` (`testnet` | `mainnet`) in the URL make links shareable and
-environment-explicit. A copied testnet link never opens mainnet data.
+environment-explicit. A copied testnet link never opens mainnet data. Slugs are 2–48 lowercase
+letters, digits or single hyphens, and the dashboard's own paths (`api`, `sign-in`, …) are reserved.
 
 ## 3. Key flows
 

@@ -90,16 +90,21 @@ verified behaviour behind each choice is in the verification log (V59).
    (`PrincipalResolver`) into `{ orgId, environment, permissions, actor }`:
    - **API key** (`Authorization: Bearer ck_…`, wins over a cookie): organization, environment
      (`ck_test_` → testnet, `ck_live_` → mainnet) and permissions come from the key. A
-     `Centrava-Environment` header, if sent, must match.
-   - **Dashboard session** (cookie): the session's active organization, re-checked against
-     `members` on every request (removal and role changes apply immediately); permissions from the
+     `Centrava-Environment` or `Centrava-Organization` header, if sent, must match.
+   - **Dashboard session** (cookie): the organization named by `Centrava-Organization`, which the
+     dashboard takes from the page's URL; without the header, the session's active organization.
+     The active organization is shared by every tab, so relying on it could make one tab act on
+     another tab's organization. The header only selects: membership is checked against
+     `members` on every request (removal and role changes apply immediately), and an organization
+     the member is not in answers like an unknown one. Permissions come from the
      role (§2.3); `Centrava-Environment` is required. Requests that change data must carry the
      dashboard's `Origin` (CSRF protection; the dashboard's proxy must forward it). If the
      organization sets `require_2fa`, members without 2FA get `two_factor_required`.
    - **Mainnet** needs the platform switch (`FEATURE_MAINNET`) and the organization's
      `mainnet_enabled`; otherwise `environment_disabled`.
 2. **Tenant scope.** `org_id` and `environment` come only from the authenticated principal
-   (session + `Centrava-Environment`, or API key). Never from request bodies or paths.
+   (session + `Centrava-Organization` + `Centrava-Environment`, or API key). Never from request
+   bodies or paths.
 3. **Database RLS.** Transaction-local `app.org_id` / `app.environment`; policies `USING` +
    `WITH CHECK`; `FORCE ROW LEVEL SECURITY`. Shared tables the API role cannot read
    (`chain_events`) are reached only through narrow `SECURITY DEFINER` functions that check the
@@ -274,6 +279,8 @@ none), and IDs in metadata are public IDs (`dst_…`, `usr_…`), never database
 | Input validation | Zod at every boundary (HTTP, env config, RPC responses, webhook payload building); `strict()` objects |
 | Output encoding | React escaping; no `dangerouslySetInnerHTML` except sanitized docs MDX |
 | CSRF | SameSite cookies + `Origin`/`Sec-Fetch-Site` check + double-submit token on mutating dashboard calls |
+| Dashboard proxy | `apps/web/lib/api-proxy.ts`: only `/api/v1/…`, no dot segments; an allow-list of request headers (never `Authorization` or internal headers); redirects are not followed; 30 s timeout. The web server holds no secrets. **Deployment:** put the dashboard behind an edge proxy that sets or appends `X-Forwarded-For` (Next keeps a value the client sent), and list only the web server in the API's `TRUST_PROXY`; otherwise clients could fake their address or all share one sign-in limit |
+| Dashboard guard | `proxy.ts` only checks that a session cookie exists; the `[org]/[env]` layout asks the API for the session, membership and permissions. Unknown and foreign organizations both answer 404. `?next=` accepts same-origin paths only (no open redirect). Hidden navigation is a convenience: the API enforces every permission |
 | CORS | API: no CORS for cookie routes (same-origin via proxy); API-key routes allow server-to-server (no browser usage promoted) |
 | Security headers (web) | strict CSP with nonces, `frame-ancestors 'none'`, HSTS (preload after launch), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Content-Type-Options: nosniff` |
 | DB safety | parameterised queries only (Drizzle); `statement_timeout` per role; least-privilege roles |

@@ -193,7 +193,13 @@ and do not bundle the gallery).
 
 **Implemented in P7-T02:** `StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`,
 `HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`,
-`StaleDataNotice`, `PermissionGate`. The others arrive with the pages that need them (P7-T03+).
+`StaleDataNotice`, `PermissionGate`.
+
+**Implemented in P7-T03** (`apps/web/components/shell/`): `AppShell`, sidebar, top bar,
+`OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner`, `CommandMenu`, indexer health; and the
+primitives `DropdownMenu`, `Command`, `Sheet`. Not yet: collapsing the sidebar on desktop, the
+open-exceptions count (P7-T05), and confirming a switch that would discard form input (with the
+first forms). The others arrive with the pages that need them.
 
 Decisions worth knowing:
 - `AmountDisplay` formats with integer string arithmetic (via `@centrava/core`), groups thousands,

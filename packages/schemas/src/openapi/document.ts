@@ -85,7 +85,9 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
   const permission = routePermission(route);
   const idempotency = routeIdempotency(route);
   const headers = [
-    ...(permission === undefined ? [] : [{ $ref: "#/components/parameters/Environment" }]),
+    ...(permission === undefined
+      ? []
+      : [{ $ref: "#/components/parameters/Environment" }, { $ref: "#/components/parameters/Organization" }]),
     ...(idempotency === "optional" ? [{ $ref: "#/components/parameters/IdempotencyKey" }] : []),
     ...(idempotency === "required" ? [{ $ref: "#/components/parameters/IdempotencyKeyRequired" }] : []),
   ];
@@ -164,7 +166,7 @@ export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES):
             in: "cookie",
             name: "centrava.session_token",
             description:
-              "The dashboard's session (from `/v1/auth/sign-in/email`). Requests must also send `Centrava-Environment`, and requests that change data must come from the dashboard's origin.",
+              "The dashboard's session (from `/v1/auth/sign-in/email`). Requests must also send `Centrava-Environment` (and usually `Centrava-Organization`), and requests that change data must come from the dashboard's origin.",
           },
         },
         parameters: {
@@ -175,6 +177,14 @@ export function buildOpenApiDocument(routes: readonly RouteContract[] = ROUTES):
             description:
               "Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.",
             schema: { type: "string", enum: ["testnet", "mainnet"] },
+          },
+          Organization: {
+            name: "Centrava-Organization",
+            in: "header",
+            required: false,
+            description:
+              "Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.",
+            schema: { type: "string", examples: ["org_01jfzq3v8se6fa5gq2k1v0m3xd"] },
           },
           IdempotencyKey: idempotencyKeyParameter(false),
           IdempotencyKeyRequired: idempotencyKeyParameter(true),

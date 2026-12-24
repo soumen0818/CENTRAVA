@@ -71,7 +71,7 @@ export const ERROR_CATALOGUE = {
     status: 403,
     title: "No active organization",
     description:
-      "The signed-in member has not chosen an organization, or is no longer a member of it. Choose one with `POST /v1/auth/organization/set-active`.",
+      "The signed-in member has not chosen an organization, or is not (or no longer) a member of the one chosen. Send `Centrava-Organization` with an organization you belong to, or choose one with `POST /v1/auth/organization/set-active`.",
   },
   two_factor_required: {
     status: 403,

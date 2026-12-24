@@ -1,20 +1,22 @@
-import { ThemeSwitcher } from "@centrava/ui/react";
+// `/`: the first organization's testnet overview, or a note when the user belongs to none yet.
+import { EmptyState } from "@centrava/ui/react";
+import { Building2 } from "lucide-react";
+import { redirect } from "next/navigation";
+import { shellPath } from "../lib/navigation";
+import { getSessionUser, listMemberOrganizations } from "../lib/server-api";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const user = await getSessionUser();
+  if (user === null) redirect("/sign-in");
+  const [first] = await listMemberOrganizations();
+  if (first) redirect(shellPath(first.slug, "testnet"));
   return (
-    <>
-      <p role="status" className="border-b border-subtle bg-warning-tint px-6 py-2 text-label text-warning">
-        <strong>Testnet only</strong>: Centrava is in early development. Nothing here moves real funds.
-      </p>
-      <main className="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-12">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-title">Centrava Dashboard</h1>
-          <ThemeSwitcher />
-        </div>
-        <p className="text-secondary">
-          The operations console (deposits, customers, exceptions, reconciliation) is built in Phase 7.
-        </p>
-      </main>
-    </>
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-6">
+      <EmptyState
+        icon={<Building2 />}
+        title="You are not in an organization yet"
+        description="Ask an owner or admin to invite you, then open the link in the invitation email."
+      />
+    </main>
   );
 }

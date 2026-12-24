@@ -91,6 +91,8 @@ export const depositAddresses = pgTable(
     unique("deposit_addresses_id_destination_unique").on(t.id, t.destinationId),
     unique("deposit_addresses_id_customer_unique").on(t.id, t.customerId),
     index("deposit_addresses_customer_idx").on(t.orgId, t.environment, t.customerId),
+    // Look-up by the address a payer used (dashboard search, ?address=).
+    index("deposit_addresses_encoded_idx").on(t.orgId, t.environment, t.encodedAddress),
     check("deposit_addresses_routing_id_check", sql`${t.routingId} BETWEEN 1 AND 9223372036854775807`),
     check("deposit_addresses_encoding_version_check", sql`${t.encodingVersion} >= 1`),
     // The address format must match the strategy, and only the memo strategy has a memo.

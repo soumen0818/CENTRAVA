@@ -219,6 +219,7 @@ deposit_addresses
   status ('active'|'disabled'), created_at, disabled_at, disabled_by
   UNIQUE (destination_id, routing_id)           -- routing ids never reused, even after disable
   UNIQUE (destination_id, customer_id, strategy) WHERE status = 'active'
+  INDEX (org_id, environment, encoded_address)  -- look up an address (0032)
 ```
 
 **Tenant-safe foreign keys.** PostgreSQL does not apply RLS to foreign-key checks, so a plain

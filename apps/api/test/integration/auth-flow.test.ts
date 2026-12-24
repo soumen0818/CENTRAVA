@@ -161,6 +161,13 @@ describe("sign-up → verify → sign-in → create organization", () => {
     expect(session.status).toBe(200);
     expect(session.body.user).toMatchObject({ email: address, emailVerified: true });
 
+    // The slug names the organization in dashboard URLs: URL-safe, and never one of its own paths.
+    for (const slug of ["sign-in", "api", "Acme", "acme payments", "acme/x"]) {
+      const refused = await post("/organization/create", { name: "Acme Payments", slug }, cookie);
+      expect(refused.status, slug).toBe(400);
+      expect(refused.body.code, slug).toBe("INVALID_ORGANIZATION_SLUG");
+    }
+
     const created = await post("/organization/create", { name: "Acme Payments", slug: `acme-${counter}` }, cookie);
     expect(created.status).toBe(200);
     const orgId = created.body.id as string;

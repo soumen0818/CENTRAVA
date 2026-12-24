@@ -162,6 +162,7 @@ export class DepositAddressesService {
         startingAfter: query.starting_after === undefined ? undefined : parsePublicId("addr", query.starting_after),
         customerId: query.customer === undefined ? undefined : parsePublicId("cus", query.customer),
         destinationId: query.destination === undefined ? undefined : parsePublicId("dst", query.destination),
+        encodedAddress: query.address,
       }),
     );
     const data = page.addresses.map(toDepositAddressResponse);

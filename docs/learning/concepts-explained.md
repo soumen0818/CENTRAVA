@@ -782,3 +782,25 @@ A `disabled` button can't be focused, so keyboard and screen-reader users can't 
 they can't use it. For actions blocked by your role, `PermissionGate` uses `aria-disabled`
 instead: the button stays focusable, is announced as dimmed, ignores clicks, and shows the reason
 ("Only admins and owners can revoke API keys"). The server still checks every permission.
+
+### Same-origin proxy
+**What:** the browser only ever talks to the dashboard's own address. Calls to `/api/v1/…` are
+passed on by the dashboard's server to the API, and the answer comes back the same way.
+**Analogy:** a hotel reception. Guests ask at the desk; they never walk into the kitchen.
+**Why:** browsers restrict cookies sent to a *different* site. With one address, the sign-in cookie
+simply works, and no other website needs permission to call the API.
+**In our code:** `apps/web/lib/api-proxy.ts` passes on only the headers on a short list.
+
+### Why the organization is in the URL
+**What:** a page's address says which organization and environment it shows:
+`/acme/testnet/deposits`. Every API call from that page names the same two.
+**Why:** the alternative is one "current organization" remembered for the whole sign-in. Open Acme in
+one tab, switch to Beta in another, and the Acme tab would quietly start acting on Beta. In financial
+software that is dangerous. The name in the URL is only a *choice*, though: the API still checks on
+every request that you are a member.
+
+### Auth guard: a fast check and a real check
+**What:** `proxy.ts` looks only for a sign-in cookie, and sends you to sign in if there is none. The
+page layout then asks the API whether the session is valid and what you may do.
+**Analogy:** a glance at whether you hold a ticket, then a scan of the ticket.
+**Why:** the glance is fast but proves nothing (anyone can make up a cookie). Only the API decides.
