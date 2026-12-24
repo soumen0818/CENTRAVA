@@ -65,6 +65,10 @@
       "description": "Where Centrava sends events, signed with Standard Webhooks. The signing secret is shown only when it is made (creation and rotation)."
     },
     {
+      "name": "Webhook deliveries",
+      "description": "The delivery log: each event sent to each endpoint, with every attempt. Retry one delivery, or all of an endpoint's failed deliveries after fixing its receiver."
+    },
+    {
       "name": "Indexer",
       "description": "How far Centrava has read the network, for explaining a payment that has not shown up yet."
     },
@@ -9050,6 +9054,868 @@
         }
       }
     },
+    "/v1/webhook-deliveries": {
+      "get": {
+        "operationId": "listWebhookDeliveries",
+        "summary": "List webhook deliveries",
+        "description": "The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, status (repeatable) and creation time. Test pings are included.",
+        "tags": [
+          "Webhook deliveries"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^wd_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "wd_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "in": "query",
+            "name": "endpoint",
+            "schema": {
+              "description": "Only deliveries to this endpoint.",
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deliveries to this endpoint."
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "schema": {
+              "description": "Only deliveries of this event.",
+              "type": "string",
+              "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deliveries of this event."
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only deliveries in these statuses.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "succeeded",
+                    "failed_retrying",
+                    "failed",
+                    "dead"
+                  ]
+                },
+                {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "succeeded",
+                      "failed_retrying",
+                      "failed",
+                      "dead"
+                    ]
+                  }
+                }
+              ]
+            },
+            "description": "Only deliveries in these statuses."
+          },
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Only deliveries created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only deliveries created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only deliveries created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only deliveries created before this time (RFC 3339)."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of deliveries.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-deliveries/{id}": {
+      "get": {
+        "operationId": "getWebhookDelivery",
+        "summary": "Get a webhook delivery",
+        "description": "The delivery with every attempt: status code or error, duration and the start of the response body.",
+        "tags": [
+          "Webhook deliveries"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^wd_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `wd_`.",
+              "examples": [
+                "wd_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `wd_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryWithAttempts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-deliveries/{id}/retry": {
+      "post": {
+        "operationId": "retryWebhookDelivery",
+        "summary": "Retry a webhook delivery",
+        "description": "Sends the delivery again within seconds, with the same event and `webhook-id`. A `failed`, `dead` or `succeeded` delivery gets one more attempt: if it fails it ends `failed`, without automatic retries. A `failed_retrying` delivery is sent now instead of at `next_attempt_at`, and keeps its automatic retries. A `pending` delivery is already queued and is returned unchanged. The endpoint must be enabled.",
+        "tags": [
+          "Webhook deliveries"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^wd_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `wd_`.",
+              "examples": [
+                "wd_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `wd_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery, queued.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDelivery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`idempotency_key_reused`: Idempotency key reused with a different request",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-endpoints/{id}/retry-deliveries": {
+      "post": {
+        "operationId": "retryWebhookEndpointDeliveries",
+        "summary": "Retry an endpoint's failed deliveries",
+        "description": "After fixing a receiver: queues one more attempt for each of the endpoint's `failed` and `dead` deliveries created in a time range, oldest first, at most 1000 per call. Each behaves like a single retry. The endpoint must be enabled.",
+        "tags": [
+          "Webhook deliveries"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "created": {
+                    "type": "object",
+                    "properties": {
+                      "gte": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "Deliveries created at or after this time (RFC 3339)."
+                      },
+                      "lt": {
+                        "description": "Deliveries created before this time (RFC 3339). Default: now.",
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    },
+                    "required": [
+                      "gte"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "status": {
+                    "description": "Which deliveries to retry. Default both.",
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "dead"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "created"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many deliveries were queued.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryRetry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`idempotency_key_reused`: Idempotency key reused with a different request",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/indexer/status": {
       "get": {
         "operationId": "getIndexerStatus",
@@ -13135,6 +14001,376 @@
           "data"
         ],
         "description": "A test event, sent to one endpoint only and signed like every other event. It is not in the event log (`GET /v1/events`)."
+      },
+      "WebhookDeliveryList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDelivery"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^wd_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `wd_`.",
+            "examples": [
+              "wd_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "webhook_delivery"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "endpoint": {
+            "type": "string",
+            "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `we_`.",
+            "examples": [
+              "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "The event delivered; also the `webhook-id` header of every attempt.",
+            "examples": [
+              "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "deposit.credited",
+              "deposit.unmatched",
+              "outflow.detected",
+              "reconciliation.completed",
+              "exception.opened",
+              "exception.resolved",
+              "webhook.ping"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed_retrying",
+              "failed",
+              "dead"
+            ],
+            "description": "`pending`: queued (new, or retried by hand). `succeeded`: answered with 2xx. `failed_retrying`: failed, retried automatically at `next_attempt_at`. `failed`: refused by the receiver (a 4xx other than 408 and 429, or a redirect), or a manual retry failed; not retried automatically. `dead`: failed 8 times over about 27 hours; not retried automatically. Every status except `pending` can be retried by hand."
+          },
+          "attempt_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it will be sent (next); set for `pending` and `failed_retrying` only."
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "endpoint",
+          "event",
+          "event_type",
+          "status",
+          "attempt_count",
+          "next_attempt_at",
+          "last_attempt_at",
+          "created_at"
+        ],
+        "description": "One event sent to one endpoint, retried until it succeeds or gives up."
+      },
+      "WebhookDeliveryWithAttempts": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^wd_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `wd_`.",
+            "examples": [
+              "wd_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "webhook_delivery"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "endpoint": {
+            "type": "string",
+            "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `we_`.",
+            "examples": [
+              "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "The event delivered; also the `webhook-id` header of every attempt.",
+            "examples": [
+              "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "deposit.credited",
+              "deposit.unmatched",
+              "outflow.detected",
+              "reconciliation.completed",
+              "exception.opened",
+              "exception.resolved",
+              "webhook.ping"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed_retrying",
+              "failed",
+              "dead"
+            ],
+            "description": "`pending`: queued (new, or retried by hand). `succeeded`: answered with 2xx. `failed_retrying`: failed, retried automatically at `next_attempt_at`. `failed`: refused by the receiver (a 4xx other than 408 and 429, or a redirect), or a manual retry failed; not retried automatically. `dead`: failed 8 times over about 27 hours; not retried automatically. Every status except `pending` can be retried by hand."
+          },
+          "attempt_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it will be sent (next); set for `pending` and `failed_retrying` only."
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookAttempt"
+            },
+            "description": "Oldest first."
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "endpoint",
+          "event",
+          "event_type",
+          "status",
+          "attempt_count",
+          "next_attempt_at",
+          "last_attempt_at",
+          "created_at",
+          "attempts"
+        ],
+        "description": "A delivery with its attempts."
+      },
+      "WebhookAttempt": {
+        "type": "object",
+        "properties": {
+          "attempt_number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "attempted_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "response_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The HTTP status, when a response arrived."
+          },
+          "response_body_excerpt": {
+            "description": "Up to 2 KB of the response body, kept for 90 days.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_code": {
+            "description": "Why no response arrived: `timeout`, `connection`, `tls`, `dns`, `ssrf_blocked` (the URL now points at a non-public address), `secret_unavailable` (a Centrava configuration problem; nothing was sent).",
+            "examples": [
+              "timeout"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "attempt_number",
+          "attempted_at",
+          "duration_ms",
+          "response_status",
+          "response_body_excerpt",
+          "error_code"
+        ],
+        "description": "One HTTP request of a delivery."
+      },
+      "WebhookDeliveryRetry": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "webhook_delivery_retry"
+          },
+          "retried": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Deliveries queued by this call."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True when more deliveries matched than one call queues (1000): call again to queue the rest."
+          }
+        },
+        "required": [
+          "object",
+          "retried",
+          "has_more"
+        ],
+        "description": "The result of a bulk retry."
       },
       "IndexerStatus": {
         "type": "object",

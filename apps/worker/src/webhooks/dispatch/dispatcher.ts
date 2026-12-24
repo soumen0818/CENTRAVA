@@ -72,7 +72,13 @@ export class Dispatcher {
     const attemptNumber = delivery.attemptCount + 1;
     const result = await this.#send(delivery, attemptedAt);
     const durationMs = "durationMs" in result ? result.durationMs : 0;
-    const outcome = decideOutcome(result, attemptNumber, this.#now(), (options.random ?? Math.random)());
+    const outcome = decideOutcome(
+      result,
+      attemptNumber,
+      this.#now(),
+      (options.random ?? Math.random)(),
+      delivery.manual,
+    );
     const recorded = await recordDeliveryAttempt(options.database, delivery, {
       attemptedAt,
       durationMs,

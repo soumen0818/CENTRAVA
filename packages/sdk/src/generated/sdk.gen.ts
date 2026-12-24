@@ -3,7 +3,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetWebhookEndpointData, GetWebhookEndpointErrors, GetWebhookEndpointResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RotateWebhookEndpointSecretData, RotateWebhookEndpointSecretErrors, RotateWebhookEndpointSecretResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses } from './types.gen.js';
+import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetWebhookDeliveryData, GetWebhookDeliveryErrors, GetWebhookDeliveryResponses, GetWebhookEndpointData, GetWebhookEndpointErrors, GetWebhookEndpointResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, ListWebhookDeliveriesData, ListWebhookDeliveriesErrors, ListWebhookDeliveriesResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RetryWebhookDeliveryData, RetryWebhookDeliveryErrors, RetryWebhookDeliveryResponses, RetryWebhookEndpointDeliveriesData, RetryWebhookEndpointDeliveriesErrors, RetryWebhookEndpointDeliveriesResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RotateWebhookEndpointSecretData, RotateWebhookEndpointSecretErrors, RotateWebhookEndpointSecretResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -722,6 +722,70 @@ export const testWebhookEndpoint = <ThrowOnError extends boolean = false>(option
         }],
     url: '/v1/webhook-endpoints/{id}/test',
     ...options
+});
+
+/**
+ * List webhook deliveries
+ *
+ * The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, status (repeatable) and creation time. Test pings are included.
+ */
+export const listWebhookDeliveries = <ThrowOnError extends boolean = false>(options?: Options<ListWebhookDeliveriesData, ThrowOnError>): RequestResult<ListWebhookDeliveriesResponses, ListWebhookDeliveriesErrors, ThrowOnError> => (options?.client ?? client).get<ListWebhookDeliveriesResponses, ListWebhookDeliveriesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-deliveries',
+    ...options
+});
+
+/**
+ * Get a webhook delivery
+ *
+ * The delivery with every attempt: status code or error, duration and the start of the response body.
+ */
+export const getWebhookDelivery = <ThrowOnError extends boolean = false>(options: Options<GetWebhookDeliveryData, ThrowOnError>): RequestResult<GetWebhookDeliveryResponses, GetWebhookDeliveryErrors, ThrowOnError> => (options.client ?? client).get<GetWebhookDeliveryResponses, GetWebhookDeliveryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-deliveries/{id}',
+    ...options
+});
+
+/**
+ * Retry a webhook delivery
+ *
+ * Sends the delivery again within seconds, with the same event and `webhook-id`. A `failed`, `dead` or `succeeded` delivery gets one more attempt: if it fails it ends `failed`, without automatic retries. A `failed_retrying` delivery is sent now instead of at `next_attempt_at`, and keeps its automatic retries. A `pending` delivery is already queued and is returned unchanged. The endpoint must be enabled.
+ */
+export const retryWebhookDelivery = <ThrowOnError extends boolean = false>(options: Options<RetryWebhookDeliveryData, ThrowOnError>): RequestResult<RetryWebhookDeliveryResponses, RetryWebhookDeliveryErrors, ThrowOnError> => (options.client ?? client).post<RetryWebhookDeliveryResponses, RetryWebhookDeliveryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-deliveries/{id}/retry',
+    ...options
+});
+
+/**
+ * Retry an endpoint's failed deliveries
+ *
+ * After fixing a receiver: queues one more attempt for each of the endpoint's `failed` and `dead` deliveries created in a time range, oldest first, at most 1000 per call. Each behaves like a single retry. The endpoint must be enabled.
+ */
+export const retryWebhookEndpointDeliveries = <ThrowOnError extends boolean = false>(options: Options<RetryWebhookEndpointDeliveriesData, ThrowOnError>): RequestResult<RetryWebhookEndpointDeliveriesResponses, RetryWebhookEndpointDeliveriesErrors, ThrowOnError> => (options.client ?? client).post<RetryWebhookEndpointDeliveriesResponses, RetryWebhookEndpointDeliveriesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}/retry-deliveries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

@@ -50,8 +50,9 @@
 | `PATCH` · `DELETE` | `/v1/webhook-endpoints/{id}` | `webhooks:write` | ✅ | PATCH: `url`, `description`, `event_types`, `status` (`enabled`/`disabled`); DELETE archives (final, `409 webhook_endpoint_archived` afterwards), repeating it returns the endpoint |
 | `POST` | `/v1/webhook-endpoints/{id}/rotate-secret` | `webhooks:write` | ✅ | new secret returned once; `overlap_hours` 0–24 (default 24): the previous secret signs too until then, so deliveries carry two signatures |
 | `POST` | `/v1/webhook-endpoints/{id}/test` | `webhooks:write` | ✅ | `202`: queues a `webhook.ping` event for this endpoint only (not in the event log); `409 webhook_endpoint_disabled` unless enabled |
-| `GET` | `/v1/webhook-deliveries` · `/{id}` | `webhooks:read` | ✅ | attempts inline |
-| `POST` | `/v1/webhook-deliveries/{id}/retry` | `webhooks:write` | ✅ | |
+| `GET` | `/v1/webhook-deliveries` · `/{id}` | `webhooks:read` | ✅ | filters `endpoint`, `event`, `status` (repeatable), `created[gte\|lt]`; attempts inline on `/{id}` |
+| `POST` | `/v1/webhook-deliveries/{id}/retry` | `webhooks:write` | ✅ | one more attempt for `failed`/`dead`/`succeeded` (no automatic retries after it); `failed_retrying` sent now; `pending` unchanged; enabled endpoints only; audited |
+| `POST` | `/v1/webhook-endpoints/{id}/retry-deliveries` | `webhooks:write` | ✅ | bulk: the endpoint's `failed`/`dead` deliveries with `created.gte` ≤ created < `created.lt` (default now), oldest first, ≤ 1,000 per call (`has_more`); audited once per call |
 | `POST` | `/v1/api-keys` | `api_keys:write` | ✅ | **dashboard session only**; returns secret once |
 | `GET` | `/v1/api-keys` | `api_keys:read` | ✅ | metadata only |
 | `POST` | `/v1/api-keys/{id}/revoke` | `api_keys:write` | ✅ | session only |

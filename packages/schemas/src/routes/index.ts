@@ -36,6 +36,12 @@ import {
 import { getOrganization, listAssets, updateOrganization } from "./organization.js";
 import { getOutflow, listOutflows } from "./outflows.js";
 import {
+  getWebhookDelivery,
+  listWebhookDeliveries,
+  retryWebhookDelivery,
+  retryWebhookEndpointDeliveries,
+} from "./webhook-deliveries.js";
+import {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
   getWebhookEndpoint,
@@ -145,6 +151,19 @@ export {
 } from "./organization.js";
 export { getOutflow, listOutflows, OutflowListSchema, OutflowSchema } from "./outflows.js";
 export {
+  getWebhookDelivery,
+  listWebhookDeliveries,
+  MAX_BULK_RETRY,
+  retryWebhookDelivery,
+  retryWebhookEndpointDeliveries,
+  WEBHOOK_DELIVERY_STATUSES,
+  WebhookAttemptSchema,
+  WebhookDeliveryListSchema,
+  WebhookDeliveryRetrySchema,
+  WebhookDeliverySchema,
+  WebhookDeliveryWithAttemptsSchema,
+} from "./webhook-deliveries.js";
+export {
   createWebhookEndpoint,
   deleteWebhookEndpoint,
   getWebhookEndpoint,
@@ -208,6 +227,10 @@ export const ROUTES: readonly RouteContract[] = [
   deleteWebhookEndpoint,
   rotateWebhookEndpointSecret,
   testWebhookEndpoint,
+  listWebhookDeliveries,
+  getWebhookDelivery,
+  retryWebhookDelivery,
+  retryWebhookEndpointDeliveries,
   getIndexerStatus,
   createApiKey,
   listApiKeys,
@@ -270,6 +293,11 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
     name: "Webhook endpoints",
     description:
       "Where Centrava sends events, signed with Standard Webhooks. The signing secret is shown only when it is made (creation and rotation).",
+  },
+  {
+    name: "Webhook deliveries",
+    description:
+      "The delivery log: each event sent to each endpoint, with every attempt. Retry one delivery, or all of an endpoint's failed deliveries after fixing its receiver.",
   },
   {
     name: "Indexer",

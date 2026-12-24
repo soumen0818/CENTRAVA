@@ -534,6 +534,8 @@ webhook_deliveries
                                   -- CHECK: next_attempt_at set ⇔ pending or failed_retrying
   locked_until null               -- the dispatcher's lease while it sends (0029); cleared when the
                                   -- attempt is recorded, or simply expires if the worker died
+                                  -- pending with attempt_count > 0 = retried by hand (P6-T06): the
+                                  -- worker never records pending, so the dispatcher gives it one try
   UNIQUE (event_id, endpoint_id)
   INDEX (next_attempt_at) WHERE status IN ('pending','failed_retrying')
   INDEX (endpoint_id) WHERE locked_until IS NOT NULL  -- in-flight count per endpoint

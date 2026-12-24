@@ -65,14 +65,20 @@ function refusalCode(problem: string): string {
   }
 }
 
-/** Decides a delivery's next state from attempt number `attemptNumber`'s result. */
+/**
+ * Decides a delivery's next state from attempt number `attemptNumber`'s result. A `manual` attempt
+ * (a retry by hand, P6-T06) is a single try: a retryable failure ends it `failed`, without automatic
+ * retries and without a new dead letter; 410 still disables the endpoint.
+ */
 export function decideOutcome(
   result: SafeFetchResult | { readonly kind: "unsigned"; readonly errorCode: string },
   attemptNumber: number,
   now: Date,
   random: number,
+  manual = false,
 ): AttemptOutcome {
   const retry = (fields: Pick<AttemptOutcome, "responseStatus" | "responseBodyExcerpt" | "errorCode">) => {
+    if (manual) return { ...fields, status: "failed" as const, nextAttemptAt: null, endpointGone: false };
     const delay = retryDelayMs(attemptNumber, random);
     return delay === undefined
       ? { ...fields, status: "dead" as const, nextAttemptAt: null, endpointGone: false }

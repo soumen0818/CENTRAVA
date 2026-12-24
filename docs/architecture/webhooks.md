@@ -198,10 +198,31 @@ A dead delivery opens `webhook_dead_letter` (warning; one open exception per end
 letters update its details). Exception details hold the endpoint, delivery and event IDs, the
 URL's **host only**, the attempt count and the last status or error. An auto-disabled endpoint's
 other deliveries wait, unsent, until someone enables it again (`PATCH … status: enabled`). The
-5-day auto-disable sweep is part of housekeeping (P6-T07); manual retry is P6-T06.
+5-day auto-disable sweep is part of housekeeping (P6-T07).
 
 Manual actions (permission `webhooks:write`): retry one delivery, retry all failed deliveries for
 an endpoint in a time range, and send a test event (`ping`).
+
+**Delivery log and manual retry (P6-T06).** `GET /v1/webhook-deliveries` lists deliveries (filters
+`endpoint`, `event`, `status`, `created[gte|lt]`; test pings included) and `GET …/{id}` adds every
+attempt (`webhooks:read`). A retry adds an attempt to the same delivery, so the event and its
+`webhook-id` never change; the worker picks it up within about a second.
+
+| Delivery status | `POST /v1/webhook-deliveries/{id}/retry` |
+|---|---|
+| `failed`, `dead`, `succeeded` | back to `pending`, due now; gets **one** attempt. A retryable failure ends it `failed` again (no automatic schedule, no new dead letter); `410` still disables the endpoint |
+| `failed_retrying` | sent now instead of at `next_attempt_at`; keeps its automatic retries |
+| `pending` | already queued: returned unchanged, not audited |
+
+`POST /v1/webhook-endpoints/{id}/retry-deliveries` with `created.gte` (and optional `created.lt`,
+default now; optional `status`: `failed`, `dead`, default both) queues the endpoint's matching
+deliveries the same way, oldest first, at most 1,000 per call (`has_more` says to call again). Both
+need an enabled endpoint (`409 webhook_endpoint_disabled` / `webhook_endpoint_archived`). How the
+worker knows a retry is manual: the worker never records an attempt as `pending`, so "pending with
+at least one attempt" can only come from a manual retry. Audit action `webhook_delivery.manual_retry`:
+one entry per retried delivery (target the delivery; metadata endpoint, event, previous status), or
+one per bulk call that queued something (target the endpoint; metadata the range, statuses and
+count).
 
 Deleting an endpoint sets its status to `archived` instead of removing the row: its deliveries
 and attempts stay in the delivery log, and no new deliveries are created for it. An archived
@@ -265,5 +286,6 @@ developers, and API keys that hold them).
 | Rotate | `overlap_hours` 0–24, default 24. Returns the new secret once. `0` retires the old secret immediately (for a leaked secret). Rotating during an overlap retires the oldest secret: never more than two are valid. |
 | Test | `202` with a `webhook.ping` event (`data.object` is the endpoint, never its secret). The event names its endpoint (`outbox_events.endpoint_id`), so fan-out (P6-T04) delivers it there only; enabled endpoints only (`409 webhook_endpoint_disabled`). It is not listed in `GET /v1/events`. |
 
-Audit actions: `webhook_endpoint.created`, `.updated`, `.deleted`, `.secret_rotated`; metadata
+Audit actions: `webhook_endpoint.created`, `.updated`, `.deleted`, `.secret_rotated`, and
+`webhook_delivery.manual_retry` (above); metadata
 never holds a secret. The test send is not audited.

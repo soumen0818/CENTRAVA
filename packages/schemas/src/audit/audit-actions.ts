@@ -21,7 +21,7 @@ export const AUDIT_ACTIONS = {
   "webhook_endpoint.updated": "recorded",
   "webhook_endpoint.deleted": "recorded",
   "webhook_endpoint.secret_rotated": "recorded",
-  "webhook_delivery.manual_retry": "P6-T06",
+  "webhook_delivery.manual_retry": "recorded",
   "destination.created": "recorded",
   "destination.updated": "recorded",
   "destination.archived": "recorded",

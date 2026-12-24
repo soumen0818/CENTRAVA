@@ -24,6 +24,7 @@ import {
   type DecodeOutcome,
   type EventDecoder,
   ensureLiveStream,
+  fanOutPendingEvents,
   processPendingEvents,
   runMigrations,
   type SystemDatabase,
@@ -169,6 +170,13 @@ async function buildWorld(label: string): Promise<World> {
   const webhookUrl = `https://hooks.example.com/${label.toLowerCase()}-${newUuid()}`;
   const webhook = await send(api().post("/v1/webhook-endpoints")).send({ url: webhookUrl });
   expect(webhook.status).toBe(201);
+  // A delivery to retry: the test ping, fanned out as the worker would, then failed.
+  expect((await send(api().post(`/v1/webhook-endpoints/${webhook.body.id}/test`))).status).toBe(202);
+  await fanOutPendingEvents(system);
+  await admin.query(
+    "update webhook_deliveries set status = 'failed', attempt_count = 1, next_attempt_at = null where endpoint_id = $1",
+    [parsePublicId("we", webhook.body.id)],
+  );
   const inviteeEmail = `invitee-${label.toLowerCase()}-${newUuid()}@example.test`;
   const invitation = await send(api().post("/v1/invitations")).send({ email: inviteeEmail, role: "developer" });
   expect(invitation.status).toBe(201);
@@ -188,6 +196,7 @@ async function buildWorld(label: string): Promise<World> {
   const entry = await first("/v1/ledger/entries");
   const exception = await first("/v1/exceptions");
   const event = await first("/v1/events");
+  const delivery = await first("/v1/webhook-deliveries");
 
   return {
     owner,
@@ -211,6 +220,7 @@ async function buildWorld(label: string): Promise<World> {
       evt: event.id,
       key: key.body.id,
       we: webhook.body.id,
+      wd: delivery.id,
     },
     values: [
       name,
@@ -309,6 +319,10 @@ const CASES: Record<string, RouteCase> = {
   deleteWebhookEndpoint: {},
   rotateWebhookEndpointSecret: { body: () => ({ overlap_hours: 0 }) },
   testWebhookEndpoint: {},
+  listWebhookDeliveries: {},
+  getWebhookDelivery: {},
+  retryWebhookDelivery: {},
+  retryWebhookEndpointDeliveries: { body: () => ({ created: { gte: "2020-01-01T00:00:00Z" } }) },
   getIndexerStatus: {},
   createApiKey: { body: () => ({ name: "Mine", permissions: ["org:read"] }), expectOtherTenant: { status: 201 } },
   listApiKeys: {},
@@ -493,6 +507,8 @@ async function snapshot(a: World) {
     "/v1/events?limit=100",
     "/v1/webhook-endpoints?limit=100",
     `/v1/webhook-endpoints/${a.ids["we"]}`,
+    "/v1/webhook-deliveries?limit=100",
+    `/v1/webhook-deliveries/${a.ids["wd"]}`,
   ];
   const result: Record<string, unknown> = {};
   for (const path of paths) {

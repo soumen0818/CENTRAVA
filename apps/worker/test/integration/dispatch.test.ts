@@ -400,6 +400,53 @@ describe("answers that end a delivery", () => {
   });
 });
 
+describe("manual retries (P6-T06)", () => {
+  /** What the API's retry does to a finished delivery: back to pending, due now. */
+  const retryByHand = (id: string) =>
+    superuser.query("update webhook_deliveries set status = 'pending', next_attempt_at = $2 where id = $1", [
+      id,
+      clock,
+    ]);
+
+  it("gives a dead delivery a single attempt: a failure ends it failed, without a schedule or a new exception", async () => {
+    const endpoint = await insertEndpoint();
+    answers.set(endpoint.path, { status: 503, body: "still down" });
+    const { id, eventId } = await insertDelivery(endpoint.id);
+    await superuser.query(
+      "update webhook_deliveries set status = 'dead', attempt_count = 8, next_attempt_at = null where id = $1",
+      [id],
+    );
+    await retryByHand(id);
+
+    const [report] = await pass();
+    expect(report).toMatchObject({ attemptNumber: 9, recorded: true });
+    expect(report?.delivery.manual).toBe(true);
+    expect(await delivery(id)).toMatchObject({ status: "failed", attempt_count: 9, next_attempt_at: null });
+    expect(await exceptionsFor(endpoint.id)).toEqual([]);
+    // Same event, same webhook-id as the automatic attempts had.
+    expect(received_for(endpoint.path)[0]?.headers["webhook-id"]).toBe(toPublicId("evt", eventId as Uuid));
+
+    // Fixed: the next manual retry succeeds.
+    answers.delete(endpoint.path);
+    await retryByHand(id);
+    await pass();
+    expect(await delivery(id)).toMatchObject({ status: "succeeded", attempt_count: 10 });
+    expect((await attempts(id)).map((row) => row.attempt_number)).toEqual([9, 10]);
+  });
+
+  it("resends a succeeded delivery", async () => {
+    const endpoint = await insertEndpoint();
+    const { id } = await insertDelivery(endpoint.id);
+    await pass();
+    await retryByHand(id);
+    await pass();
+    expect(await delivery(id)).toMatchObject({ status: "succeeded", attempt_count: 2 });
+    const [first, second] = received_for(endpoint.path);
+    expect(second?.body).toBe(first?.body);
+    expect(second?.headers["webhook-id"]).toBe(first?.headers["webhook-id"]);
+  });
+});
+
 describe("leases", () => {
   it("keeps at most 10 deliveries in flight per endpoint, and frees them when the lease expires", async () => {
     const busy = await insertEndpoint();

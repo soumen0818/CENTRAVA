@@ -228,7 +228,7 @@ its entry. The list is mirrored in
 | `webhook_endpoint.updated` | webhook endpoint changed | recorded |
 | `webhook_endpoint.deleted` | webhook endpoint deleted | recorded |
 | `webhook_endpoint.secret_rotated` | signing secret rotated | recorded |
-| `webhook_delivery.manual_retry` | delivery retried by hand | P6-T06 |
+| `webhook_delivery.manual_retry` | delivery retried by hand (one, or an endpoint's failed deliveries in bulk) | recorded |
 | `destination.created` | destination added | recorded |
 | `destination.updated` | destination changed | recorded |
 | `destination.archived` | destination archived | recorded |

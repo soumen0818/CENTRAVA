@@ -41,6 +41,11 @@ export interface ClaimedDelivery {
   readonly environment: Environment;
   /** Attempts already recorded; this one will be number `attemptCount + 1`. */
   readonly attemptCount: number;
+  /**
+   * Retried by hand (P6-T06): `pending` after an attempt, which only a manual retry produces. It
+   * gets this one attempt; a retryable failure ends it `failed`, not on the automatic schedule.
+   */
+  readonly manual: boolean;
   readonly event: EventRecord;
   readonly endpoint: ClaimedEndpoint;
 }
@@ -107,6 +112,7 @@ export async function claimDueDeliveries(
         orgId: webhookDeliveries.orgId,
         environment: webhookDeliveries.environment,
         attemptCount: webhookDeliveries.attemptCount,
+        status: webhookDeliveries.status,
         eventId: webhookDeliveries.eventId,
         endpointId: webhookDeliveries.endpointId,
       })
@@ -153,6 +159,7 @@ export async function claimDueDeliveries(
           orgId: delivery.orgId,
           environment: delivery.environment,
           attemptCount: delivery.attemptCount,
+          manual: delivery.status === "pending" && delivery.attemptCount > 0,
           event,
           endpoint: {
             id: endpoint.id,

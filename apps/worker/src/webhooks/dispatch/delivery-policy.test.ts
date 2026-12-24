@@ -128,3 +128,23 @@ describe("excerpt", () => {
     expect(cut).toBe("€".repeat(682));
   });
 });
+
+describe("decideOutcome for a manual retry", () => {
+  it("is a single attempt: a retryable failure ends it failed, whatever the attempt number", () => {
+    for (const attempt of [2, 5, 9, 20]) {
+      expect(decideOutcome(response(503), attempt, now, 0.5, true)).toMatchObject({
+        status: "failed",
+        nextAttemptAt: null,
+        responseStatus: 503,
+      });
+    }
+    expect(
+      decideOutcome({ kind: "failed", reason: "timeout", message: "x", durationMs: 1 }, 3, now, 0.5, true),
+    ).toMatchObject({ status: "failed", errorCode: "timeout" });
+  });
+
+  it("still succeeds on 2xx and still disables the endpoint on 410", () => {
+    expect(decideOutcome(response(200), 9, now, 0.5, true).status).toBe("succeeded");
+    expect(decideOutcome(response(410), 9, now, 0.5, true)).toMatchObject({ status: "failed", endpointGone: true });
+  });
+});

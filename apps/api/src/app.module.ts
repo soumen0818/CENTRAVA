@@ -38,6 +38,8 @@ import { METRICS_REGISTRY } from "./metrics/tokens.js";
 import { MovementsController } from "./movements/movements.controller.js";
 import { MovementsService } from "./movements/movements.service.js";
 import { ApiReferenceController } from "./reference/api-reference.controller.js";
+import { WebhookDeliveriesController } from "./webhooks/webhook-deliveries.controller.js";
+import { WebhookDeliveriesService } from "./webhooks/webhook-deliveries.service.js";
 import { WebhookEndpointsController } from "./webhooks/webhook-endpoints.controller.js";
 import {
   WEBHOOK_HOST_RESOLVER,
@@ -94,6 +96,7 @@ export class AppModule {
         ExceptionsController,
         EventsController,
         WebhookEndpointsController,
+        WebhookDeliveriesController,
         AuditLogsController,
         IndexerStatusController,
         MembersController,
@@ -118,6 +121,7 @@ export class AppModule {
         ExceptionsService,
         MembersService,
         WebhookEndpointsService,
+        WebhookDeliveriesService,
       ],
     };
   }

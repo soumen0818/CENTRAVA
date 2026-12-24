@@ -1045,6 +1045,126 @@ export type WebhookPing = {
 };
 
 /**
+ * A page of items, newest first.
+ */
+export type WebhookDeliveryList = {
+    object: 'list';
+    data: Array<WebhookDelivery>;
+    /**
+     * Whether more items follow this page.
+     */
+    has_more: boolean;
+    /**
+     * Pass as `starting_after` to get the next page; null on the last page.
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * One event sent to one endpoint, retried until it succeeds or gives up.
+ */
+export type WebhookDelivery = {
+    /**
+     * ID starting with `wd_`.
+     */
+    id: string;
+    object: 'webhook_delivery';
+    environment: 'testnet' | 'mainnet';
+    /**
+     * ID starting with `we_`.
+     */
+    endpoint: string;
+    /**
+     * The event delivered; also the `webhook-id` header of every attempt.
+     */
+    event: string;
+    event_type: 'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved' | 'webhook.ping';
+    /**
+     * `pending`: queued (new, or retried by hand). `succeeded`: answered with 2xx. `failed_retrying`: failed, retried automatically at `next_attempt_at`. `failed`: refused by the receiver (a 4xx other than 408 and 429, or a redirect), or a manual retry failed; not retried automatically. `dead`: failed 8 times over about 27 hours; not retried automatically. Every status except `pending` can be retried by hand.
+     */
+    status: 'pending' | 'succeeded' | 'failed_retrying' | 'failed' | 'dead';
+    attempt_count: number;
+    /**
+     * When it will be sent (next); set for `pending` and `failed_retrying` only.
+     */
+    next_attempt_at: string | null;
+    last_attempt_at: string | null;
+    created_at: string;
+};
+
+/**
+ * A delivery with its attempts.
+ */
+export type WebhookDeliveryWithAttempts = {
+    /**
+     * ID starting with `wd_`.
+     */
+    id: string;
+    object: 'webhook_delivery';
+    environment: 'testnet' | 'mainnet';
+    /**
+     * ID starting with `we_`.
+     */
+    endpoint: string;
+    /**
+     * The event delivered; also the `webhook-id` header of every attempt.
+     */
+    event: string;
+    event_type: 'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved' | 'webhook.ping';
+    /**
+     * `pending`: queued (new, or retried by hand). `succeeded`: answered with 2xx. `failed_retrying`: failed, retried automatically at `next_attempt_at`. `failed`: refused by the receiver (a 4xx other than 408 and 429, or a redirect), or a manual retry failed; not retried automatically. `dead`: failed 8 times over about 27 hours; not retried automatically. Every status except `pending` can be retried by hand.
+     */
+    status: 'pending' | 'succeeded' | 'failed_retrying' | 'failed' | 'dead';
+    attempt_count: number;
+    /**
+     * When it will be sent (next); set for `pending` and `failed_retrying` only.
+     */
+    next_attempt_at: string | null;
+    last_attempt_at: string | null;
+    created_at: string;
+    /**
+     * Oldest first.
+     */
+    attempts: Array<WebhookAttempt>;
+};
+
+/**
+ * One HTTP request of a delivery.
+ */
+export type WebhookAttempt = {
+    attempt_number: number;
+    attempted_at: string;
+    duration_ms: number;
+    /**
+     * The HTTP status, when a response arrived.
+     */
+    response_status: number | null;
+    /**
+     * Up to 2 KB of the response body, kept for 90 days.
+     */
+    response_body_excerpt: string | null;
+    /**
+     * Why no response arrived: `timeout`, `connection`, `tls`, `dns`, `ssrf_blocked` (the URL now points at a non-public address), `secret_unavailable` (a Centrava configuration problem; nothing was sent).
+     */
+    error_code: string | null;
+};
+
+/**
+ * The result of a bulk retry.
+ */
+export type WebhookDeliveryRetry = {
+    object: 'webhook_delivery_retry';
+    /**
+     * Deliveries queued by this call.
+     */
+    retried: number;
+    /**
+     * True when more deliveries matched than one call queues (1000): call again to queue the rest.
+     */
+    has_more: boolean;
+};
+
+/**
  * How far Centrava has read the network.
  */
 export type IndexerStatus = {
@@ -4281,6 +4401,297 @@ export type TestWebhookEndpointResponses = {
 };
 
 export type TestWebhookEndpointResponse = TestWebhookEndpointResponses[keyof TestWebhookEndpointResponses];
+
+export type ListWebhookDeliveriesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path?: never;
+    query?: {
+        /**
+         * How many items to return, 1–100 (default 25).
+         */
+        limit?: string;
+        /**
+         * Return the items after this one (the previous page's `next_cursor`).
+         */
+        starting_after?: string;
+        /**
+         * Only deliveries to this endpoint.
+         */
+        endpoint?: string;
+        /**
+         * Only deliveries of this event.
+         */
+        event?: string;
+        /**
+         * Only deliveries in these statuses.
+         */
+        status?: 'pending' | 'succeeded' | 'failed_retrying' | 'failed' | 'dead' | Array<'pending' | 'succeeded' | 'failed_retrying' | 'failed' | 'dead'>;
+        /**
+         * Only deliveries created at or after this time (RFC 3339).
+         */
+        'created[gte]'?: string;
+        /**
+         * Only deliveries created before this time (RFC 3339).
+         */
+        'created[lt]'?: string;
+    };
+    url: '/v1/webhook-deliveries';
+};
+
+export type ListWebhookDeliveriesErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type ListWebhookDeliveriesError = ListWebhookDeliveriesErrors[keyof ListWebhookDeliveriesErrors];
+
+export type ListWebhookDeliveriesResponses = {
+    /**
+     * A page of deliveries.
+     */
+    200: WebhookDeliveryList;
+};
+
+export type ListWebhookDeliveriesResponse = ListWebhookDeliveriesResponses[keyof ListWebhookDeliveriesResponses];
+
+export type GetWebhookDeliveryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path: {
+        /**
+         * ID starting with `wd_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-deliveries/{id}';
+};
+
+export type GetWebhookDeliveryErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type GetWebhookDeliveryError = GetWebhookDeliveryErrors[keyof GetWebhookDeliveryErrors];
+
+export type GetWebhookDeliveryResponses = {
+    /**
+     * The delivery.
+     */
+    200: WebhookDeliveryWithAttempts;
+};
+
+export type GetWebhookDeliveryResponse = GetWebhookDeliveryResponses[keyof GetWebhookDeliveryResponses];
+
+export type RetryWebhookDeliveryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * ID starting with `wd_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-deliveries/{id}/retry';
+};
+
+export type RetryWebhookDeliveryErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     */
+    409: Problem;
+    /**
+     * `idempotency_key_reused`: Idempotency key reused with a different request
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type RetryWebhookDeliveryError = RetryWebhookDeliveryErrors[keyof RetryWebhookDeliveryErrors];
+
+export type RetryWebhookDeliveryResponses = {
+    /**
+     * The delivery, queued.
+     */
+    200: WebhookDelivery;
+};
+
+export type RetryWebhookDeliveryResponse = RetryWebhookDeliveryResponses[keyof RetryWebhookDeliveryResponses];
+
+export type RetryWebhookEndpointDeliveriesData = {
+    body: {
+        created: {
+            /**
+             * Deliveries created at or after this time (RFC 3339).
+             */
+            gte: string;
+            /**
+             * Deliveries created before this time (RFC 3339). Default: now.
+             */
+            lt?: string;
+        };
+        /**
+         * Which deliveries to retry. Default both.
+         */
+        status?: Array<'failed' | 'dead'>;
+    };
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}/retry-deliveries';
+};
+
+export type RetryWebhookEndpointDeliveriesErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     */
+    409: Problem;
+    /**
+     * `payload_too_large`: Payload too large
+     */
+    413: Problem;
+    /**
+     * `unsupported_media_type`: Unsupported media type
+     */
+    415: Problem;
+    /**
+     * `idempotency_key_reused`: Idempotency key reused with a different request
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type RetryWebhookEndpointDeliveriesError = RetryWebhookEndpointDeliveriesErrors[keyof RetryWebhookEndpointDeliveriesErrors];
+
+export type RetryWebhookEndpointDeliveriesResponses = {
+    /**
+     * How many deliveries were queued.
+     */
+    200: WebhookDeliveryRetry;
+};
+
+export type RetryWebhookEndpointDeliveriesResponse = RetryWebhookEndpointDeliveriesResponses[keyof RetryWebhookEndpointDeliveriesResponses];
 
 export type GetIndexerStatusData = {
     body?: never;

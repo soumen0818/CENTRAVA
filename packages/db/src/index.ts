@@ -242,6 +242,16 @@ export {
   type Tx,
 } from "./tenant.js";
 export {
+  findWebhookDelivery,
+  listWebhookAttempts,
+  listWebhookDeliveries,
+  retryWebhookDelivery,
+  retryWebhookEndpointDeliveries,
+  type WebhookAttemptRecord,
+  type WebhookDeliveryRecord,
+  type WebhookDeliveryStatus,
+} from "./webhook-deliveries.js";
+export {
   type ClaimedDelivery,
   type ClaimedEndpoint,
   claimDueDeliveries,
