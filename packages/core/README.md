@@ -1,10 +1,10 @@
 # @centrava/core
 
-Foundations shared by every package: IDs, money (bigint), errors, environment parsing.
+Foundations shared by every package: IDs, money (bigint), errors, environment parsing, webhook signing.
 
 | | |
 |---|---|
-| **Status** | IDs, money, errors, `Result` (P2-T01) and environment parsing (P1-T04) implemented ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | IDs, money, errors, `Result` (P2-T01) environment parsing (P1-T04) and webhook signing (P6-T02) implemented ([plan](../../docs/plan/implementation-plan.md)). |
 | **Licence** | Apache-2.0 ([LICENSE](LICENSE), ADR-0013): bundled into the published `@centrava/stellar` |
 | **May import** | imports nothing internal ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
@@ -19,6 +19,7 @@ Foundations shared by every package: IDs, money (bigint), errors, environment pa
 | Errors | `DomainError`, `DOMAIN_ERROR_CODES`, `isDomainError` | The only error type domain code throws; the API maps `code` to RFC 9457 responses. |
 | Result | `Result`, `ok`, `err` | For expected failures the caller must handle. |
 | Environment (`@centrava/core/env`) | `parseEnv`, `loadEnvOrExit`, field helpers | Fail-closed startup validation (P1-T04). |
+| Webhooks (`@centrava/core/webhooks`) | `generateWebhookSecret`, `parseWebhookSecret`, `signWebhook`, `webhookHeaders`, `verifyWebhook`, `WebhookVerificationError` | Standard Webhooks (ADR-0010): `v1` HMAC-SHA256 over `{id}.{timestamp}.{raw body}`; secrets `whsec_…` (32 bytes); ±5 min tolerance; constant-time comparison. Passes the reference library's vectors and agrees with it on random inputs. Separate entry point because it uses `node:crypto`. |
 
 ```ts
 import { formatAmount, newId, parseAmount, parsePublicId } from "@centrava/core";

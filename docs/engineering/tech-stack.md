@@ -86,7 +86,7 @@
 | Property-based tests | fast-check | 4.11.0 |
 | Real Postgres in tests | Testcontainers (`@testcontainers/postgresql`) | 12.2.2 (12.2.3 was younger than the 24 h release-age rule at install time) |
 | E2E browser | Playwright (+ `@axe-core/playwright` for accessibility) | 1.66.0 |
-| Webhook signature vectors | `standardwebhooks` (reference implementation, tests only) | 1.4.2 |
+| Webhook signature vectors | `standardwebhooks` (reference implementation, tests only: `packages/core` devDependency) | 1.4.2 |
 | Contract tests (API ↔ SDK) | OpenAPI snapshot diff + SDK tests against a running API | — |
 
 ## 6. Infrastructure

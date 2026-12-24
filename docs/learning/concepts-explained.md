@@ -549,6 +549,15 @@ keyed hash is enough. bcrypt is for human passwords, which are guessable.
 signature. If it matches, the message is really from us and was not changed.
 **Analogy:** a wax seal on a letter that only we can make, and only they can check.
 **Timestamp in the signature:** stops someone from recording an old webhook and replaying it later.
+**In our code:** `@centrava/core/webhooks`. The signed text is `{event id}.{unix time}.{exact body
+bytes}`. The receiver must check the bytes it received *before* parsing the JSON, because parsing
+and re-serializing can change spaces or key order and break the match. During a secret rotation
+we sign with both secrets, so a receiver that still has the old one keeps working.
+**Constant-time comparison:** comparing two signatures character by character and stopping at the
+first difference leaks, through timing, how much of a guess was right. We compare every byte of
+every signature, always.
+**How we know it is right:** the official library's own test values ("known answers") must come
+out identical, and the official library must accept what we sign, for thousands of random cases.
 
 ### SSRF (Server-Side Request Forgery)
 **What:** an attacker gives us a "webhook URL" that actually points inside our own network

@@ -117,6 +117,12 @@ We follow the open [Standard Webhooks](https://www.standardwebhooks.com/) specif
 - **Receiver verification** (documented, and implemented in `@centrava/sdk`): recompute over the
   **raw** body bytes, compare in constant time, reject if `|now − timestamp| > 5 min`, and
   deduplicate on `webhook-id`.
+- **Implementation (P6-T02):** `@centrava/core/webhooks` generates and parses secrets, signs
+  (`signWebhook`, `webhookHeaders`) and verifies (`verifyWebhook`). The API uses it for endpoint
+  secrets and the worker for deliveries. It matches the reference library's known-answer vectors
+  and agrees with `standardwebhooks` (tests only) both ways on random inputs. Verification reads
+  only `v1` entries, looks at no more than 10, refuses a repeated header, and compares every
+  signature in constant time. The SDK's verifier (P9-T01) must pass the same vectors.
 
 ## 5. Delivery policy
 

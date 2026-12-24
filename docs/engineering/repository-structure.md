@@ -30,7 +30,7 @@ centrava/
 │   ├── worker/                      # outbox fan-out, webhook delivery, reconciliation jobs, housekeeping
 │   │   └── src/
 │   │       ├── main.ts
-│   │       ├── webhooks/            # fanout/, dispatch/, signing/, http/safe-fetch.ts, retry/
+│   │       ├── webhooks/            # fanout/, dispatch/, http/safe-fetch.ts, retry/ (signing: @centrava/core/webhooks)
 │   │       ├── reconciliation/
 │   │       └── housekeeping/        # idempotency-key expiry, attempt pruning
 │   ├── web/                         # Next.js dashboard
@@ -41,7 +41,7 @@ centrava/
 │   │   └── styles/                  # tokens.css (imports packages/ui theme)
 │   └── docs/                        # Fumadocs public documentation + API reference
 ├── packages/
-│   ├── core/                        # ids (TypeID), money (bigint helpers), Result, error base classes, env parsing
+│   ├── core/                        # ids (TypeID), money (bigint helpers), Result, error base classes, env parsing, webhook signing
 │   ├── schemas/                     # Zod API contracts + error catalogue → openapi.json
 │   ├── db/                          # Drizzle schema, SQL migrations, seeds, tx helper (sets RLS context), test utils
 │   ├── ledger/                      # pure double-entry domain + reconciliation math
