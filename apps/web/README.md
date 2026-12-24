@@ -4,7 +4,7 @@ The dashboard (operations console), Next.js 16. Port 3000. Testnet only for now.
 
 | | |
 |---|---|
-| **Status** | App shell, sign-in, sign-up, password reset, invitations and the setup guide (P7-T04); overview, deposits, customers, balances and outflows (P7-T05); quick start, destinations, API keys, webhooks and event log (P7-T06). The other pages are placeholders until P7-T07 and P8. |
+| **Status** | App shell, sign-in, sign-up, password reset, invitations and the setup guide (P7-T04); overview, deposits, customers, balances and outflows (P7-T05); quick start, destinations, API keys, webhooks and event log (P7-T06); organization, members, security and audit log (P7-T07). Reconciliation and exceptions are placeholders until P8. |
 | **May import** | ui, schemas, core, sdk ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Design** | [Information architecture](../../docs/design/ux-and-information-architecture.md) · [design system](../../docs/design/design-system.md) · [ADR-0015](../../docs/decisions/0015-nextjs-dashboard-same-origin-proxy.md) |
 

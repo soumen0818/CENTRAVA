@@ -71,7 +71,7 @@ flowchart LR
 | D2 | Webhook endpoint that tarpits (slow responses) | worker | 10 s timeout, per-endpoint concurrency cap, auto-disable | P6 |
 | D3 | Event flood to a vault (dust attack: thousands of tiny transfers) | indexer | processing is O(1) per event; batching; per-destination unmatched-exception **deduplication and aggregation**; optional minimum-amount threshold for creating exceptions (still ledgered) | P4 / Beta |
 | D4 | RPC outage beyond retention → missed events | indexer | retention-headroom alerting, halt on gap, backfill path, second RPC provider | P4 / Beta |
-| E1 | Privilege escalation via role changes | api | only owner can grant owner/admin; cannot demote last owner; re-auth for role changes; audit | P5 |
+| E1 | Privilege escalation via role changes | api | only owners grant, change or remove the owner role; cannot demote last owner; re-auth for role changes; audit | P5 |
 | E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests: built in P6-T03 (`@centrava/core/webhooks` rules, `apps/worker/src/webhooks/http/safe-fetch.ts`, bypass suite against a live server) | **critical**, P6 |
 | E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge` *(verify option name)*, Renovate with review, no auto-merge for runtime deps, `npm audit`/OSV scanning, CodeQL, pinned GitHub Actions by SHA, SBOM, provenance | P1 |
 | E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | P1 / P10 |

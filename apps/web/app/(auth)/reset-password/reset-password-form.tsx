@@ -2,9 +2,9 @@
 
 import { Button } from "@centrava/ui/react";
 import { type FormEvent, useState } from "react";
+import { NewPasswordField } from "../../../components/auth/new-password-field";
 import { authErrorMessage, authPost } from "../../../lib/auth-client";
 import { FormError } from "../auth-parts";
-import { NewPasswordField } from "../password-field";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);

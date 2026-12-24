@@ -29,7 +29,8 @@ verified behaviour behind each choice is in the verification log (V59).
   codes in plain text by default). 5 wrong codes lock 2FA verification for 15 minutes. The org
   setting `require_2fa` refuses members without 2FA on every request (`two_factor_required`,
   principal resolution, P5-T03); owners and admins change it with `PATCH /v1/organization`
-  (P5-T12); the security settings page follows in P7-T07.
+  (P5-T12). The dashboard's Security page manages all of this, and a member who is refused sets up
+  2FA on the page that says so, before the dashboard opens (P7-T07).
 - Sessions: HTTP-only, `SameSite=Lax` cookie (`centrava.session_token`), `Secure` whenever the
   API runs on HTTPS; 7-day idle timeout (extended at most once a day), and a **30-day absolute
   timeout enforced by a database trigger** (`sessions_cap_lifetime`, migration 0016), because

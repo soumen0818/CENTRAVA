@@ -35,12 +35,12 @@ test("an invited person signs up through the invitation and joins; nobody else c
   await signUp(ownerPage, owner);
   await signIn(ownerPage, owner);
   const slug = await createOrganization(ownerPage, "Beta Payments");
-  // The members page arrives with P7-T07; invite through the same proxy the dashboard uses.
-  const invited = await ownerPage.request.post("/api/v1/invitations", {
-    headers: { Origin: WEB_URL, "Centrava-Environment": "testnet" },
-    data: { email: invitee.email, role: "viewer" },
-  });
-  expect(invited.status()).toBe(201);
+  await ownerPage.goto(`/${slug}/testnet/settings/members`);
+  await ownerPage.getByRole("button", { name: "Invite someone" }).click();
+  await ownerPage.getByLabel("Email").fill(invitee.email);
+  await ownerPage.getByLabel(/^Viewer/).check();
+  await ownerPage.getByRole("button", { name: "Send invitation" }).click();
+  await expect(ownerPage.getByRole("table", { name: "Pending invitations" })).toContainText(invitee.email);
   const link = await emailedLink(invitee.email, "/invitations/");
 
   await ownerPage.goto(link);

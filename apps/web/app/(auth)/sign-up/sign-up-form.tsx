@@ -3,9 +3,9 @@
 import { Alert, AlertDescription, AlertTitle, Button, Input, Label } from "@centrava/ui/react";
 import { MailCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { NewPasswordField } from "../../../components/auth/new-password-field";
 import { authErrorMessage, authPost, verifiedCallbackUrl } from "../../../lib/auth-client";
 import { FormError } from "../auth-parts";
-import { NewPasswordField } from "../password-field";
 
 export function SignUpForm({ next }: { next: string }) {
   const [sentTo, setSentTo] = useState<string | null>(null);

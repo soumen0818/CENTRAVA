@@ -2,9 +2,7 @@
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, SecretReveal } from "@centrava/ui/react";
 import { type ReactNode, useState } from "react";
-import { ApiProblem } from "../../lib/api-problem";
-import { SignInAgain } from "../auth/sign-in-again";
-import { ProblemAlert } from "../setup/problem-alert";
+import { useSensitiveAction } from "../auth/sensitive-action";
 
 interface Props<Input, Result extends { readonly secret: string }> {
   readonly open: boolean;
@@ -36,33 +34,17 @@ export function SecretDialog<Input, Result extends { readonly secret: string }>(
   onStored,
   children,
 }: Props<Input, Result>) {
-  const [input, setInput] = useState<Input | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState<Error | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (next: Input) => {
-    if (busy) return;
-    setInput(next);
-    setError(null);
-    setBusy(true);
-    try {
-      setResult(await action(next));
-      onCreated();
-    } catch (cause) {
-      setError(cause as Error);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { submit, busy, problem, signIn, reset } = useSensitiveAction(action, (created) => {
+    setResult(created);
+    onCreated();
+  });
   const close = () => {
-    setInput(null);
-    setError(null);
+    reset();
     onOpenChange(false);
   };
   // While the request runs too: closing then would lose the secret in its answer.
   const locked = busy || result !== null;
-  const signIn = error instanceof ApiProblem && error.code === "reauthentication_required";
 
   return (
     <Dialog
@@ -90,20 +72,9 @@ export function SecretDialog<Input, Result extends { readonly secret: string }>(
           />
         ) : (
           <>
-            {signIn && input !== null ? (
-              <SignInAgain
-                reason="For safety, this needs a sign-in from the last 10 minutes."
-                onDone={() => void submit(input)}
-              />
-            ) : null}
+            {signIn}
             {/* Stays mounted, so what was typed is still there after signing in again. */}
-            <div hidden={signIn}>
-              {children({
-                submit: (next) => void submit(next),
-                busy,
-                problem: signIn ? null : <ProblemAlert error={error} />,
-              })}
-            </div>
+            <div hidden={signIn !== null}>{children({ submit, busy, problem })}</div>
           </>
         )}
       </DialogContent>

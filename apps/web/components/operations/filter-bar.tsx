@@ -33,6 +33,8 @@ const NAMES: Record<FilterName, string> = {
   status: "status",
   delivery_status: "status",
   type: "event type",
+  action: "action",
+  actor: "person or key",
   kind: "kind",
   customer: "customer",
   deposit_address: "deposit address",

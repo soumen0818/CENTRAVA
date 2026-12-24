@@ -114,6 +114,29 @@ describe("ConfirmActionDialog", () => {
     expect(screen.getByTestId("state").textContent).toBe("closed");
   });
 
+  it("offers a way to fix the cause, then runs the action again", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockRejectedValueOnce(new Error("sign in first")).mockResolvedValueOnce(undefined);
+    render(
+      <DialogHarness
+        onConfirm={onConfirm}
+        recover={(cause, retry) =>
+          (cause as Error).message === "sign in first" ? (
+            <button type="button" onClick={retry}>
+              Sign in
+            </button>
+          ) : null
+        }
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Revoke key" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revoke key" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("state").textContent).toBe("closed");
+  });
+
   it("stays open and shows the error when the action fails", async () => {
     const user = userEvent.setup();
     render(

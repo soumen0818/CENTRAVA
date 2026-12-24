@@ -1,6 +1,7 @@
 // List filters live in the page's URL (ux §4), so a filtered view can be shared, bookmarked and
 // reached with the back button. This is the one place that reads them, checks them and turns them
 // into API query parameters.
+import { AUDIT_ACTIONS } from "./audit-actions";
 import { EVENT_TYPES } from "./developer-options";
 
 const id = (prefix: string) => new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`);
@@ -19,6 +20,8 @@ const CHECKS = {
   status: (value: string) => oneOf("credited", "unmatched", "failed").test(value),
   delivery_status: (value: string) => oneOf("pending", "succeeded", "failed_retrying", "failed", "dead").test(value),
   type: (value: string) => Object.hasOwn(EVENT_TYPES, value),
+  action: (value: string) => Object.hasOwn(AUDIT_ACTIONS, value),
+  actor: (value: string) => id("(?:usr|key)").test(value),
   kind: (value: string) => oneOf("transfer", "burn", "clawback").test(value),
   customer: (value: string) => id("cus").test(value),
   deposit_address: (value: string) => id("addr").test(value),

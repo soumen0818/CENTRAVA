@@ -107,7 +107,7 @@ Tailwind's default colour palette is removed, so only semantic utilities exist:
 | `shadow-popover` `shadow-modal` · `ease-standard` | elevation (none in dark) and motion |
 
 **Theme switching.** The preference (`light`, `dark`, `system`) is kept in `localStorage`
-(`centrava-theme`) until P7-T07 also stores it per user. A tiny inline script in `<head>`
+(`centrava-theme`) per browser; storing it per user is not planned for the MVP. A tiny inline script in `<head>`
 (`ThemeScript`) sets `data-theme` before the first paint, so there is no flash of the wrong theme;
 it accepts a CSP nonce. `ThemeSwitcher` is a Light / Dark / System radio group (arrow keys work)
 that follows the OS while on System and syncs across tabs.
@@ -244,9 +244,13 @@ Decisions worth knowing:
 | `SecretReveal` | API key / webhook secret | shown once, copy, "I have stored it" confirmation, cannot reopen |
 | `CodeSnippet` | code samples | language tabs (cURL, Node, SDK); key placeholders; copy |
 | `WebhookEndpointForm`, `DeliveryLog` | webhooks | event-type picker, test send, attempt timeline |
-| `ConfirmActionDialog` | sensitive actions | type-to-confirm for destructive actions; re-auth for owner-level actions |
+| `ConfirmActionDialog` | sensitive actions | type-to-confirm for destructive actions; `recover` offers a fix in place (signing in again), then retries; no environment badge for organization-wide actions |
 | `EmptyState`, `ErrorState`, `StaleDataNotice` | states | every data view has all of them (spec §14.5) |
 | `PermissionGate` | UI visibility | hides or disables actions without permission (server still enforces) |
+
+**Implemented in P7-T07** (`apps/web/components/settings/` and `components/auth/sensitive-action.tsx`):
+`FormDialog` (a form for a sensitive action: asks to sign in again when needed, and keeps what was
+typed) and the two-factor set-up with its once-only backup codes.
 
 ## 10. Data visualisation
 

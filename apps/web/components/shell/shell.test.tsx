@@ -42,6 +42,7 @@ function renderShell({
       environment={environment}
       mainnetEnabled={mainnetEnabled}
       permissions={permissions}
+      memberRole="owner"
       user={{ email: "owner@example.test", name: "Owner" }}
     >
       <AppShell>

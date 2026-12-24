@@ -24,19 +24,24 @@ export interface ConfirmActionDialogProps {
   readonly description: ReactNode;
   /** The action, as a verb: "Revoke key". */
   readonly confirmLabel: string;
-  readonly environment: EnvironmentName;
+  /** Leave it out for what belongs to the whole organization (members, settings). */
+  readonly environment?: EnvironmentName;
   /** `danger` for destructive actions (default). */
   readonly tone?: "danger" | "primary";
   /** Type-to-confirm: the user must type this exactly (for example the object's name). */
   readonly confirmationText?: string;
   /** May be async; the dialog stays open and shows the error if it throws. */
   readonly onConfirm: () => void | Promise<void>;
+  /**
+   * What to show instead of the error when the person can fix its cause here, such as signing in
+   * again; `retry` runs the action once more. Null or undefined: show the error.
+   */
+  readonly recover?: (cause: unknown, retry: () => void) => ReactNode;
 }
 
 /**
  * Confirmation for sensitive actions (design-system §9). Focus starts on Cancel, outside clicks
  * do nothing, Esc cancels. Mainnet is repeated inside the dialog (design-system §7).
- * Re-authentication for owner-level actions arrives with P7-T07.
  */
 export function ConfirmActionDialog({
   open,
@@ -48,10 +53,12 @@ export function ConfirmActionDialog({
   tone = "danger",
   confirmationText,
   onConfirm,
+  recover,
 }: ConfirmActionDialogProps) {
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState<ReactNode>(null);
   const inputId = useId();
   const confirmed = confirmationText === undefined || typed === confirmationText;
 
@@ -60,6 +67,7 @@ export function ConfirmActionDialog({
     if (!next) {
       setTyped("");
       setError(null);
+      setRecovery(null);
     }
     onOpenChange(next);
   };
@@ -68,12 +76,17 @@ export function ConfirmActionDialog({
     if (!confirmed || pending) return;
     setPending(true);
     setError(null);
+    setRecovery(null);
     try {
       await onConfirm();
       setTyped("");
       onOpenChange(false);
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : "The action failed. Try again.");
+      const help = recover?.(cause, () => void confirm()) ?? null;
+      setRecovery(help);
+      if (help === null) {
+        setError(cause instanceof Error && cause.message ? cause.message : "The action failed. Try again.");
+      }
     } finally {
       setPending(false);
     }
@@ -83,14 +96,16 @@ export function ConfirmActionDialog({
     <AlertDialog open={open} onOpenChange={change}>
       <AlertDialogContent>
         <div className="flex flex-col gap-2">
-          <Badge tone={environment === "mainnet" ? "outline" : "warning"}>
-            {environment === "mainnet" ? (
-              <Lock aria-hidden="true" strokeWidth={1.75} />
-            ) : (
-              <FlaskConical aria-hidden="true" strokeWidth={1.75} />
-            )}
-            {ENVIRONMENT_LABELS[environment]}
-          </Badge>
+          {environment ? (
+            <Badge tone={environment === "mainnet" ? "outline" : "warning"}>
+              {environment === "mainnet" ? (
+                <Lock aria-hidden="true" strokeWidth={1.75} />
+              ) : (
+                <FlaskConical aria-hidden="true" strokeWidth={1.75} />
+              )}
+              {ENVIRONMENT_LABELS[environment]}
+            </Badge>
+          ) : null}
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div>{description}</div>
@@ -104,7 +119,8 @@ export function ConfirmActionDialog({
             </AlertDescription>
           </Alert>
         ) : null}
-        {confirmationText !== undefined ? (
+        {recovery}
+        {confirmationText !== undefined && recovery === null ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={inputId} className="text-label text-primary">
               Type <strong className="font-mono">{confirmationText}</strong> to confirm
@@ -134,9 +150,11 @@ export function ConfirmActionDialog({
               Cancel
             </Button>
           </AlertDialogCancel>
-          <Button variant={tone} disabled={!confirmed || pending} onClick={() => void confirm()}>
-            {pending ? "Working…" : confirmLabel}
-          </Button>
+          {recovery === null ? (
+            <Button variant={tone} disabled={!confirmed || pending} onClick={() => void confirm()}>
+              {pending ? "Working…" : confirmLabel}
+            </Button>
+          ) : null}
         </div>
       </AlertDialogContent>
     </AlertDialog>

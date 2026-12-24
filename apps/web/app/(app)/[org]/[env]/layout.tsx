@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { TwoFactorRequired } from "../../../../components/settings/two-factor-required";
 import { AppShell } from "../../../../components/shell/app-shell";
 import { ShellProvider } from "../../../../components/shell/shell-context";
 import { ApiProblem } from "../../../../lib/api-problem";
@@ -68,16 +69,15 @@ export default async function ShellLayout({ children, params }: Props) {
       );
     }
     if (error.code === "two_factor_required") {
-      return (
-        <Blocked
-          title="Two-factor authentication required"
-          description={`${organization.name} requires two-factor authentication. Turn it on for your account, then sign in again.`}
-        />
-      );
+      return <TwoFactorRequired organization={organization.name} email={user.email} />;
     }
     if (error.code === "no_active_organization" || error.status === 404) notFound();
     throw error;
   }
+
+  // The dashboard signs in with a cookie, which always belongs to a person.
+  const { actor } = access.context;
+  if (actor.type !== "user") throw new Error("a dashboard session answered as an API key");
 
   return (
     <ShellProvider
@@ -86,6 +86,7 @@ export default async function ShellLayout({ children, params }: Props) {
       environment={env}
       mainnetEnabled={access.organization.mainnet_enabled}
       permissions={access.context.permissions}
+      memberRole={actor.role}
       user={{ email: user.email, name: user.name }}
     >
       <AppShell>{children}</AppShell>

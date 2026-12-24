@@ -1,7 +1,7 @@
 /**
  * Theme preference: `light`, `dark` or `system` (follow the operating system).
  *
- * The preference is kept in localStorage for now; P7-T07 also stores it per user on the server.
+ * The preference is kept in localStorage, so per browser, not per user.
  * The resolved theme (`light` or `dark`) is written to `data-theme` on <html>, which switches
  * the CSS variables in theme.css.
  *

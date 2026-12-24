@@ -859,3 +859,25 @@ key that keeps working after you sign out.
 old secret, one with the new.
 **Why:** your server can switch at any moment in that time, and every message still checks out. If the
 old secret leaked, choose "Now" and it stops at once.
+
+### Two-factor authentication (2FA)
+**What:** signing in needs two things: your password (something you know) and a 6-digit code from an
+app on your phone (something you have). The code changes every 30 seconds.
+**Analogy:** a bank locker that needs both your key and the bank's key.
+**Why:** passwords leak. With 2FA, a leaked password alone opens nothing.
+**How the app knows the code:** the QR code gives your phone a secret that our server also has. Both
+mix it with the current time and get the same 6 digits, so the phone needs no internet.
+**Backup codes** are for the day you lose the phone: each works once.
+
+### Roles, and why one owner must always remain
+**What:** each member has one role (owner, admin, developer, operator, viewer) that decides what they
+may do. Only owners can make or remove owners, and the last owner cannot leave.
+**Why:** people should have only the access their work needs, so a mistake or a stolen account does
+less damage. Without any owner, nobody could ever manage the organization again.
+**In our code:** the dashboard explains what you may not do, but the API and the database refuse it.
+Hiding a button is a courtesy, not security.
+
+### The audit log
+**What:** a list of who did what and when, which nobody can edit, not even an owner.
+**Analogy:** the visitors' book at a security desk, written in ink.
+**Why:** when something looks wrong, you can find out what happened, and nobody can hide it.

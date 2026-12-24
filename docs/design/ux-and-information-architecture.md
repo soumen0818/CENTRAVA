@@ -187,6 +187,18 @@ Outflows and Outflow detail. Differences from the table above, on purpose:
 - "Only these events" with none chosen is refused: to the API, an empty list means every event.
 - **Destinations** has no deposit count (a request per row); it links to the filtered deposits.
 
+**Built in P7-T07:** Organization, Members, Security and Audit log, with details:
+
+- Settings belong to the organization, not to an environment. The pages say so.
+- What a role may not do is shown disabled with the reason, or left out when nothing on it applies.
+  Only owners can touch owners, and the last owner cannot leave.
+- **Security** is for everyone: their own two-factor, password and sessions. The rule for the whole
+  organization can be changed by owners and admins who have two-factor themselves.
+- The list of sessions needs a sign-in from the last 10 minutes. Until then the page offers to ask for
+  the password; it never asks unprompted.
+- A member kept out by the two-factor rule sets it up right there, instead of meeting a dead end.
+- **Audit log** entries open to show everything recorded: what changed, address, client and request ID.
+
 ## 5. Content and copy guidelines
 
 - **Plain language first, jargon second.** "Routing ID (muxed ID)", "Deposit address (W…,

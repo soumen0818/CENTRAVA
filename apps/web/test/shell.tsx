@@ -1,5 +1,5 @@
 // Renders dashboard components as a signed-in member, against an API the test describes.
-import { PERMISSIONS } from "@centrava/schemas";
+import { PERMISSIONS, ROLE_PERMISSIONS, type Role } from "@centrava/schemas";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
@@ -79,7 +79,12 @@ export function serve(routes: Routes): SentRequest[] {
   return requests;
 }
 
-export function show(page: ReactNode, permissions: readonly string[] = PERMISSIONS) {
+/** Renders as a member with this role and exactly its permissions. */
+export function showAs(role: Role, page: ReactNode) {
+  return show(page, [...ROLE_PERMISSIONS[role]], role);
+}
+
+export function show(page: ReactNode, permissions: readonly string[] = PERMISSIONS, role: Role = "owner") {
   return render(
     <ShellProvider
       organization={ORG}
@@ -87,6 +92,7 @@ export function show(page: ReactNode, permissions: readonly string[] = PERMISSIO
       environment="testnet"
       mainnetEnabled={false}
       permissions={permissions}
+      memberRole={role}
       user={{ email: "owner@example.test", name: "Owner" }}
     >
       {page}
