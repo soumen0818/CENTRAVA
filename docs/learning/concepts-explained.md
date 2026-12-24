@@ -959,3 +959,20 @@ power". Nobody is told about other streets, or which cable broke.
 **Why in the same transaction:** either the stop and all its notices are saved, or none of them. We can
 never stop silently.
 **In our code:** `packages/db/src/indexer/halt.ts`.
+
+### "Matched", "different" and "we do not know"
+**What:** a reconciliation has three kinds of answer, not two. Either everything is equal, or something
+differs, or nothing could be compared (for example because our reader was behind).
+**Analogy:** a smoke detector with an empty battery is silent. Silence then does not mean "no fire".
+**Why it matters:** if the page showed "could not compare" like "all good", people would trust a check that
+never happened. So it says: "This says nothing about whether your balances match."
+**In our code:** `Outcome` in `apps/web/components/operations/reconciliation.tsx`.
+
+### Where to look when a balance is wrong
+**What:** if a balance matched on Monday and differs on Tuesday, the cause lies between the two. The page
+finds the last match and links to exactly the deposits and outflows after it.
+**Analogy:** you lost your keys. You had them at the bakery, so you search from the bakery onwards, not the
+whole city.
+**A common harmless cause:** the vault already held money before you added it. Centrava records only what
+came later, so that old money is the difference.
+**In our code:** `SinceLastMatch` in the same file.

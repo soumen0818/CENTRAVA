@@ -244,8 +244,8 @@ whole flow on a fresh local network in CI (P3-T09).
 
 **Exit:** every MVP page with loading, empty, error, stale and permission states; e2e + axe green.
 
-**Exit met (2026-12-25)** for every page this phase builds. Reconciliation and Exceptions are still
-placeholders: their data and pages arrive with P8 (P8-T05), under the same checks.
+**Exit met (2026-12-25)** for every page this phase builds. Reconciliation and Exceptions followed with
+their data in P8 (P8-T05), under the same checks.
 
 ---
 
@@ -257,9 +257,13 @@ placeholders: their data and pages arrive with P8 (P8-T05), under the same check
 | P8-T02 ✅ | Reconciliation job (worker): snapshot algorithm (ledger doc §6.2), items, exceptions on discrepancy, set-based reconciled marking | P2-T07, P4, T01 | **injected mismatch** (manually inserted fake posting in a test DB, or an un-indexed outflow) detected with the correct diff. **Done:** the worker claims runs from the database (lease and fence), reads each balance with its ledger, waits for the indexer, then compares, records, opens exceptions, marks movements and emits `reconciliation.completed` in one transaction. A run that could not compare ends as `incomplete` or `failed` with a reason. Both injected mismatches are found with the exact difference: a fake posting (integration tests, and end to end on the local network with the built worker) and an outflow the RPC left out (worker integration test). Runs are started from the API in T03. Open: opening balances of vaults that were not empty (ledger doc §6.4) |
 | P8-T03 ✅ | API: create, list and get runs | T02, P5 | per draft. **Done:** `POST /v1/reconciliation-runs` (optional `destinations` and `assets`; at most 5 in progress; audited), `GET` list (filters `status`, `started[gte\|lt]`; with a summary) and `GET /{id}` with items and asset checks. The API and `reconciliation.completed` build the run with one function. The API role can store a request, never a result. In the cross-tenant suite |
 | P8-T04 ✅ | Exception lifecycle: dedupe keys, aggregation for floods, status transitions with trail, `exception.opened/resolved` events (transitions, trail and both events delivered early in P5-T11; remaining: flood aggregation, platform notices to affected organizations) | P4, P5-T11 | dust-flood test creates one aggregated exception. **Done:** 20 separate exceptions per destination and type (`unmatched_deposit`, `unsupported_asset`), then one collective exception that counts the rest until it is closed, with every deposit linked (`exception_deposits`, migration 0037) and `GET /v1/deposits?exception=`; tested with a flood, concurrent workers and a replay. Notices: organizations on a halted stream (`indexer_gap`, `indexer_reset`) and owners of a payment that could not be posted (`posting_failed`) get their own exception and webhook, without internal details; a resume adds a note. Open: closing platform exceptions by command |
-| P8-T05 | UI: Reconciliation page + run detail; Exceptions queue + detail with actions by role | T03, T04, P7 | Playwright tests |
+| P8-T05 ✅ | UI: Reconciliation page + run detail; Exceptions queue + detail with actions by role | T03, T04, P7 | Playwright tests. **Done:** `reconciliation.tsx` and `exceptions.tsx` in `apps/web/components/operations/`, plus the last result and a "Run reconciliation" button on Overview and Balances. The browser tests run it on the local network: a match, then a vault that held 7 XLM before it was added (found as a difference of exactly 7), worked on as an exception until it is resolved. Every role is tested on every action; the accessibility and width checks cover the new pages. What is left for later is in the [page specifications](../design/ux-and-information-architecture.md#4-page-specifications). Fixed on the way: Overview offered the setup guide again after a second vault was added |
 
 **Exit:** PRD FR-REC-1..4 and FR-EXC-1 met.
+
+**Exit met (2026-12-25).** FR-REC-1 and 2: P8-T01, T02 (exact balances at a known ledger, and the check that
+the ledger adds up). FR-REC-3: P8-T03, T05. FR-REC-4: injected mismatches in P8-T02, and in the browser in
+T05. FR-EXC-1: P5-T11, P8-T04, T05.
 
 ---
 

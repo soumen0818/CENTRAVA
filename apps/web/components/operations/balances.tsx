@@ -1,13 +1,22 @@
 "use client";
 
 import { type DestinationBalance, listBalances } from "@centrava/sdk/api";
-import { AmountDisplay, type DataColumn, DataTable, DataTableSkeleton, EmptyState } from "@centrava/ui/react";
+import {
+  AmountDisplay,
+  type DataColumn,
+  DataTable,
+  DataTableSkeleton,
+  EmptyState,
+  StatusBadge,
+  TimeDisplay,
+} from "@centrava/ui/react";
 import { Scale } from "lucide-react";
 import { unwrap } from "../../lib/api-problem";
 import { useShell } from "../shell/shell-context";
-import { DestinationLink } from "./movement-parts";
+import { DestinationLink, RecordLink, usePath } from "./movement-parts";
 import { PageHeader, QueryError, StaleData } from "./page-parts";
 import { LIVE_POLL_MS, useApiQuery } from "./queries";
+import { RunReconciliation, useLastRun } from "./reconciliation";
 
 function Money({ of: { amount }, asset }: { of: { amount: string }; asset: DestinationBalance["asset"] }) {
   return <AmountDisplay raw={amount} decimals={asset.decimals} asset={asset.symbol} />;
@@ -56,6 +65,24 @@ const COLUMNS: [DataColumn<DestinationBalance>, ...DataColumn<DestinationBalance
   },
 ];
 
+/** Whether the network agreed when it was last asked. */
+function LastCompared() {
+  const { permissions } = useShell();
+  const path = usePath();
+  const { data: run } = useLastRun();
+  if (!permissions.has("reconciliation:read") || run === undefined) return null;
+  if (run === null) return <p className="text-secondary">Not compared with the network yet.</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-2">
+      <span className="text-secondary">Last reconciliation:</span>
+      <StatusBadge kind="reconciliationRun" status={run.status} />
+      <RecordLink href={path(`reconciliation/${run.id}`)}>
+        <TimeDisplay at={run.started_at} />
+      </RecordLink>
+    </p>
+  );
+}
+
 export function BalancesPage() {
   const { client } = useShell();
   const query = useApiQuery(["balances"], () => unwrap(listBalances({ client })), { refetchInterval: LIVE_POLL_MS });
@@ -64,6 +91,7 @@ export function BalancesPage() {
       <PageHeader
         title="Balances"
         description="What each destination holds according to the ledger: deposits in, minus outflows."
+        actions={<RunReconciliation variant="secondary" />}
       />
       <StaleData />
       {query.isError ? <QueryError error={query.error} onRetry={() => void query.refetch()} /> : null}
@@ -77,6 +105,7 @@ export function BalancesPage() {
       ) : null}
       {query.data && query.data.data.length > 0 ? (
         <>
+          <LastCompared />
           <DataTable
             label="Balances"
             columns={COLUMNS}

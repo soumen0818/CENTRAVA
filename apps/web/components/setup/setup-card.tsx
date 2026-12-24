@@ -1,22 +1,30 @@
 "use client";
 
+import { listDeposits } from "@centrava/sdk/api";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@centrava/ui/react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { unwrap } from "../../lib/api-problem";
 import { shellPath } from "../../lib/navigation";
 import { currentStep } from "../../lib/setup-progress";
 import { useShell } from "../shell/shell-context";
-import { useFirstDeposit, useSetup } from "./use-setup";
+import { useSetup } from "./use-setup";
 
 const DONE = { destination: 0, customer: 1, deposit: 2 } as const;
 
-/** On the overview until the first deposit is credited. */
+/** On the overview until the first deposit is credited, to any vault: adding another starts nothing over. */
 export function SetupCard() {
-  const { organization, environment } = useShell();
+  const { client, organization, environment } = useShell();
   const { query } = useSetup();
-  const deposit = useFirstDeposit(query.data, { live: false });
+  const credited = useQuery({
+    queryKey: ["any-credited-deposit", organization.id, environment],
+    queryFn: async () =>
+      (await unwrap(listDeposits({ client, query: { status: "credited", limit: "1" } }))).data.length > 0,
+    // Asked again on every visit: the setup guide may have just finished.
+    staleTime: 0,
+  });
   // Nothing to show until it is known that something is left to do. The guide itself shows errors.
-  if (query.data === undefined || (query.data.address !== null && !deposit.isSuccess)) return null;
-  if (deposit.data?.status === "credited") return null;
+  if (query.data === undefined || !credited.isFetchedAfterMount || credited.data !== false) return null;
   return (
     <Card>
       <CardHeader>

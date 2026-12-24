@@ -28,7 +28,7 @@ const portOf = (url: string) => new URL(url).port;
  */
 async function deployVaults(
   stellarHome: string,
-): Promise<{ onboarding: string; operations: string; developers: string }> {
+): Promise<{ onboarding: string; operations: string; funded: string; developers: string }> {
   const options = { timeout: 300_000, env: { ...process.env, XDG_CONFIG_HOME: stellarHome } };
   await run("stellar", ["keys", "generate", "e2e-admin", "--network", "local", "--fund"], options);
   // A fresh network has no token contract for XLM. Anyone may deploy it, once.
@@ -54,7 +54,18 @@ async function deployVaults(
   // One after the other: both use the same account's sequence number.
   const onboarding = await deploy();
   const operations = await deploy("--operator", admin);
-  return { onboarding, operations, developers: await deploy() };
+  // Belongs to the operations tests too: holds 7 XLM before Centrava knows it, so it cannot match.
+  const funded = await deploy();
+  const xlm = await run("stellar", ["contract", "id", "asset", "--asset", "native", "--network", "local"], options);
+  await run(
+    "stellar",
+    [
+      ...["contract", "invoke", "--id", xlm.stdout.trim(), "--source-account", "e2e-admin", "--network", "local"],
+      ...["--", "transfer", "--from", "e2e-admin", "--to", funded, "--amount", "70000000"],
+    ],
+    options,
+  );
+  return { onboarding, operations, funded, developers: await deploy() };
 }
 
 async function ready(name: string, url: string, child: ChildProcess, logFile: string): Promise<void> {
@@ -184,6 +195,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
     // Playwright passes the environment on to the test process.
     process.env["E2E_VAULT"] = vaults.onboarding;
     process.env["E2E_OPERATIONS_VAULT"] = vaults.operations;
+    process.env["E2E_FUNDED_VAULT"] = vaults.funded;
     process.env["E2E_DEVELOPERS_VAULT"] = vaults.developers;
     process.env["E2E_DATABASE_URL"] = database.urls.owner;
     process.env["E2E_API_LOG"] = apiLog;

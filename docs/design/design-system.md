@@ -173,6 +173,9 @@ explanation in a tooltip.
 | reconciliation `reconciled` | Reconciled | `Scale` | success | Included in a reconciliation run where on-chain holdings matched the ledger. |
 | reconciliation `unreconciled` | Not yet reconciled | `Clock` | neutral | Not covered by a completed reconciliation run yet. |
 | reconciliation `discrepancy` | Discrepancy | `TriangleExclamationPoint` | danger | A reconciliation run covering this record found a mismatch. |
+| reconciliation run `running` / `matched` / `discrepancy` | In progress / Matched / Discrepancy | `Hourglass` / `Scale` / `TriangleExclamationPoint` | info / success / danger | being compared · every balance is equal, to the last unit · something differs, see its exception |
+| reconciliation run `incomplete` / `failed` | Not compared / Failed | `Timer` / `CircleX` | warning / danger | nothing was compared: neither a match nor a discrepancy |
+| severity `info` / `warning` / `critical` | Info / Warning / Critical | `CircleDot` / `TriangleExclamationPoint` / `OctagonExclamationPoint` | neutral / warning / danger | good to know · needs attention, the ledger is correct · records may be missing or wrong |
 | exception `open` / `investigating` / `resolved` / `dismissed` | Open / Investigating / Resolved / Dismissed | `CircleDot` / `Search` / `Check` / `CircleMinus` | warning / info / success / neutral | Needs someone · someone is looking · fixed · closed without action (closing is final) |
 | webhook delivery `pending` | Queued | `Hourglass` | neutral | Waiting to be sent (new, or retried by hand). |
 | webhook delivery `succeeded` | Delivered | `Check` | success | The endpoint answered 2xx. |
@@ -239,8 +242,8 @@ Decisions worth knowing:
 | `EventTimeline` | deposit lifecycle | each step with timestamp and evidence link |
 | `EvidencePanel` | raw chain evidence | decoded fields + raw XDR (collapsible) + decoder version |
 | `LedgerEntryTable` | postings | debit/credit columns, balanced check indicator |
-| `ReconciliationCard` | run summary | on-chain vs ledger vs diff, components |
-| `ExceptionCard` | exception summary | severity, age, subject link, actions by permission |
+| `ReconciliationCard` | a balance that does not match (`Difference` in `operations/reconciliation.tsx`) | on-chain vs ledger vs diff, components |
+| `ExceptionCard` | exception summary (a row of the queue, and the page in `operations/exceptions.tsx`) | severity, age, subject link, actions by permission |
 | `SecretReveal` | API key / webhook secret | shown once, copy, "I have stored it" confirmation, cannot reopen |
 | `CodeSnippet` | code samples | language tabs (cURL, Node, SDK); key placeholders; copy |
 | `WebhookEndpointForm`, `DeliveryLog` | webhooks | event-type picker, test send, attempt timeline |
@@ -251,6 +254,9 @@ Decisions worth knowing:
 **Implemented in P7-T07** (`apps/web/components/settings/` and `components/auth/sensitive-action.tsx`):
 `FormDialog` (a form for a sensitive action: asks to sign in again when needed, and keeps what was
 typed) and the two-factor set-up with its once-only backup codes.
+
+**Implemented in P8-T05** (`apps/web/components/operations/`): the reconciliation and exceptions pages,
+`Actor` (who did something: a member's name, an API key's ID, or Centrava), and the primitive `Textarea`.
 
 ## 10. Data visualisation
 

@@ -191,6 +191,24 @@ describe("overview", () => {
   });
 });
 
+describe("setup card", () => {
+  const vault = { id: id("dst", "9"), status: "active", allowed_assets: [], label: "Second vault" };
+
+  it("invites an organization without a credited deposit to go on", async () => {
+    serve({ "/destinations": list([vault]) });
+    show(<OverviewPage />);
+    expect(await screen.findByText("Finish setting up Acme")).toBeTruthy();
+  });
+
+  it("stays away once a deposit was credited, also when a new vault has none", async () => {
+    serve({ "/destinations": list([vault]), "/deposits": list([deposit]) });
+    show(<OverviewPage />);
+    await vi.waitFor(() => expect(called("/deposits").some((r) => r.searchParams.get("limit") === "1")).toBe(true));
+    await screen.findByRole("table", { name: "Recent activity" });
+    expect(screen.queryByText("Finish setting up Acme")).toBeNull();
+  });
+});
+
 describe("permissions", () => {
   it("explains a page the role cannot open, without asking the API", () => {
     serve({});

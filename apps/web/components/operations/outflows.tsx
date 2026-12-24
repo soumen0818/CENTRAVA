@@ -55,7 +55,16 @@ function Receiver({ outflow }: { outflow: Outflow }) {
   return outflow.to === null ? <span className="text-secondary">Nobody</span> : <AddressDisplay address={outflow.to} />;
 }
 
-const FILTERS: readonly FilterName[] = ["kind", "destination", "asset", "transaction_hash", "from", "to"];
+const FILTERS: readonly FilterName[] = [
+  "kind",
+  "destination",
+  "asset",
+  "transaction_hash",
+  "from",
+  "to",
+  "ledger_from",
+  "ledger_to",
+];
 
 export function OutflowsPage() {
   const { client } = useShell();
@@ -100,6 +109,24 @@ export function OutflowsPage() {
     },
     { kind: "date", name: "from", label: "From (UTC)" },
     { kind: "date", name: "to", label: "To (UTC)" },
+  ];
+  const moreFields: FilterField[] = [
+    {
+      kind: "text",
+      name: "ledger_from",
+      label: "From ledger",
+      inputMode: "numeric",
+      pattern: "[1-9][0-9]{0,9}",
+      hint: "A ledger number",
+    },
+    {
+      kind: "text",
+      name: "ledger_to",
+      label: "To ledger",
+      inputMode: "numeric",
+      pattern: "[1-9][0-9]{0,9}",
+      hint: "A ledger number",
+    },
     {
       kind: "text",
       name: "transaction_hash",
@@ -154,6 +181,7 @@ export function OutflowsPage() {
       <StaleData />
       <FilterBar
         fields={fields}
+        moreFields={moreFields}
         filters={filters}
         resolve={async (typed) => ({
           ...typed,

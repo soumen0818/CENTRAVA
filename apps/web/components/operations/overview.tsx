@@ -30,6 +30,7 @@ import { useShell } from "../shell/shell-context";
 import { DestinationLink, RecordLink, usePath } from "./movement-parts";
 import { PageHeader, QueryError, StaleData } from "./page-parts";
 import { LIVE_POLL_MS, useApiQuery, useOpenExceptions } from "./queries";
+import { RunReconciliation, useLastRun } from "./reconciliation";
 
 const PERIODS = {
   "24h": { days: 1, label: "24 hours" },
@@ -107,7 +108,7 @@ function Totals({ period }: { period: Period }) {
     return <QueryError error={totals.error} onRetry={() => void totals.refetch()} />;
   }
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {permissions.has("deposits:read") ? (
         <>
           <StatCard label="Credited" value={totals.data && <CreditedAmounts totals={totals.data} />} detail={covers} />
@@ -130,6 +131,7 @@ function Totals({ period }: { period: Period }) {
           detail={<RecordLink href={path("exceptions")}>Things that need someone</RecordLink>}
         />
       ) : null}
+      {permissions.has("reconciliation:read") ? <LastReconciliation /> : null}
       {permissions.has("webhooks:read") ? (
         <StatCard
           label="Webhooks not delivered"
@@ -146,6 +148,37 @@ function Totals({ period }: { period: Period }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** The newest run's result, whatever the period. */
+function LastReconciliation() {
+  const path = usePath();
+  const { data: run, isError } = useLastRun();
+  return (
+    <StatCard
+      label="Last reconciliation"
+      value={
+        run ? (
+          <StatusBadge kind="reconciliationRun" status={run.status} />
+        ) : run === null ? (
+          "None yet"
+        ) : isError ? (
+          "Unknown"
+        ) : undefined
+      }
+      detail={
+        <RecordLink href={path(run ? `reconciliation/${run.id}` : "reconciliation")}>
+          {run ? (
+            <>
+              Started <TimeDisplay at={run.started_at} />
+            </>
+          ) : (
+            "Reconciliation"
+          )}
+        </RecordLink>
+      }
+    />
   );
 }
 
@@ -224,7 +257,15 @@ export function OverviewPage() {
   const period: Period = requested !== null && Object.hasOwn(PERIODS, requested) ? (requested as Period) : "7d";
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Overview" actions={<PeriodPicker period={period} />} />
+      <PageHeader
+        title="Overview"
+        actions={
+          <>
+            <PeriodPicker period={period} />
+            <RunReconciliation variant="secondary" />
+          </>
+        }
+      />
       <StaleData />
       {environment === "testnet" ? <SetupCard /> : null}
       <Totals period={period} />

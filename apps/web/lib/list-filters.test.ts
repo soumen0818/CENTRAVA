@@ -37,6 +37,20 @@ describe("list filters in the URL", () => {
     expect(read("toString").invalid).toEqual(["type"]);
   });
 
+  it("reads the exception and reconciliation filters", () => {
+    const params = new URLSearchParams({
+      exception_status: "any",
+      exception_type: "constructor",
+      severity: "critical",
+      run_status: "credited",
+      exception: `exc_${ID}`,
+    });
+    expect(readFilters(params, ["exception_status", "exception_type", "severity", "run_status", "exception"])).toEqual({
+      values: { exception_status: "any", severity: "critical", exception: `exc_${ID}` },
+      invalid: ["exception_type", "run_status"],
+    });
+  });
+
   it("writes only what is set", () => {
     expect(filterSearch({ status: "credited", customer: undefined, asset: "" })).toBe("?status=credited");
     expect(filterSearch({})).toBe("");

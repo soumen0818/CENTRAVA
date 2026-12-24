@@ -3,6 +3,7 @@
 // into API query parameters.
 import { AUDIT_ACTIONS } from "./audit-actions";
 import { EVENT_TYPES } from "./developer-options";
+import { EXCEPTION_TYPES } from "./exception-types";
 
 const id = (prefix: string) => new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`);
 const oneOf = (...values: string[]) => new RegExp(`^(?:${values.join("|")})$`);
@@ -19,6 +20,10 @@ const isLedger = (value: string) => /^[1-9]\d{0,9}$/.test(value) && Number(value
 const CHECKS = {
   status: (value: string) => oneOf("credited", "unmatched", "failed").test(value),
   delivery_status: (value: string) => oneOf("pending", "succeeded", "failed_retrying", "failed", "dead").test(value),
+  run_status: (value: string) => oneOf("running", "matched", "discrepancy", "incomplete", "failed").test(value),
+  exception_status: (value: string) => oneOf("open", "investigating", "resolved", "dismissed", "any").test(value),
+  exception_type: (value: string) => Object.hasOwn(EXCEPTION_TYPES, value),
+  severity: (value: string) => oneOf("critical", "warning", "info").test(value),
   type: (value: string) => Object.hasOwn(EVENT_TYPES, value),
   action: (value: string) => Object.hasOwn(AUDIT_ACTIONS, value),
   actor: (value: string) => id("(?:usr|key)").test(value),
@@ -27,6 +32,7 @@ const CHECKS = {
   deposit_address: (value: string) => id("addr").test(value),
   destination: (value: string) => id("dst").test(value),
   asset: (value: string) => id("ast").test(value),
+  exception: (value: string) => id("exc").test(value),
   transaction_hash: (value: string) => /^[0-9a-f]{64}$/.test(value),
   /** First and last day, both included, in UTC: the same link means the same period for everyone. */
   from: isDay,
@@ -69,13 +75,22 @@ export function filterSearch(values: Readonly<Record<string, string | undefined>
 
 const DAY_MS = 86_400_000;
 
+/** The start of the first day and the end of the last one, as the API's half-open range. */
+export function dayRange({ from, to }: Pick<FilterValues, "from" | "to">): { start?: string; end?: string } {
+  return {
+    ...(from ? { start: `${from}T00:00:00.000Z` } : {}),
+    ...(to ? { end: new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS).toISOString() } : {}),
+  };
+}
+
 /** API parameters: inclusive days and ledgers become the API's half-open ranges. */
 export function toApiFilters({ from, to, ledger_from, ledger_to, delivery_status, ...rest }: FilterValues) {
+  const { start, end } = dayRange({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
   return {
     ...rest,
     ...(delivery_status ? { status: delivery_status } : {}),
-    ...(from ? { "created[gte]": `${from}T00:00:00.000Z` } : {}),
-    ...(to ? { "created[lt]": new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS).toISOString() } : {}),
+    ...(start ? { "created[gte]": start } : {}),
+    ...(end ? { "created[lt]": end } : {}),
     ...(ledger_from ? { "ledger[gte]": ledger_from } : {}),
     ...(ledger_to ? { "ledger[lt]": String(Number(ledger_to) + 1) } : {}),
   };

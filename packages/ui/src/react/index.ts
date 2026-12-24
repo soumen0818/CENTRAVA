@@ -71,6 +71,7 @@ export { Select } from "../primitives/select.js";
 export { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "../primitives/sheet.js";
 export { Skeleton } from "../primitives/skeleton.js";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "../primitives/tabs.js";
+export { Textarea } from "../primitives/textarea.js";
 export { Tooltip, TooltipContent, TooltipTrigger, WithTooltip } from "../primitives/tooltip.js";
 export { ThemeScript, type ThemeScriptProps } from "./theme-script.js";
 export { ThemeSwitcher, type ThemeSwitcherProps } from "./theme-switcher.js";

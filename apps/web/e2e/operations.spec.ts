@@ -1,4 +1,4 @@
-// P7-T05: the operations pages against real records. One organization receives a payment to a
+// P7-T05, P8-T05: the operations pages against real records. One organization receives a payment to a
 // customer's address and one that names nobody, and withdraws once, all on the local network. The
 // tests then read those records in the dashboard. They share one signed-in browser context.
 import { execFile } from "node:child_process";
@@ -59,6 +59,8 @@ test("every page explains itself while it is empty", async () => {
     ["customers", "No customers yet"],
     ["balances", "No balances yet"],
     ["outflows", "No outflows yet"],
+    ["reconciliation", "No reconciliations yet"],
+    ["exceptions", "Nothing needs attention"],
   ] as const) {
     await page.goto(`${base}/${path}`);
     await expect(page.getByText(message)).toBeVisible();
@@ -255,4 +257,116 @@ test("a disabled address can be replaced", async () => {
   await page.getByRole("button", { name: "Disable address" }).click();
   await expect(page.getByText("Disabled", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create deposit address" })).toBeVisible();
+});
+
+/** Starts a run from the page that is open, and waits for its result. */
+async function reconcile(result: string) {
+  await page.getByRole("button", { name: "Run reconciliation" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/reconciliation\/rec_/);
+  await expect(page.getByText(result)).toBeVisible({ timeout: 60_000 });
+}
+
+test("a reconciliation started on the balances page matches the network", async () => {
+  await page.goto(`${base}/balances`);
+  await expect(page.getByText("Not compared with the network yet.")).toBeVisible();
+  await reconcile("Everything matches");
+  const row = page.getByRole("table", { name: "Balances compared" }).locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Main vault");
+  await expect(row).toContainText("100.0000005 XLM");
+  await expect(page.getByText("These add up exactly.")).toBeVisible();
+
+  await page.goto(`${base}/balances`);
+  await expect(page.getByText("Last reconciliation:")).toBeVisible();
+  await page.goto(`${base}/overview`);
+  await expect(page.getByRole("heading", { name: "Last reconciliation" }).locator("..")).toContainText("Matched");
+  // The payments it covered now say so.
+  await page.goto(await firstRecord(page, `${base}/deposits?status=credited`));
+  await expect(page.getByRole("list", { name: "Deposit history" })).toContainText("Reconciled");
+});
+
+test("money that Centrava never recorded is a discrepancy, worked on as an exception", async () => {
+  // This vault held 7 XLM before it was added, so the ledger cannot know them.
+  const { data } = await api<{ data: { id: string; symbol: string }[] }>("get", "assets");
+  const xlm = data.find((asset) => asset.symbol === "XLM");
+  const { id } = await api<{ id: string }>("post", "destinations", {
+    address: fromStack("E2E_FUNDED_VAULT"),
+    label: "Old vault",
+  });
+  await api("put", `destinations/${id}/assets/${xlm?.id}`);
+
+  await page.goto(`${base}/reconciliation`);
+  await reconcile("1 of 2 balances does not match");
+  await expect(page.getByText(/The network holds .*7\.0000000 XLM.* more than the ledger records/)).toBeVisible();
+  await expect(page.getByText(/did not match in any earlier run/)).toBeVisible();
+  await expect(page.getByRole("table", { name: "Balances compared" }).locator("tbody tr")).toHaveCount(2);
+
+  // A second vault does not send a working organization back to its setup.
+  const difference = page.url();
+  await page.goto(`${base}/overview`);
+  await expect(page.getByRole("heading", { name: "Last reconciliation" }).locator("..")).toContainText("Discrepancy");
+  await expect(page.getByText(/Finish setting up/)).toHaveCount(0);
+  await page.goto(difference);
+
+  await page.getByRole("link", { name: "Work on this difference" }).click();
+  await expect(page.getByText(/already held tokens before you added it/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Old vault" }).first()).toBeVisible();
+  const history = page.getByRole("list", { name: "Exception history" });
+  await page.getByRole("button", { name: "Start investigating" }).click();
+  await expect(history).toContainText("Investigating");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByLabel("Note", { exact: true }).fill("Checked the first transfers");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(history).toContainText("Checked the first transfers");
+  await page.getByRole("button", { name: "Resolve" }).click();
+  await page.getByLabel("What was wrong, and how was it fixed?").fill("The vault held 7 XLM before we added it");
+  await page.getByRole("button", { name: "Resolve exception" }).click();
+  await expect(history).toContainText("The vault held 7 XLM before we added it");
+  await expect(history).toContainText("Test Person");
+  await expect(page.getByRole("button", { name: "Resolve" })).toHaveCount(0);
+});
+
+test("the queue shows what is left to do, and closed ones on request", async () => {
+  await page.goto(`${base}/exceptions`);
+  const rows = page.getByRole("table", { name: "Exceptions" }).locator("tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Unmatched deposit");
+  await page.getByLabel("Status").selectOption("resolved");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/exception_status=resolved$/);
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Reconciliation discrepancy");
+  await page.goto(`${base}/exceptions?exception_status=any`);
+  await expect(rows).toHaveCount(2);
+});
+
+test("reconciliation and exceptions meet WCAG 2.2 AA in both themes, and fit a phone", async () => {
+  const lists = [`${base}/reconciliation`, `${base}/exceptions?exception_status=any`];
+  const records = [];
+  for (const list of lists) records.push(await firstRecord(page, list));
+  const unmatched = await firstRecord(page, `${base}/exceptions`);
+  await expectPagesAccessible(page, [...lists, ...records, unmatched, `${base}/balances`, `${base}/overview`]);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of [...lists, ...records]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+    const hidden = await page
+      .locator('[data-slot="data-table"]')
+      .evaluateAll((tables) => tables.map((table) => table.scrollWidth - table.clientWidth));
+    expect(hidden, path).toEqual(hidden.map(() => 0));
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.goto(lists[0] as string);
+  await page.getByRole("button", { name: "Run reconciliation" }).click();
+  await page.getByRole("radio", { name: "Only these" }).first().check();
+  await expect(page.getByRole("checkbox", { name: "Old vault" })).toBeVisible();
+  await expectAccessible(page, "run a reconciliation");
+  await page.goto(unmatched);
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectAccessible(page, "dismiss an exception");
 });

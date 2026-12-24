@@ -165,13 +165,11 @@ behind), and **permission-limited** states.
 **Built in P7-T05:** Overview, Deposits, Deposit detail, Customers, Customer detail, Balances,
 Outflows and Outflow detail. Differences from the table above, on purpose:
 
-- **Overview** has no reconciliation card or "Run reconciliation" yet (P8). Totals are per asset and
-  never added across assets.
+- **Overview** totals are per asset and never added across assets.
 - **Customers** lists ID, label, status and creation time. Address count, balances and last deposit
   would need a request per row, so they are on the customer's page. Search is by the exact ID.
-- **Balances** shows the ledger's figures only. On-chain balances, liabilities per destination and
-  the last reconciliation arrive with P8; the page says so.
-- **Exceptions** (P8) are linked but still show a placeholder.
+- **Balances** shows the ledger's figures only. What the network holds is on the page of the last
+  reconciliation, which it links to (P8-T05). Liabilities are per customer, not per destination.
 - Date filters are whole UTC days, both ends included.
 - An unknown or malformed filter in a URL is ignored *and reported*, so a list never looks complete
   when it is not.
@@ -198,6 +196,23 @@ Outflows and Outflow detail. Differences from the table above, on purpose:
   the password; it never asks unprompted.
 - A member kept out by the two-factor rule sets it up right there, instead of meeting a dead end.
 - **Audit log** entries open to show everything recorded: what changed, address, client and request ID.
+
+**Built in P8-T05:** Reconciliation, Reconciliation run, Exceptions and Exception detail, with details:
+
+- A run that compared nothing says so, and that this is **not** a match. A difference is written in
+  words ("The network holds 7 XLM more than the ledger records") above the figures.
+- "Look at" links to the deposits and outflows since that *balance* last matched, also when that run
+  found something wrong elsewhere. It reads at most 20 earlier runs, and says so when none matched.
+- While a run is in progress the page explains what happens; it does not show the single steps of §3.4,
+  because the API reports only "running".
+- "Only these" with nothing chosen is refused, as for webhook events.
+- **Exceptions** shows open and investigating ones by default; the filter also offers closed ones.
+- Every exception type has a plain explanation and what to do now. It promises only what exists:
+  assigning a deposit to a customer and marking it for refund are Beta, and the page says that the
+  first is not possible yet. The hints of §3.3 (other payments from the same sender) are not built.
+- Details with a key the page does not know are shown too. Amounts of an unknown token are in raw
+  units, because guessing its decimals would show a wrong amount.
+- Closing asks for a note and says that it is final. A closed exception still takes notes.
 
 ## 5. Content and copy guidelines
 

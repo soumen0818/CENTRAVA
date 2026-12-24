@@ -77,6 +77,53 @@ export const STATUS_VOCABULARY = {
       description: "A reconciliation run covering this record found a mismatch.",
     },
   },
+  reconciliationRun: {
+    running: {
+      label: "In progress",
+      icon: "Hourglass",
+      tone: "info",
+      description: "Balances are being read and compared. Usually done within seconds.",
+    },
+    matched: {
+      label: "Matched",
+      icon: "Scale",
+      tone: "success",
+      description: "Every balance on the network equals the ledger exactly.",
+    },
+    discrepancy: {
+      label: "Discrepancy",
+      icon: "TriangleExclamationPoint",
+      tone: "danger",
+      description: "Something differs. Each difference has an exception.",
+    },
+    incomplete: {
+      label: "Not compared",
+      icon: "Timer",
+      tone: "warning",
+      description: "The indexer had not read the network far enough, so nothing was compared.",
+    },
+    failed: {
+      label: "Failed",
+      icon: "CircleX",
+      tone: "danger",
+      description: "Nothing was compared. This is not a match and not a discrepancy.",
+    },
+  },
+  severity: {
+    info: { label: "Info", icon: "CircleDot", tone: "neutral", description: "Good to know. Nothing is wrong." },
+    warning: {
+      label: "Warning",
+      icon: "TriangleExclamationPoint",
+      tone: "warning",
+      description: "Needs attention, but the ledger is correct.",
+    },
+    critical: {
+      label: "Critical",
+      icon: "OctagonExclamationPoint",
+      tone: "danger",
+      description: "Records may be missing or wrong. Look at it first.",
+    },
+  },
   exception: {
     open: { label: "Open", icon: "CircleDot", tone: "warning", description: "Needs someone to look at it." },
     investigating: {

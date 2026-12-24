@@ -18,6 +18,7 @@ export function fromStack(
   name:
     | "E2E_VAULT"
     | "E2E_OPERATIONS_VAULT"
+    | "E2E_FUNDED_VAULT"
     | "E2E_DEVELOPERS_VAULT"
     | "E2E_DATABASE_URL"
     | "E2E_API_LOG"

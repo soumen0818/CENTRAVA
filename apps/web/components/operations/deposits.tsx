@@ -124,6 +124,7 @@ const FILTERS: readonly FilterName[] = [
   "deposit_address",
   "destination",
   "asset",
+  "exception",
   "transaction_hash",
   "from",
   "to",
@@ -249,6 +250,13 @@ export function DepositsPage() {
       pattern: "addr_[0-9a-z]{26}",
       hint: "An ID starting with addr_",
     },
+    {
+      kind: "text",
+      name: "exception",
+      label: "Exception ID",
+      pattern: "exc_[0-9a-z]{26}",
+      hint: "An ID starting with exc_",
+    },
   ];
   const filtered = Object.keys(filters.values).length > 0;
   return (
@@ -283,7 +291,7 @@ export function DepositsPage() {
   );
 }
 
-const UNMATCHED: Record<NonNullable<Deposit["unmatched_reason"]>, string> = {
+export const UNMATCHED: Record<NonNullable<Deposit["unmatched_reason"]>, string> = {
   no_routing_id: "The payment named no customer: it was sent to the vault's own address, not to a deposit address.",
   unknown_routing_id: "The payment carried a routing ID that belongs to no customer on this destination.",
   address_disabled: "The deposit address it was sent to is disabled.",

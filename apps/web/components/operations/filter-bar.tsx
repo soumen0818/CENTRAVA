@@ -7,7 +7,12 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { type FilterName, type FilterValues, filterSearch, type ParsedFilters } from "../../lib/list-filters";
 
 export type FilterField = { readonly name: string; readonly label: string } & (
-  | { readonly kind: "select"; readonly options: readonly (readonly [value: string, label: string])[] }
+  | {
+      readonly kind: "select";
+      readonly options: readonly (readonly [value: string, label: string])[];
+      /** What the list shows without a choice. Default: "All". */
+      readonly none?: string;
+    }
   | { readonly kind: "date" }
   | {
       readonly kind: "text";
@@ -32,6 +37,11 @@ export interface FilterBarProps {
 const NAMES: Record<FilterName, string> = {
   status: "status",
   delivery_status: "status",
+  run_status: "result",
+  exception_status: "status",
+  exception_type: "type",
+  severity: "severity",
+  exception: "exception",
   type: "event type",
   action: "action",
   actor: "person or key",
@@ -55,7 +65,7 @@ function Field({ field, value }: { field: FilterField; value: string }) {
     const known = value === "" || field.options.some(([option]) => option === value);
     control = (
       <Select id={id} name={field.name} defaultValue={value}>
-        <option value="">All</option>
+        <option value="">{field.none ?? "All"}</option>
         {known ? null : <option value={value}>{value}</option>}
         {field.options.map(([option, label]) => (
           <option key={option} value={option}>
