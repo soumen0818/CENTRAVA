@@ -1,7 +1,8 @@
 // The event log for the API (P5-T11, webhooks.md §1): the tenant's outbox events, read inside
 // `tenantTx` as centrava_app under row-level security. Events are immutable (trigger, migration
 // 0009); the same rows feed webhooks, so polling the log and receiving webhooks show the same objects.
-import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
+// Test pings (`webhook.ping`, aimed at one endpoint) are delivery-only and never appear in the log.
+import { and, desc, eq, gte, inArray, isNull, lt, type SQL } from "drizzle-orm";
 import { outboxEvents } from "./schema/index.js";
 import type { Environment, Tx } from "./tenant.js";
 
@@ -36,6 +37,7 @@ export async function listEvents(
   },
 ): Promise<{ events: EventRecord[]; hasMore: boolean }> {
   const conditions: (SQL | undefined)[] = [
+    isNull(outboxEvents.endpointId),
     filters.startingAfter === undefined ? undefined : lt(outboxEvents.id, filters.startingAfter),
     filters.types === undefined || filters.types.length === 0
       ? undefined
@@ -53,7 +55,11 @@ export async function listEvents(
 }
 
 export async function findEvent(tx: Tx, id: string): Promise<EventRecord | undefined> {
-  const [row] = await tx.select(EVENT).from(outboxEvents).where(eq(outboxEvents.id, id)).limit(1);
+  const [row] = await tx
+    .select(EVENT)
+    .from(outboxEvents)
+    .where(and(eq(outboxEvents.id, id), isNull(outboxEvents.endpointId)))
+    .limit(1);
   return row;
 }
 

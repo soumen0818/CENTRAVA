@@ -61,6 +61,10 @@
       "description": "The event log: every event your webhooks are sent, kept for polling and catching up."
     },
     {
+      "name": "Webhook endpoints",
+      "description": "Where Centrava sends events, signed with Standard Webhooks. The signing secret is shown only when it is made (creation and rotation)."
+    },
+    {
       "name": "Indexer",
       "description": "How far Centrava has read the network, for explaining a payment that has not shown up yet."
     },
@@ -7635,6 +7639,1416 @@
         }
       }
     },
+    "/v1/webhook-endpoints": {
+      "post": {
+        "operationId": "createWebhookEndpoint",
+        "summary": "Create a webhook endpoint",
+        "description": "Adds an endpoint in this environment. The response holds the signing secret, once: Centrava stores it encrypted and never shows it again. The URL is checked now (scheme, port, and every address its host name resolves to must be public) and again before every delivery. At most 16 endpoints that are not archived per environment.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "Where events are sent: `https://` on port 443 or 8443, a public host name or address, no user name or password. Checked when saved and again before every delivery.",
+                    "examples": [
+                      "https://merchant.example/webhooks/centrava"
+                    ]
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A note to tell endpoints apart.",
+                    "examples": [
+                      "Production order service"
+                    ]
+                  },
+                  "event_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "deposit.credited",
+                        "deposit.unmatched",
+                        "outflow.detected",
+                        "reconciliation.completed",
+                        "exception.opened",
+                        "exception.resolved"
+                      ]
+                    },
+                    "description": "The events this endpoint receives. Empty: every event, including types added later."
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new endpoint, with its secret.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_limit_reached`: Too many webhook endpoints",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`webhook_url_not_allowed`: Webhook URL not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listWebhookEndpoints",
+        "summary": "List webhook endpoints",
+        "description": "Every endpoint of the organization in this environment, archived ones included. Never the secret.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "How many items to return, 1–100 (default 25).",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            },
+            "description": "How many items to return, 1–100 (default 25)."
+          },
+          {
+            "in": "query",
+            "name": "starting_after",
+            "schema": {
+              "description": "Return the items after this one (the previous page's `next_cursor`).",
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Return the items after this one (the previous page's `next_cursor`)."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of endpoints.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-endpoints/{id}": {
+      "get": {
+        "operationId": "getWebhookEndpoint",
+        "summary": "Get a webhook endpoint",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The endpoint.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWebhookEndpoint",
+        "summary": "Update a webhook endpoint",
+        "description": "Changes the URL (checked like at creation), the description, the event types, or pauses (`disabled`) and resumes (`enabled`) the endpoint. Enabling an `auto_disabled` endpoint resumes it too. The secret is changed only by rotation. Archived endpoints cannot be changed.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "Where events are sent: `https://` on port 443 or 8443, a public host name or address, no user name or password. Checked when saved and again before every delivery.",
+                    "examples": [
+                      "https://merchant.example/webhooks/centrava"
+                    ]
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A note to tell endpoints apart.",
+                    "examples": [
+                      "Production order service"
+                    ]
+                  },
+                  "event_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "deposit.credited",
+                        "deposit.unmatched",
+                        "outflow.detected",
+                        "reconciliation.completed",
+                        "exception.opened",
+                        "exception.resolved"
+                      ]
+                    },
+                    "description": "The events this endpoint receives. Empty: every event, including types added later."
+                  },
+                  "status": {
+                    "description": "To archive an endpoint, delete it.",
+                    "type": "string",
+                    "enum": [
+                      "enabled",
+                      "disabled"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The endpoint after the change.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_archived`: Webhook endpoint archived",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`webhook_url_not_allowed`: Webhook URL not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWebhookEndpoint",
+        "summary": "Delete a webhook endpoint",
+        "description": "Archives the endpoint: it receives nothing more, and its deliveries stay in the delivery log. Final; create a new endpoint to receive events again. Deleting an archived endpoint changes nothing and returns it.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The archived endpoint.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-endpoints/{id}/rotate-secret": {
+      "post": {
+        "operationId": "rotateWebhookEndpointSecret",
+        "summary": "Rotate the signing secret",
+        "description": "Makes a new signing secret, returned once. The previous secret keeps signing for `overlap_hours` (default and maximum 24): during the overlap every delivery carries two signatures, so you can deploy the new secret without missing a webhook. `0` stops the previous secret at once (for a leaked secret). Rotating again during an overlap retires the oldest secret immediately: never more than two are valid.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "overlap_hours": {
+                    "description": "How long the previous secret stays valid. Default 24.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The endpoint, with its new secret.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_archived`: Webhook endpoint archived",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`payload_too_large`: Payload too large",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: Unsupported media type",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/webhook-endpoints/{id}/test": {
+      "post": {
+        "operationId": "testWebhookEndpoint",
+        "summary": "Send a test event",
+        "description": "Queues a `webhook.ping` event for this endpoint only, whatever event types it receives. It is delivered and signed like any other event and appears in the endpoint's delivery log, but not in the event log. Not for disabled or archived endpoints.",
+        "tags": [
+          "Webhook endpoints"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "webhooks:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `we_`.",
+              "examples": [
+                "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `we_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The queued test event.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookPing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`idempotency_key_reused`: Idempotency key reused with a different request",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/indexer/status": {
       "get": {
         "operationId": "getIndexerStatus",
@@ -8935,6 +10349,9 @@
               "member_exists",
               "invitation_pending",
               "invitation_not_pending",
+              "webhook_endpoint_archived",
+              "webhook_endpoint_disabled",
+              "webhook_endpoint_limit_reached",
               "invitation_limit_reached",
               "two_factor_setup_required",
               "customer_archived",
@@ -8943,6 +10360,7 @@
               "destination_not_found_on_chain",
               "destination_unsupported",
               "asset_not_allowed",
+              "webhook_url_not_allowed",
               "routing_strategy_unsupported",
               "rate_limited",
               "internal_error",
@@ -11392,6 +12810,328 @@
           "data"
         ],
         "description": "Something that happened. The same envelope is the body of the webhook for this event (`webhook-id` = `id`)."
+      },
+      "WebhookEndpointWithSecret": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `we_`.",
+            "examples": [
+              "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "webhook_endpoint"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "examples": [
+              "https://merchant.example/webhooks/centrava"
+            ]
+          },
+          "description": {
+            "examples": [
+              "Production order service"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "deposit.credited",
+                "deposit.unmatched",
+                "outflow.detected",
+                "reconciliation.completed",
+                "exception.opened",
+                "exception.resolved"
+              ]
+            },
+            "description": "Empty: every event type."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled",
+              "auto_disabled",
+              "archived"
+            ],
+            "description": "`enabled`: receives events. `disabled`: paused by you, receives nothing. `auto_disabled`: paused by Centrava after the endpoint answered `410 Gone` or failed every delivery for 5 days; enable it again once it is fixed. `archived`: deleted, final; its delivery log is kept."
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After a rotation, until when the previous secret still signs deliveries (each delivery then carries two signatures). Null when only one secret is in use."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "secret": {
+            "type": "string",
+            "description": "The signing secret (Standard Webhooks). Shown only in this response and never retrievable again: store it in your secret manager now. Rotate it to get a new one.",
+            "examples": [
+              "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "url",
+          "description",
+          "event_types",
+          "status",
+          "previous_secret_expires_at",
+          "created_at",
+          "updated_at",
+          "secret"
+        ],
+        "description": "A webhook endpoint with its new signing secret (creation and rotation only)."
+      },
+      "WebhookEndpointList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEndpoint"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow this page."
+          },
+          "next_cursor": {
+            "description": "Pass as `starting_after` to get the next page; null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "description": "A page of items, newest first."
+      },
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^we_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `we_`.",
+            "examples": [
+              "we_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "webhook_endpoint"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "examples": [
+              "https://merchant.example/webhooks/centrava"
+            ]
+          },
+          "description": {
+            "examples": [
+              "Production order service"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "deposit.credited",
+                "deposit.unmatched",
+                "outflow.detected",
+                "reconciliation.completed",
+                "exception.opened",
+                "exception.resolved"
+              ]
+            },
+            "description": "Empty: every event type."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled",
+              "auto_disabled",
+              "archived"
+            ],
+            "description": "`enabled`: receives events. `disabled`: paused by you, receives nothing. `auto_disabled`: paused by Centrava after the endpoint answered `410 Gone` or failed every delivery for 5 days; enable it again once it is fixed. `archived`: deleted, final; its delivery log is kept."
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After a rotation, until when the previous secret still signs deliveries (each delivery then carries two signatures). Null when only one secret is in use."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "environment",
+          "url",
+          "description",
+          "event_types",
+          "status",
+          "previous_secret_expires_at",
+          "created_at",
+          "updated_at"
+        ],
+        "description": "Where events are sent. Never includes the signing secret."
+      },
+      "WebhookPing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^evt_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `evt_`.",
+            "examples": [
+              "evt_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "object": {
+            "type": "string",
+            "const": "event"
+          },
+          "type": {
+            "type": "string",
+            "const": "webhook.ping"
+          },
+          "api_version": {
+            "type": "string",
+            "examples": [
+              "2026-12-15"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "examples": [
+              "2026-12-23T14:35:23.701Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "testnet",
+              "mainnet"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "$ref": "#/components/schemas/WebhookEndpoint"
+              }
+            },
+            "required": [
+              "object"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "type",
+          "api_version",
+          "created_at",
+          "environment",
+          "data"
+        ],
+        "description": "A test event, sent to one endpoint only and signed like every other event. It is not in the event log (`GET /v1/events`)."
       },
       "IndexerStatus": {
         "type": "object",

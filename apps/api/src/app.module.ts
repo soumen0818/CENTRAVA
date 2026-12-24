@@ -1,3 +1,4 @@
+import { createSecretBox, type HostResolver, systemResolver } from "@centrava/core/webhooks";
 import { createMetricsRegistry, httpLoggerOptions, logDestination } from "@centrava/observability";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
@@ -37,6 +38,12 @@ import { METRICS_REGISTRY } from "./metrics/tokens.js";
 import { MovementsController } from "./movements/movements.controller.js";
 import { MovementsService } from "./movements/movements.service.js";
 import { ApiReferenceController } from "./reference/api-reference.controller.js";
+import { WebhookEndpointsController } from "./webhooks/webhook-endpoints.controller.js";
+import {
+  WEBHOOK_HOST_RESOLVER,
+  WEBHOOK_SECRET_BOX,
+  WebhookEndpointsService,
+} from "./webhooks/webhook-endpoints.service.js";
 import { WhoamiController } from "./whoami/whoami.controller.js";
 
 @Module({})
@@ -50,6 +57,8 @@ export class AppModule {
       passwordBreachChecker?: PasswordBreachChecker | undefined;
       /** Tests pass a fake network; otherwise the configured Stellar RPC servers are used. */
       chainReader?: ChainReader | undefined;
+      /** Tests pass fixed DNS answers for webhook URLs; otherwise the system resolver is used. */
+      webhookResolver?: HostResolver | undefined;
     } = {},
   ): DynamicModule {
     return {
@@ -84,6 +93,7 @@ export class AppModule {
         LedgerController,
         ExceptionsController,
         EventsController,
+        WebhookEndpointsController,
         AuditLogsController,
         IndexerStatusController,
         MembersController,
@@ -92,6 +102,8 @@ export class AppModule {
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: CHAIN_READER, useValue: options.chainReader ?? RpcChainReader.fromEnv(env) },
+        { provide: WEBHOOK_SECRET_BOX, useFactory: () => createSecretBox(env.WEBHOOK_SECRET_KEK) },
+        { provide: WEBHOOK_HOST_RESOLVER, useValue: options.webhookResolver ?? systemResolver },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_INTERCEPTOR, useClass: RequestValidationInterceptor },
@@ -105,6 +117,7 @@ export class AppModule {
         LedgerService,
         ExceptionsService,
         MembersService,
+        WebhookEndpointsService,
       ],
     };
   }

@@ -517,6 +517,8 @@ outbox_events                     -- immutable; the "events" exposed via API and
   event_key text UNIQUE           -- idempotency, e.g. 'deposit.credited:<deposit id>'
   api_version text                -- payload schema version, e.g. '2026-12-15'
   payload jsonb                   -- snapshot of the object at event time; an object, ≤ 64 KB
+  endpoint_id null                -- only for 'webhook.ping' (an endpoint's test): delivered to that
+                                  -- endpoint alone, never in the event log; tenant-safe FK
   created_at
 
 webhook_deliveries
@@ -575,7 +577,7 @@ also allows `environment IS NULL`).
 | reconciliation_items | SELECT | SELECT, INSERT | SELECT |
 | reconciliation_asset_checks | SELECT | SELECT, INSERT | SELECT |
 | api_keys | SELECT except `secret_hash`; INSERT; UPDATE name, last_used_at, revocation | none | SELECT except `secret_hash` |
-| webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (incl. rotating secrets) | SELECT; UPDATE status, updated_at | SELECT except the secret ciphertexts |
+| webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (rotation through `rotate_webhook_endpoint_secret()`, which copies the current ciphertext without the API reading it) | SELECT; UPDATE status, updated_at | SELECT except the secret ciphertexts |
 | outbox_events | SELECT, INSERT | SELECT, INSERT | SELECT |
 | webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status and schedule | SELECT |
 | webhook_attempts | SELECT | SELECT, INSERT; UPDATE response_body_excerpt (90-day cleanup) | SELECT |

@@ -234,3 +234,18 @@ export {
   type TenantPrincipal,
   type Tx,
 } from "./tenant.js";
+export {
+  archiveWebhookEndpoint,
+  countLiveWebhookEndpoints,
+  findWebhookEndpoint,
+  insertWebhookEndpoint,
+  insertWebhookPing,
+  listWebhookEndpoints,
+  lockWebhookEndpointCreation,
+  type NewWebhookEndpoint,
+  rotateWebhookEndpointSecret,
+  updateWebhookEndpoint,
+  type WebhookEndpointChanges,
+  type WebhookEndpointRecord,
+  type WebhookEndpointStatus,
+} from "./webhook-endpoints.js";

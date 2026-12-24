@@ -179,6 +179,24 @@ export const ERROR_CATALOGUE = {
     description:
       "The invitation was already accepted or declined, so it cannot be cancelled. Remove the member instead.",
   },
+  webhook_endpoint_archived: {
+    status: 409,
+    title: "Webhook endpoint archived",
+    description:
+      "The webhook endpoint was deleted (archived) and can no longer be changed, rotated or tested. Its delivery log is kept. Create a new endpoint instead.",
+  },
+  webhook_endpoint_disabled: {
+    status: 409,
+    title: "Webhook endpoint disabled",
+    description:
+      "The webhook endpoint is `disabled` or `auto_disabled`, so it receives nothing, test events included. Enable it first (`PATCH` with `status: enabled`).",
+  },
+  webhook_endpoint_limit_reached: {
+    status: 409,
+    title: "Too many webhook endpoints",
+    description:
+      "The organization has 16 webhook endpoints in this environment that are not archived. Delete one you no longer use, or send several event types to one endpoint.",
+  },
   invitation_limit_reached: {
     status: 409,
     title: "Too many open invitations",
@@ -222,6 +240,12 @@ export const ERROR_CATALOGUE = {
     status: 422,
     title: "Asset not allowed",
     description: "The asset is not on the allow-list for this destination or environment.",
+  },
+  webhook_url_not_allowed: {
+    status: 422,
+    title: "Webhook URL not allowed",
+    description:
+      "Centrava will not send webhooks to this URL. It must be `https://` on port 443 or 8443, with no user name or password, and its host name must resolve to public addresses only (not private, loopback, link-local or cloud-metadata ones, and not a name such as `localhost`). The `detail` says which rule failed. If the host name did not resolve, check it and retry.",
   },
   routing_strategy_unsupported: {
     status: 422,

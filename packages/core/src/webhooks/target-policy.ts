@@ -66,7 +66,8 @@ export function isPublicAddress(address: string): boolean {
 export interface WebhookTargetPolicy {
   /** Allow `http:` URLs (local development only; never in production). */
   readonly allowHttp: boolean;
-  readonly allowedPorts: readonly number[];
+  /** Ports a URL may name; `"any"` only in the development policy. */
+  readonly allowedPorts: readonly number[] | "any";
   /** Which resolved addresses may be connected to. Default: public unicast only. */
   readonly isAllowedAddress: (address: string) => boolean;
 }
@@ -75,6 +76,17 @@ export const DEFAULT_WEBHOOK_TARGET_POLICY: WebhookTargetPolicy = Object.freeze(
   allowHttp: false,
   allowedPorts: Object.freeze([443, 8443]),
   isAllowedAddress: isPublicAddress,
+});
+
+/**
+ * Local development only (`ALLOW_HTTP_WEBHOOKS=true`, testnet, never in production): `http:`, any
+ * port, and any address, so a receiver on the developer's machine (`http://127.0.0.1:3001/…`)
+ * works. Names such as `localhost` stay refused: use the IP address.
+ */
+export const DEVELOPMENT_WEBHOOK_TARGET_POLICY: WebhookTargetPolicy = Object.freeze({
+  allowHttp: true,
+  allowedPorts: "any",
+  isAllowedAddress: (address: string) => isIP(address) !== 0,
 });
 
 export const MAX_WEBHOOK_URL_LENGTH = 2048;
@@ -130,7 +142,7 @@ export function parseWebhookUrl(
   if (url.protocol !== "https:" && !(url.protocol === "http:" && policy.allowHttp)) return err("scheme_not_allowed");
   if (url.username !== "" || url.password !== "") return err("credentials_not_allowed");
   const port = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
-  if (!policy.allowedPorts.includes(port)) return err("port_not_allowed");
+  if (policy.allowedPorts !== "any" && !policy.allowedPorts.includes(port)) return err("port_not_allowed");
 
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1").replace(/\.$/, "");
   if (host === "") return err("invalid_url");

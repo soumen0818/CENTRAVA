@@ -17,7 +17,8 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 
 - An **event** is created exactly once, in the same transaction as the change it describes.
 - The worker fans out each event to every **enabled** endpoint in the same org and environment
-  whose `event_types` match.
+  whose `event_types` match. A `webhook.ping` (test send) names its one endpoint and goes only
+  there.
 - Retries create new **attempts**, never new events. The `webhook-id` header is always the event
   ID (spec §11.3).
 - The **event log** (`GET /v1/events`) exposes the same objects, so integrators can catch up by
@@ -36,6 +37,7 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 | `exception.opened` | a new exception (any type) | ✅ |
 | `exception.resolved` | exception resolved or dismissed | ✅ |
 | `destination.status_changed` | indexer halted or resumed for a destination's network | Beta |
+| `webhook.ping` | test sent from an endpoint (`POST /v1/webhook-endpoints/{id}/test`); delivered to that endpoint only, whatever its `event_types`; not in the event log | ✅ |
 
 `exception.opened` and `exception.resolved` carry the Exception object of `GET /v1/exceptions/{id}`
 (without the `expand[]=trail` expansion). The processor emits `exception.opened` in the
@@ -114,6 +116,13 @@ We follow the open [Standard Webhooks](https://www.standardwebhooks.com/) specif
   **encrypted** (AES-256-GCM, envelope key from KMS/env), not hashed, because we need it to sign.
 - **Rotation:** a new secret becomes primary. The previous one stays valid for up to 24 h
   (configurable). During overlap, both signatures are sent in `webhook-signature`.
+- **Implementation (P6-T01):** see §8 for the endpoint API. Secrets are sealed with
+  `createSecretBox` (`@centrava/core/webhooks`): a fresh data key per secret, wrapped with a KEK
+  derived from `WEBHOOK_SECRET_KEK`, and bound to the organization, environment and endpoint, so a
+  ciphertext moved to another row does not open (security-architecture.md §3). The API's database
+  role cannot read the ciphertexts; rotation copies current → previous inside the database
+  (`rotate_webhook_endpoint_secret()`). The worker opens both while
+  `previous_secret_expires_at` is in the future and signs with both.
 - **Receiver verification** (documented, and implemented in `@centrava/sdk`): recompute over the
   **raw** body bytes, compare in constant time, reject if `|now − timestamp| > 5 min`, and
   deduplicate on `webhook-id`.
@@ -190,3 +199,21 @@ How it is built (P6-T03):
 - Make processing idempotent on `webhook-id` (store processed IDs).
 - Re-fetch the object from the API before irreversible actions.
 - Do not rely on ordering.
+
+## 8. Managing endpoints (P6-T01)
+
+`/v1/webhook-endpoints`, permissions `webhooks:read` and `webhooks:write` (owners, admins,
+developers, and API keys that hold them).
+
+| Action | Behaviour |
+|---|---|
+| Create | `url`, optional `description` and `event_types` (empty = every type, including future ones). Returns the endpoint with its `secret`, once. No `Idempotency-Key` support: a stored response would keep the secret. |
+| URL check | The §6 rules, at creation and when the URL changes; refused with `422 webhook_url_not_allowed` and a detail naming the rule. The URL is stored in its normalised form (the one that was checked). With `ALLOW_HTTP_WEBHOOKS=true` (testnet endpoints only, refused in production), http, any port and private addresses are allowed for a receiver on a developer's machine (use `http://127.0.0.1:…`, not `localhost`). |
+| Limit | 16 endpoints that are not archived, per organization and environment (`409 webhook_endpoint_limit_reached`). |
+| Update | `url`, `description`, `event_types`, `status` (`enabled` / `disabled`; enabling an `auto_disabled` endpoint resumes it). Audited with what changed. |
+| Delete | Archives (final; `409 webhook_endpoint_archived` for any later change). The delivery log is kept. A previous secret still in its overlap is dropped at once. Repeating the call returns the endpoint. |
+| Rotate | `overlap_hours` 0–24, default 24. Returns the new secret once. `0` retires the old secret immediately (for a leaked secret). Rotating during an overlap retires the oldest secret: never more than two are valid. |
+| Test | `202` with a `webhook.ping` event (`data.object` is the endpoint, never its secret). The event names its endpoint (`outbox_events.endpoint_id`), so fan-out (P6-T04) delivers it there only; enabled endpoints only (`409 webhook_endpoint_disabled`). It is not listed in `GET /v1/events`. |
+
+Audit actions: `webhook_endpoint.created`, `.updated`, `.deleted`, `.secret_rotated`; metadata
+never holds a secret. The test send is not audited.

@@ -3,8 +3,8 @@
 //
 // Two organizations, A and B, each get one object of every kind (destination, customer, deposit
 // address, credited and unmatched deposits, an outflow, journal entries, an exception, events, an
-// API key, a member and an invitation), through the real API and the production processor. Then
-// every route runs in three passes against A's objects:
+// API key, a webhook endpoint with its URL and secret, a member and an invitation), through the
+// real API and the production processor. Then every route runs in three passes against A's objects:
 //
 // 1. B's owner (dashboard session) in testnet;
 // 2. B's API key (every permission a key may hold) in testnet;
@@ -166,6 +166,9 @@ async function buildWorld(label: string): Promise<World> {
     permissions: [...API_KEY_PERMISSIONS],
   });
   expect(key.status).toBe(201);
+  const webhookUrl = `https://hooks.example.com/${label.toLowerCase()}-${newUuid()}`;
+  const webhook = await send(api().post("/v1/webhook-endpoints")).send({ url: webhookUrl });
+  expect(webhook.status).toBe(201);
   const inviteeEmail = `invitee-${label.toLowerCase()}-${newUuid()}@example.test`;
   const invitation = await send(api().post("/v1/invitations")).send({ email: inviteeEmail, role: "developer" });
   expect(invitation.status).toBe(201);
@@ -207,6 +210,7 @@ async function buildWorld(label: string): Promise<World> {
       exc: exception.id,
       evt: event.id,
       key: key.body.id,
+      we: webhook.body.id,
     },
     values: [
       name,
@@ -221,6 +225,8 @@ async function buildWorld(label: string): Promise<World> {
       creditedTx,
       unmatchedTx,
       outflowTx,
+      webhookUrl,
+      webhook.body.secret,
     ],
   };
 }
@@ -295,6 +301,14 @@ const CASES: Record<string, RouteCase> = {
   updateException: { body: () => ({ status: "dismissed", note: "Not mine to close." }) },
   listEvents: {},
   getEvent: {},
+  // Any organization may send webhooks to any URL: B using A's URL learns nothing.
+  createWebhookEndpoint: { body: (a) => ({ url: a.values[12] ?? "" }), expectOtherTenant: { status: 201 } },
+  listWebhookEndpoints: {},
+  getWebhookEndpoint: {},
+  updateWebhookEndpoint: { body: () => ({ description: "Hijacked" }) },
+  deleteWebhookEndpoint: {},
+  rotateWebhookEndpointSecret: { body: () => ({ overlap_hours: 0 }) },
+  testWebhookEndpoint: {},
   getIndexerStatus: {},
   createApiKey: { body: () => ({ name: "Mine", permissions: ["org:read"] }), expectOtherTenant: { status: 201 } },
   listApiKeys: {},
@@ -477,6 +491,8 @@ async function snapshot(a: World) {
     "/v1/ledger/entries?limit=100",
     "/v1/exceptions?limit=100&expand[]=trail",
     "/v1/events?limit=100",
+    "/v1/webhook-endpoints?limit=100",
+    `/v1/webhook-endpoints/${a.ids["we"]}`,
   ];
   const result: Record<string, unknown> = {};
   for (const path of paths) {
@@ -509,6 +525,7 @@ beforeAll(async () => {
     }),
     emailSender: outbox,
     chainReader: chain,
+    webhookResolver: async () => [{ address: "93.184.215.14", family: 4 }],
   });
   dashboard = new Dashboard(app, outbox, admin);
   await admin.query(

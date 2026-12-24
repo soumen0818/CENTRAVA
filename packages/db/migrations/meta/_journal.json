@@ -176,6 +176,20 @@
       "when": 1798053204648,
       "tag": "0024_member-management",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798095177875,
+      "tag": "0025_webhook-ping-target",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798095182674,
+      "tag": "0026_webhook-secret-rotation",
+      "breakpoints": true
     }
   ]
 }

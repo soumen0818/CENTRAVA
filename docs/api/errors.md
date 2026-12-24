@@ -53,6 +53,9 @@ Every error response is an RFC 9457 problem document, sent with
 | [`member_exists`](#member_exists) | 409 | Already a member |
 | [`invitation_pending`](#invitation_pending) | 409 | Invitation already pending |
 | [`invitation_not_pending`](#invitation_not_pending) | 409 | Invitation not pending |
+| [`webhook_endpoint_archived`](#webhook_endpoint_archived) | 409 | Webhook endpoint archived |
+| [`webhook_endpoint_disabled`](#webhook_endpoint_disabled) | 409 | Webhook endpoint disabled |
+| [`webhook_endpoint_limit_reached`](#webhook_endpoint_limit_reached) | 409 | Too many webhook endpoints |
 | [`invitation_limit_reached`](#invitation_limit_reached) | 409 | Too many open invitations |
 | [`two_factor_setup_required`](#two_factor_setup_required) | 409 | Turn on two-factor authentication first |
 | [`customer_archived`](#customer_archived) | 409 | Customer archived |
@@ -61,6 +64,7 @@ Every error response is an RFC 9457 problem document, sent with
 | [`destination_not_found_on_chain`](#destination_not_found_on_chain) | 422 | Destination not found on chain |
 | [`destination_unsupported`](#destination_unsupported) | 422 | Destination not supported |
 | [`asset_not_allowed`](#asset_not_allowed) | 422 | Asset not allowed |
+| [`webhook_url_not_allowed`](#webhook_url_not_allowed) | 422 | Webhook URL not allowed |
 | [`routing_strategy_unsupported`](#routing_strategy_unsupported) | 422 | Routing strategy unsupported |
 | [`rate_limited`](#rate_limited) | 429 | Too many requests |
 | [`internal_error`](#internal_error) | 500 | Internal error |
@@ -240,6 +244,24 @@ This address already has a pending invitation to the organization. Cancel it to 
 
 The invitation was already accepted or declined, so it cannot be cancelled. Remove the member instead.
 
+## webhook_endpoint_archived
+
+**HTTP 409: Webhook endpoint archived**
+
+The webhook endpoint was deleted (archived) and can no longer be changed, rotated or tested. Its delivery log is kept. Create a new endpoint instead.
+
+## webhook_endpoint_disabled
+
+**HTTP 409: Webhook endpoint disabled**
+
+The webhook endpoint is `disabled` or `auto_disabled`, so it receives nothing, test events included. Enable it first (`PATCH` with `status: enabled`).
+
+## webhook_endpoint_limit_reached
+
+**HTTP 409: Too many webhook endpoints**
+
+The organization has 16 webhook endpoints in this environment that are not archived. Delete one you no longer use, or send several event types to one endpoint.
+
 ## invitation_limit_reached
 
 **HTTP 409: Too many open invitations**
@@ -287,6 +309,12 @@ The contract exists but cannot be a destination: it is a token contract (a Stell
 **HTTP 422: Asset not allowed**
 
 The asset is not on the allow-list for this destination or environment.
+
+## webhook_url_not_allowed
+
+**HTTP 422: Webhook URL not allowed**
+
+Centrava will not send webhooks to this URL. It must be `https://` on port 443 or 8443, with no user name or password, and its host name must resolve to public addresses only (not private, loopback, link-local or cloud-metadata ones, and not a name such as `localhost`). The `detail` says which rule failed. If the host name did not resolve, check it and retry.
 
 ## routing_strategy_unsupported
 

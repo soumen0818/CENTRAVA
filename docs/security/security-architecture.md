@@ -177,9 +177,24 @@ also available.
 |---|---|---|
 | DB credentials (per role) | platform secret manager (cloud) / `.env` (local, git-ignored) | 90 days or on incident |
 | `API_KEY_PEPPER_V1` (`_V2`) | secret manager | versioned: each key row stores the version that hashed it. To rotate, set `API_KEY_PEPPER_V2` on every API process; new keys then use V2 and V1 keys keep working. Remove V1 only after every active V1 key has been replaced and revoked |
-| `WEBHOOK_SECRET_KEK` (key-encryption key) | KMS (cloud) / secret manager | envelope encryption: re-wrap data keys on rotation |
+| `WEBHOOK_SECRET_KEK` (key-encryption key) | KMS (cloud) / secret manager; the API and the worker need the same value | envelope encryption: re-wrap data keys on rotation (each blob records the KEK version it was made with; today only version 1 exists) |
 | Better Auth secret | secret manager | on incident (invalidates sessions) |
 | RPC provider API keys | secret manager | per provider policy |
+
+**Webhook signing secrets** (P6-T01) cannot be hashed like API keys: the worker needs them to
+sign. They are stored with envelope encryption (`createSecretBox` in `@centrava/core/webhooks`):
+
+- Each secret gets a fresh random 32-byte data key and is encrypted with it (AES-256-GCM). The
+  data key is encrypted ("wrapped") with the KEK, derived from `WEBHOOK_SECRET_KEK` with
+  HKDF-SHA256. The database row holds the wrapped key and the ciphertext; the KEK never does, so a
+  database dump alone reveals no secret.
+- Both layers authenticate the organization, environment and endpoint ID as additional data: a
+  ciphertext copied onto another endpoint's row does not decrypt.
+- The API seals new secrets and returns each one once. Its database role (`centrava_app`) may
+  write the ciphertext columns but not read them, so no route, bug or SQL injection in the API
+  can read a secret back. Rotation moves the current secret to "previous" inside the database,
+  through `rotate_webhook_endpoint_secret()` (SECURITY DEFINER, tenant-scoped, returns no secret).
+- Only the worker (`centrava_system`) reads and opens the ciphertexts, to sign deliveries.
 
 Rules: `.env.example` lists names with placeholder values only; `gitleaks` runs in pre-commit and
 CI; services **fail to start** if a required secret is missing or is a known placeholder; secrets
@@ -209,10 +224,10 @@ its entry. The list is mirrored in
 | `org.mainnet_enabled` | mainnet switched on for the organization | P12 |
 | `api_key.created` | API key created | recorded |
 | `api_key.revoked` | API key revoked (the first time) | recorded |
-| `webhook_endpoint.created` | webhook endpoint created | P6-T01 |
-| `webhook_endpoint.updated` | webhook endpoint changed | P6-T01 |
-| `webhook_endpoint.deleted` | webhook endpoint deleted | P6-T01 |
-| `webhook_endpoint.secret_rotated` | signing secret rotated | P6-T01 |
+| `webhook_endpoint.created` | webhook endpoint created | recorded |
+| `webhook_endpoint.updated` | webhook endpoint changed | recorded |
+| `webhook_endpoint.deleted` | webhook endpoint deleted | recorded |
+| `webhook_endpoint.secret_rotated` | signing secret rotated | recorded |
 | `webhook_delivery.manual_retry` | delivery retried by hand | P6-T06 |
 | `destination.created` | destination added | recorded |
 | `destination.updated` | destination changed | recorded |

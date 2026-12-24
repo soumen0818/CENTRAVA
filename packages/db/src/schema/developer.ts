@@ -114,10 +114,21 @@ export const outboxEvents = pgTable(
     apiVersion: text("api_version").notNull(),
     /** Snapshot of the object at event time. */
     payload: jsonObject("payload"),
+    /**
+     * Set only for `webhook.ping` (an endpoint's test button): delivered to this one endpoint, and
+     * kept out of the event log. Null for every real event, which fans out to all subscribers.
+     */
+    endpointId: uuid("endpoint_id"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "outbox_events_org_fk", columns: [t.orgId], foreignColumns: [organizations.id] }),
+    foreignKey({
+      name: "outbox_events_endpoint_fk",
+      columns: [t.orgId, t.environment, t.endpointId],
+      foreignColumns: [webhookEndpoints.orgId, webhookEndpoints.environment, webhookEndpoints.id],
+    }),
+    check("outbox_events_endpoint_check", sql`(${t.endpointId} IS NOT NULL) = (${t.type} = 'webhook.ping')`),
     unique("outbox_events_event_key_unique").on(t.eventKey),
     // Tenant list index (the event log), and target of tenant-safe foreign keys.
     unique("outbox_events_tenant_id_unique").on(t.orgId, t.environment, t.id),

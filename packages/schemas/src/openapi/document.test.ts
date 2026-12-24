@@ -2,9 +2,15 @@ import { readFile } from "node:fs/promises";
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineRoute, routeErrorCodes, routeIdempotency, routeRateLimited } from "../contract/route.js";
+import {
+  defineRoute,
+  type RouteContract,
+  routeErrorCodes,
+  routeIdempotency,
+  routeRateLimited,
+} from "../contract/route.js";
 import { ERROR_CATALOGUE } from "../errors/catalogue.js";
-import { ROUTES } from "../routes/index.js";
+import { ROUTES, rotateWebhookEndpointSecret } from "../routes/index.js";
 import { buildOpenApiDocument } from "./document.js";
 
 const document = buildOpenApiDocument();
@@ -57,6 +63,17 @@ describe("OpenAPI document", () => {
         });
       }
     }
+  });
+
+  it("marks a request body required unless the route accepts none at all", () => {
+    const required = (route: RouteContract) =>
+      (
+        JSON.parse(JSON.stringify(buildOpenApiDocument([route]))).paths[route.path][route.method].requestBody as {
+          required: boolean;
+        }
+      ).required;
+    expect(required(sample)).toBe(true);
+    expect(required(rotateWebhookEndpointSecret)).toBe(false);
   });
 
   it("keeps request objects strict but lets response objects grow", () => {

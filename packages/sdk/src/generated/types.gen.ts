@@ -60,7 +60,7 @@ export type Problem = {
     /**
      * Stable machine-readable error code. Branch on this field.
      */
-    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
+    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'webhook_endpoint_archived' | 'webhook_endpoint_disabled' | 'webhook_endpoint_limit_reached' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'webhook_url_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
     /**
      * Explanation of this occurrence, for developers. Do not parse it.
      */
@@ -947,6 +947,100 @@ export type Event = {
         object: {
             [key: string]: unknown;
         };
+    };
+};
+
+/**
+ * A webhook endpoint with its new signing secret (creation and rotation only).
+ */
+export type WebhookEndpointWithSecret = {
+    /**
+     * ID starting with `we_`.
+     */
+    id: string;
+    object: 'webhook_endpoint';
+    environment: 'testnet' | 'mainnet';
+    url: string;
+    description: string | null;
+    /**
+     * Empty: every event type.
+     */
+    event_types: Array<'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved'>;
+    /**
+     * `enabled`: receives events. `disabled`: paused by you, receives nothing. `auto_disabled`: paused by Centrava after the endpoint answered `410 Gone` or failed every delivery for 5 days; enable it again once it is fixed. `archived`: deleted, final; its delivery log is kept.
+     */
+    status: 'enabled' | 'disabled' | 'auto_disabled' | 'archived';
+    /**
+     * After a rotation, until when the previous secret still signs deliveries (each delivery then carries two signatures). Null when only one secret is in use.
+     */
+    previous_secret_expires_at: string | null;
+    created_at: string;
+    updated_at: string;
+    /**
+     * The signing secret (Standard Webhooks). Shown only in this response and never retrievable again: store it in your secret manager now. Rotate it to get a new one.
+     */
+    secret: string;
+};
+
+/**
+ * A page of items, newest first.
+ */
+export type WebhookEndpointList = {
+    object: 'list';
+    data: Array<WebhookEndpoint>;
+    /**
+     * Whether more items follow this page.
+     */
+    has_more: boolean;
+    /**
+     * Pass as `starting_after` to get the next page; null on the last page.
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * Where events are sent. Never includes the signing secret.
+ */
+export type WebhookEndpoint = {
+    /**
+     * ID starting with `we_`.
+     */
+    id: string;
+    object: 'webhook_endpoint';
+    environment: 'testnet' | 'mainnet';
+    url: string;
+    description: string | null;
+    /**
+     * Empty: every event type.
+     */
+    event_types: Array<'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved'>;
+    /**
+     * `enabled`: receives events. `disabled`: paused by you, receives nothing. `auto_disabled`: paused by Centrava after the endpoint answered `410 Gone` or failed every delivery for 5 days; enable it again once it is fixed. `archived`: deleted, final; its delivery log is kept.
+     */
+    status: 'enabled' | 'disabled' | 'auto_disabled' | 'archived';
+    /**
+     * After a rotation, until when the previous secret still signs deliveries (each delivery then carries two signatures). Null when only one secret is in use.
+     */
+    previous_secret_expires_at: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+/**
+ * A test event, sent to one endpoint only and signed like every other event. It is not in the event log (`GET /v1/events`).
+ */
+export type WebhookPing = {
+    /**
+     * ID starting with `evt_`.
+     */
+    id: string;
+    object: 'event';
+    type: 'webhook.ping';
+    api_version: string;
+    created_at: string;
+    environment: 'testnet' | 'mainnet';
+    data: {
+        object: WebhookEndpoint;
     };
 };
 
@@ -3713,6 +3807,480 @@ export type GetEventResponses = {
 };
 
 export type GetEventResponse = GetEventResponses[keyof GetEventResponses];
+
+export type ListWebhookEndpointsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path?: never;
+    query?: {
+        /**
+         * How many items to return, 1–100 (default 25).
+         */
+        limit?: string;
+        /**
+         * Return the items after this one (the previous page's `next_cursor`).
+         */
+        starting_after?: string;
+    };
+    url: '/v1/webhook-endpoints';
+};
+
+export type ListWebhookEndpointsErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type ListWebhookEndpointsError = ListWebhookEndpointsErrors[keyof ListWebhookEndpointsErrors];
+
+export type ListWebhookEndpointsResponses = {
+    /**
+     * A page of endpoints.
+     */
+    200: WebhookEndpointList;
+};
+
+export type ListWebhookEndpointsResponse = ListWebhookEndpointsResponses[keyof ListWebhookEndpointsResponses];
+
+export type CreateWebhookEndpointData = {
+    body: {
+        /**
+         * Where events are sent: `https://` on port 443 or 8443, a public host name or address, no user name or password. Checked when saved and again before every delivery.
+         */
+        url: string;
+        /**
+         * A note to tell endpoints apart.
+         */
+        description?: string | null;
+        /**
+         * The events this endpoint receives. Empty: every event, including types added later.
+         */
+        event_types?: Array<'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved'>;
+    };
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/webhook-endpoints';
+};
+
+export type CreateWebhookEndpointErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `webhook_endpoint_limit_reached`: Too many webhook endpoints
+     */
+    409: Problem;
+    /**
+     * `payload_too_large`: Payload too large
+     */
+    413: Problem;
+    /**
+     * `unsupported_media_type`: Unsupported media type
+     */
+    415: Problem;
+    /**
+     * `webhook_url_not_allowed`: Webhook URL not allowed
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type CreateWebhookEndpointError = CreateWebhookEndpointErrors[keyof CreateWebhookEndpointErrors];
+
+export type CreateWebhookEndpointResponses = {
+    /**
+     * The new endpoint, with its secret.
+     */
+    201: WebhookEndpointWithSecret;
+};
+
+export type CreateWebhookEndpointResponse = CreateWebhookEndpointResponses[keyof CreateWebhookEndpointResponses];
+
+export type DeleteWebhookEndpointData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}';
+};
+
+export type DeleteWebhookEndpointErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type DeleteWebhookEndpointError = DeleteWebhookEndpointErrors[keyof DeleteWebhookEndpointErrors];
+
+export type DeleteWebhookEndpointResponses = {
+    /**
+     * The archived endpoint.
+     */
+    200: WebhookEndpoint;
+};
+
+export type DeleteWebhookEndpointResponse = DeleteWebhookEndpointResponses[keyof DeleteWebhookEndpointResponses];
+
+export type GetWebhookEndpointData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}';
+};
+
+export type GetWebhookEndpointErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type GetWebhookEndpointError = GetWebhookEndpointErrors[keyof GetWebhookEndpointErrors];
+
+export type GetWebhookEndpointResponses = {
+    /**
+     * The endpoint.
+     */
+    200: WebhookEndpoint;
+};
+
+export type GetWebhookEndpointResponse = GetWebhookEndpointResponses[keyof GetWebhookEndpointResponses];
+
+export type UpdateWebhookEndpointData = {
+    body: {
+        /**
+         * Where events are sent: `https://` on port 443 or 8443, a public host name or address, no user name or password. Checked when saved and again before every delivery.
+         */
+        url?: string;
+        /**
+         * A note to tell endpoints apart.
+         */
+        description?: string | null;
+        /**
+         * The events this endpoint receives. Empty: every event, including types added later.
+         */
+        event_types?: Array<'deposit.credited' | 'deposit.unmatched' | 'outflow.detected' | 'reconciliation.completed' | 'exception.opened' | 'exception.resolved'>;
+        /**
+         * To archive an endpoint, delete it.
+         */
+        status?: 'enabled' | 'disabled';
+    };
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}';
+};
+
+export type UpdateWebhookEndpointErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `webhook_endpoint_archived`: Webhook endpoint archived
+     */
+    409: Problem;
+    /**
+     * `payload_too_large`: Payload too large
+     */
+    413: Problem;
+    /**
+     * `unsupported_media_type`: Unsupported media type
+     */
+    415: Problem;
+    /**
+     * `webhook_url_not_allowed`: Webhook URL not allowed
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type UpdateWebhookEndpointError = UpdateWebhookEndpointErrors[keyof UpdateWebhookEndpointErrors];
+
+export type UpdateWebhookEndpointResponses = {
+    /**
+     * The endpoint after the change.
+     */
+    200: WebhookEndpoint;
+};
+
+export type UpdateWebhookEndpointResponse = UpdateWebhookEndpointResponses[keyof UpdateWebhookEndpointResponses];
+
+export type RotateWebhookEndpointSecretData = {
+    body?: {
+        /**
+         * How long the previous secret stays valid. Default 24.
+         */
+        overlap_hours?: number;
+    };
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}/rotate-secret';
+};
+
+export type RotateWebhookEndpointSecretErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `webhook_endpoint_archived`: Webhook endpoint archived
+     */
+    409: Problem;
+    /**
+     * `payload_too_large`: Payload too large
+     */
+    413: Problem;
+    /**
+     * `unsupported_media_type`: Unsupported media type
+     */
+    415: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type RotateWebhookEndpointSecretError = RotateWebhookEndpointSecretErrors[keyof RotateWebhookEndpointSecretErrors];
+
+export type RotateWebhookEndpointSecretResponses = {
+    /**
+     * The endpoint, with its new secret.
+     */
+    200: WebhookEndpointWithSecret;
+};
+
+export type RotateWebhookEndpointSecretResponse = RotateWebhookEndpointSecretResponses[keyof RotateWebhookEndpointSecretResponses];
+
+export type TestWebhookEndpointData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * A random value (a UUID) chosen by you for this request, as a quoted string. Retrying with the same key within 24 hours returns the stored response (with `Idempotent-Replayed: true`) instead of running the request again. Only successful responses are stored.
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * ID starting with `we_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/webhook-endpoints/{id}/test';
+};
+
+export type TestWebhookEndpointErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `webhook_endpoint_archived`: Webhook endpoint archived; `webhook_endpoint_disabled`: Webhook endpoint disabled; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     */
+    409: Problem;
+    /**
+     * `idempotency_key_reused`: Idempotency key reused with a different request
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type TestWebhookEndpointError = TestWebhookEndpointErrors[keyof TestWebhookEndpointErrors];
+
+export type TestWebhookEndpointResponses = {
+    /**
+     * The queued test event.
+     */
+    202: WebhookPing;
+};
+
+export type TestWebhookEndpointResponse = TestWebhookEndpointResponses[keyof TestWebhookEndpointResponses];
 
 export type GetIndexerStatusData = {
     body?: never;

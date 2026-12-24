@@ -20,6 +20,19 @@ describe("email settings", () => {
   });
 });
 
+describe("webhooks", () => {
+  it("require the key-encryption key for webhook secrets", () => {
+    expect(() => testApiEnv({ WEBHOOK_SECRET_KEK: "" })).toThrow(/WEBHOOK_SECRET_KEK/);
+    expect(() => testApiEnv({ WEBHOOK_SECRET_KEK: "too-short" })).toThrow(/WEBHOOK_SECRET_KEK/);
+  });
+
+  it("refuse ALLOW_HTTP_WEBHOOKS in production", () => {
+    const production = { NODE_ENV: "production", SMTP_URL: "smtp://mail.internal:587" };
+    expect(() => testApiEnv({ ...production, ALLOW_HTTP_WEBHOOKS: "true" })).toThrow(/ALLOW_HTTP_WEBHOOKS/);
+    expect(testApiEnv({ ALLOW_HTTP_WEBHOOKS: "true" }).ALLOW_HTTP_WEBHOOKS).toBe(true);
+  });
+});
+
 describe("TRUST_PROXY", () => {
   it("defaults to trusting no proxy", () => {
     expect(testApiEnv().TRUST_PROXY).toBe(false);

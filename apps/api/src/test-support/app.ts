@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import type { HostResolver } from "@centrava/core/webhooks";
 import type { Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
@@ -20,6 +21,7 @@ export async function createTestApp(
     emailSender?: EmailSender;
     passwordBreachChecker?: PasswordBreachChecker;
     chainReader?: ChainReader;
+    webhookResolver?: HostResolver;
   } = {},
 ): Promise<NestExpressApplication> {
   const env = options.env ?? testApiEnv();
@@ -30,6 +32,7 @@ export async function createTestApp(
         emailSender: options.emailSender,
         passwordBreachChecker: options.passwordBreachChecker,
         chainReader: options.chainReader,
+        webhookResolver: options.webhookResolver,
       }),
     ],
     controllers: options.controllers ?? [],

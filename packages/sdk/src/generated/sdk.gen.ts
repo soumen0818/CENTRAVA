@@ -3,7 +3,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses } from './types.gen.js';
+import type { AllowDestinationAssetData, AllowDestinationAssetErrors, AllowDestinationAssetResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateCustomerData, CreateCustomerErrors, CreateCustomerResponses, CreateDepositAddressData, CreateDepositAddressErrors, CreateDepositAddressResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateWebhookEndpointData, CreateWebhookEndpointErrors, CreateWebhookEndpointResponses, DeleteWebhookEndpointData, DeleteWebhookEndpointErrors, DeleteWebhookEndpointResponses, DisableDepositAddressData, DisableDepositAddressErrors, DisableDepositAddressResponses, DisallowDestinationAssetData, DisallowDestinationAssetErrors, DisallowDestinationAssetResponses, GetAuthContextData, GetAuthContextErrors, GetAuthContextResponses, GetCustomerData, GetCustomerErrors, GetCustomerResponses, GetDepositAddressData, GetDepositAddressErrors, GetDepositAddressResponses, GetDepositData, GetDepositErrors, GetDepositResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetEventData, GetEventErrors, GetEventResponses, GetExceptionData, GetExceptionErrors, GetExceptionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetIndexerStatusData, GetIndexerStatusErrors, GetIndexerStatusResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetOutflowData, GetOutflowErrors, GetOutflowResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetWebhookEndpointData, GetWebhookEndpointErrors, GetWebhookEndpointResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListBalancesData, ListBalancesErrors, ListBalancesResponses, ListCustomerBalancesData, ListCustomerBalancesErrors, ListCustomerBalancesResponses, ListCustomersData, ListCustomersErrors, ListCustomersResponses, ListDepositAddressesData, ListDepositAddressesErrors, ListDepositAddressesResponses, ListDepositsData, ListDepositsErrors, ListDepositsResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEventsData, ListEventsErrors, ListEventsResponses, ListExceptionsData, ListExceptionsErrors, ListExceptionsResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOutflowsData, ListOutflowsErrors, ListOutflowsResponses, ListWebhookEndpointsData, ListWebhookEndpointsErrors, ListWebhookEndpointsResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RotateWebhookEndpointSecretData, RotateWebhookEndpointSecretErrors, RotateWebhookEndpointSecretResponses, TestWebhookEndpointData, TestWebhookEndpointErrors, TestWebhookEndpointResponses, UpdateCustomerData, UpdateCustomerErrors, UpdateCustomerResponses, UpdateDestinationData, UpdateDestinationErrors, UpdateDestinationResponses, UpdateExceptionData, UpdateExceptionErrors, UpdateExceptionResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdateWebhookEndpointData, UpdateWebhookEndpointErrors, UpdateWebhookEndpointResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -606,6 +606,121 @@ export const getEvent = <ThrowOnError extends boolean = false>(options: Options<
             type: 'apiKey'
         }],
     url: '/v1/events/{id}',
+    ...options
+});
+
+/**
+ * List webhook endpoints
+ *
+ * Every endpoint of the organization in this environment, archived ones included. Never the secret.
+ */
+export const listWebhookEndpoints = <ThrowOnError extends boolean = false>(options?: Options<ListWebhookEndpointsData, ThrowOnError>): RequestResult<ListWebhookEndpointsResponses, ListWebhookEndpointsErrors, ThrowOnError> => (options?.client ?? client).get<ListWebhookEndpointsResponses, ListWebhookEndpointsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints',
+    ...options
+});
+
+/**
+ * Create a webhook endpoint
+ *
+ * Adds an endpoint in this environment. The response holds the signing secret, once: Centrava stores it encrypted and never shows it again. The URL is checked now (scheme, port, and every address its host name resolves to must be public) and again before every delivery. At most 16 endpoints that are not archived per environment.
+ */
+export const createWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<CreateWebhookEndpointData, ThrowOnError>): RequestResult<CreateWebhookEndpointResponses, CreateWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).post<CreateWebhookEndpointResponses, CreateWebhookEndpointErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a webhook endpoint
+ *
+ * Archives the endpoint: it receives nothing more, and its deliveries stay in the delivery log. Final; create a new endpoint to receive events again. Deleting an archived endpoint changes nothing and returns it.
+ */
+export const deleteWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<DeleteWebhookEndpointData, ThrowOnError>): RequestResult<DeleteWebhookEndpointResponses, DeleteWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).delete<DeleteWebhookEndpointResponses, DeleteWebhookEndpointErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}',
+    ...options
+});
+
+/**
+ * Get a webhook endpoint
+ */
+export const getWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<GetWebhookEndpointData, ThrowOnError>): RequestResult<GetWebhookEndpointResponses, GetWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).get<GetWebhookEndpointResponses, GetWebhookEndpointErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}',
+    ...options
+});
+
+/**
+ * Update a webhook endpoint
+ *
+ * Changes the URL (checked like at creation), the description, the event types, or pauses (`disabled`) and resumes (`enabled`) the endpoint. Enabling an `auto_disabled` endpoint resumes it too. The secret is changed only by rotation. Archived endpoints cannot be changed.
+ */
+export const updateWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<UpdateWebhookEndpointData, ThrowOnError>): RequestResult<UpdateWebhookEndpointResponses, UpdateWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).patch<UpdateWebhookEndpointResponses, UpdateWebhookEndpointErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rotate the signing secret
+ *
+ * Makes a new signing secret, returned once. The previous secret keeps signing for `overlap_hours` (default and maximum 24): during the overlap every delivery carries two signatures, so you can deploy the new secret without missing a webhook. `0` stops the previous secret at once (for a leaked secret). Rotating again during an overlap retires the oldest secret immediately: never more than two are valid.
+ */
+export const rotateWebhookEndpointSecret = <ThrowOnError extends boolean = false>(options: Options<RotateWebhookEndpointSecretData, ThrowOnError>): RequestResult<RotateWebhookEndpointSecretResponses, RotateWebhookEndpointSecretErrors, ThrowOnError> => (options.client ?? client).post<RotateWebhookEndpointSecretResponses, RotateWebhookEndpointSecretErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}/rotate-secret',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Send a test event
+ *
+ * Queues a `webhook.ping` event for this endpoint only, whatever event types it receives. It is delivered and signed like any other event and appears in the endpoint's delivery log, but not in the event log. Not for disabled or archived endpoints.
+ */
+export const testWebhookEndpoint = <ThrowOnError extends boolean = false>(options: Options<TestWebhookEndpointData, ThrowOnError>): RequestResult<TestWebhookEndpointResponses, TestWebhookEndpointErrors, ThrowOnError> => (options.client ?? client).post<TestWebhookEndpointResponses, TestWebhookEndpointErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'centrava.session_token',
+            type: 'apiKey'
+        }],
+    url: '/v1/webhook-endpoints/{id}/test',
     ...options
 });
 

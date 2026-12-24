@@ -35,6 +35,15 @@ import {
 } from "./members.js";
 import { getOrganization, listAssets, updateOrganization } from "./organization.js";
 import { getOutflow, listOutflows } from "./outflows.js";
+import {
+  createWebhookEndpoint,
+  deleteWebhookEndpoint,
+  getWebhookEndpoint,
+  listWebhookEndpoints,
+  rotateWebhookEndpointSecret,
+  testWebhookEndpoint,
+  updateWebhookEndpoint,
+} from "./webhook-endpoints.js";
 import { getAuthContext } from "./whoami.js";
 
 export {
@@ -135,6 +144,22 @@ export {
   updateOrganization,
 } from "./organization.js";
 export { getOutflow, listOutflows, OutflowListSchema, OutflowSchema } from "./outflows.js";
+export {
+  createWebhookEndpoint,
+  deleteWebhookEndpoint,
+  getWebhookEndpoint,
+  listWebhookEndpoints,
+  MAX_SECRET_OVERLAP_HOURS,
+  MAX_WEBHOOK_ENDPOINTS,
+  rotateWebhookEndpointSecret,
+  testWebhookEndpoint,
+  updateWebhookEndpoint,
+  WEBHOOK_ENDPOINT_STATUSES,
+  WebhookEndpointListSchema,
+  WebhookEndpointSchema,
+  WebhookEndpointWithSecretSchema,
+  WebhookPingSchema,
+} from "./webhook-endpoints.js";
 export { AuthContextSchema, getAuthContext } from "./whoami.js";
 
 export const ROUTES: readonly RouteContract[] = [
@@ -176,6 +201,13 @@ export const ROUTES: readonly RouteContract[] = [
   updateException,
   listEvents,
   getEvent,
+  createWebhookEndpoint,
+  listWebhookEndpoints,
+  getWebhookEndpoint,
+  updateWebhookEndpoint,
+  deleteWebhookEndpoint,
+  rotateWebhookEndpointSecret,
+  testWebhookEndpoint,
   getIndexerStatus,
   createApiKey,
   listApiKeys,
@@ -233,6 +265,11 @@ export const ROUTE_TAGS: readonly { name: string; description: string }[] = [
   {
     name: "Events",
     description: "The event log: every event your webhooks are sent, kept for polling and catching up.",
+  },
+  {
+    name: "Webhook endpoints",
+    description:
+      "Where Centrava sends events, signed with Standard Webhooks. The signing secret is shown only when it is made (creation and rotation).",
   },
   {
     name: "Indexer",

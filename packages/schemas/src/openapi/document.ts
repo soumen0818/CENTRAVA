@@ -107,7 +107,13 @@ function operation(route: RouteContract): ZodOpenApiOperationObject {
         }),
     ...(request?.body === undefined
       ? {}
-      : { requestBody: { required: true, content: { "application/json": { schema: request.body } } } }),
+      : {
+          requestBody: {
+            // A body that may be left out entirely (every field optional, e.g. rotate-secret).
+            required: !request.body.safeParse(undefined).success,
+            content: { "application/json": { schema: request.body } },
+          },
+        }),
     responses: {
       [`${response.status}`]: success,
       ...(response.existing === undefined

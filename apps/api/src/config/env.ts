@@ -70,6 +70,15 @@ export const apiEnvSchema = z
      * V1 can be dropped only once no active key uses it.
      */
     API_KEY_PEPPER_V2: optional(secret(32)),
+    /**
+     * Key-encryption key for webhook signing secrets (envelope encryption, security-architecture.md
+     * §3). The API seals new secrets with it and the worker opens them, so both need the same value.
+     */
+    WEBHOOK_SECRET_KEK: secret(32),
+    /**
+     * Local development only: webhook URLs may use http://, any port and private addresses
+     * (testnet endpoints only; refused in production).
+     */
     ALLOW_HTTP_WEBHOOKS: flag(false),
     /** Sender of verification and password-reset emails. */
     EMAIL_FROM: z.string().min(3).default("Centrava (testnet) <no-reply@localhost>"),
@@ -100,6 +109,13 @@ export const apiEnvSchema = z
         code: "custom",
         path: ["SMTP_URL"],
         message: "is required in production (without it, emails with sign-in links would only be logged)",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.ALLOW_HTTP_WEBHOOKS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ALLOW_HTTP_WEBHOOKS"],
+        message: "must be false in production (it lets webhooks reach private addresses)",
       });
     }
   });

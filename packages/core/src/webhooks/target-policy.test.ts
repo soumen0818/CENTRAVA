@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   checkWebhookTarget,
   DEFAULT_WEBHOOK_TARGET_POLICY,
+  DEVELOPMENT_WEBHOOK_TARGET_POLICY,
   type HostResolver,
   isPublicAddress,
   parseWebhookUrl,
@@ -148,6 +149,28 @@ describe("parseWebhookUrl (no network)", () => {
       host: "hooks.example.com",
       port: 8443,
     });
+  });
+});
+
+describe("DEVELOPMENT_WEBHOOK_TARGET_POLICY (ALLOW_HTTP_WEBHOOKS, testnet only)", () => {
+  const dev = DEVELOPMENT_WEBHOOK_TARGET_POLICY;
+
+  it("allows http, any port and private addresses, for a receiver on the developer's machine", async () => {
+    expect(parseWebhookUrl("http://127.0.0.1:3001/hooks", dev).ok).toBe(true);
+    expect(parseWebhookUrl("http://[::1]:8080/", dev).ok).toBe(true);
+    expect(parseWebhookUrl("https://192.168.1.20:9000/", dev).ok).toBe(true);
+    const resolver = resolverOf({ "dev.example.test": ["10.0.0.5"] });
+    expect((await checkWebhookTarget("http://dev.example.test:4000/", { policy: dev, resolver })).ok).toBe(true);
+  });
+
+  it("still refuses credentials, other schemes and internal names", () => {
+    const problem = (raw: string) => {
+      const result = parseWebhookUrl(raw, dev);
+      return result.ok ? "ok" : result.error;
+    };
+    expect(problem("http://user:pass@127.0.0.1/")).toBe("credentials_not_allowed");
+    expect(problem("ftp://127.0.0.1/")).toBe("scheme_not_allowed");
+    expect(problem("http://localhost:3001/")).toBe("host_not_allowed");
   });
 });
 

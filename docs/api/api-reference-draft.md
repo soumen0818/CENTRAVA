@@ -45,11 +45,11 @@
 | `GET` | `/v1/exceptions` · `/{id}` | `exceptions:read` | ✅ | filters `status` (repeatable), `type`, `severity`, `deposit`, `outflow`, `opened[gte\|lt]`; `expand[]=trail` |
 | `PATCH` | `/v1/exceptions/{id}` | `exceptions:write` | ✅ | `status` and/or `note`; a note is required to resolve or dismiss; closed is final (`409 exception_closed`), notes still allowed; status changes audited |
 | `GET` | `/v1/events` · `/{id}` | `events:read` | ✅ | event log (what webhooks send, kept for polling and gap-filling); filters `type` (repeatable), `created[gte\|lt]` |
-| `POST` | `/v1/webhook-endpoints` | `webhooks:write` | ✅ | returns secret once |
-| `GET` | `/v1/webhook-endpoints` · `/{id}` | `webhooks:read` | ✅ | |
-| `PATCH` · `DELETE` | `/v1/webhook-endpoints/{id}` | `webhooks:write` | ✅ | |
-| `POST` | `/v1/webhook-endpoints/{id}/rotate-secret` | `webhooks:write` | ✅ | |
-| `POST` | `/v1/webhook-endpoints/{id}/test` | `webhooks:write` | ✅ | sends `ping` |
+| `POST` | `/v1/webhook-endpoints` | `webhooks:write` | ✅ | returns secret once (stored encrypted, never readable again); URL checked against the SSRF rules (`422 webhook_url_not_allowed`); at most 16 non-archived endpoints per environment (`409 webhook_endpoint_limit_reached`); no `Idempotency-Key` (the response holds the secret) |
+| `GET` | `/v1/webhook-endpoints` · `/{id}` | `webhooks:read` | ✅ | archived ones included; never the secret |
+| `PATCH` · `DELETE` | `/v1/webhook-endpoints/{id}` | `webhooks:write` | ✅ | PATCH: `url`, `description`, `event_types`, `status` (`enabled`/`disabled`); DELETE archives (final, `409 webhook_endpoint_archived` afterwards), repeating it returns the endpoint |
+| `POST` | `/v1/webhook-endpoints/{id}/rotate-secret` | `webhooks:write` | ✅ | new secret returned once; `overlap_hours` 0–24 (default 24): the previous secret signs too until then, so deliveries carry two signatures |
+| `POST` | `/v1/webhook-endpoints/{id}/test` | `webhooks:write` | ✅ | `202`: queues a `webhook.ping` event for this endpoint only (not in the event log); `409 webhook_endpoint_disabled` unless enabled |
 | `GET` | `/v1/webhook-deliveries` · `/{id}` | `webhooks:read` | ✅ | attempts inline |
 | `POST` | `/v1/webhook-deliveries/{id}/retry` | `webhooks:write` | ✅ | |
 | `POST` | `/v1/api-keys` | `api_keys:write` | ✅ | **dashboard session only**; returns secret once |
@@ -265,9 +265,10 @@ with that address and accepts through Better Auth with the invitation's UUID
   "secret": "ck_test_7Hq2Lm9x_…full…", "created_at": "…" }
 ```
 
-### Webhook endpoint (creation response, the only time `secret` appears)
+### Webhook endpoint (creation and rotation responses, the only times `secret` appears)
 ```json
-{ "id": "we_…", "object": "webhook_endpoint", "url": "https://merchant.example/webhooks/centrava",
+{ "id": "we_…", "object": "webhook_endpoint", "environment": "testnet",
+  "url": "https://merchant.example/webhooks/centrava", "description": "Order service",
   "event_types": ["deposit.credited", "deposit.unmatched"], "status": "enabled",
-  "secret": "whsec_…", "created_at": "…" }
+  "previous_secret_expires_at": null, "secret": "whsec_…", "created_at": "…", "updated_at": "…" }
 ```

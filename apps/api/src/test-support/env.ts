@@ -13,6 +13,8 @@ export function testApiEnv(overrides: Record<string, string> = {}): ApiEnv {
     BETTER_AUTH_SECRET: "test-only-secret-0123456789abcdef0123456789",
     BETTER_AUTH_URL: "http://localhost:4000",
     API_KEY_PEPPER_V1: "test-only-pepper-0123456789abcdef0123456789",
+    // The worker's test value too, so tests can open what the API sealed.
+    WEBHOOK_SECRET_KEK: "test-only-kek-0123456789abcdef0123456789abcd",
     // Tests never call Have I Been Pwned; password-breach.test.ts injects a fake checker.
     PASSWORD_BREACH_CHECK: "off",
     // High enough that ordinary tests never meet a limit; rate-limit.test.ts sets its own.

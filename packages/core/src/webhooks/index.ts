@@ -2,6 +2,15 @@
 // (signing deliveries), and the SSRF rules for where a webhook may be sent (checked by the API at
 // endpoint creation and by the worker before every attempt). A separate entry point because it uses `node:crypto`, which the
 // browser-facing packages that import `@centrava/core` must not pull in.
+
+export {
+  createSecretBox,
+  MIN_KEK_LENGTH,
+  SECRET_BOX_VERSION,
+  type SecretBox,
+  type SecretBoxContext,
+  SecretBoxError,
+} from "./secret-box.js";
 export {
   generateWebhookSecret,
   MAX_SIGNING_SECRETS,
@@ -20,6 +29,7 @@ export {
 export {
   checkWebhookTarget,
   DEFAULT_WEBHOOK_TARGET_POLICY,
+  DEVELOPMENT_WEBHOOK_TARGET_POLICY,
   type HostResolver,
   isPublicAddress,
   MAX_WEBHOOK_URL_LENGTH,
