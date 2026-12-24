@@ -1,5 +1,6 @@
 // @centrava/core/webhooks: Standard Webhooks signing for the API (endpoint secrets) and the worker
-// (signing deliveries). A separate entry point because it uses `node:crypto`, which the
+// (signing deliveries), and the SSRF rules for where a webhook may be sent (checked by the API at
+// endpoint creation and by the worker before every attempt). A separate entry point because it uses `node:crypto`, which the
 // browser-facing packages that import `@centrava/core` must not pull in.
 export {
   generateWebhookSecret,
@@ -16,3 +17,17 @@ export {
   type WebhookVerificationFailure,
   webhookHeaders,
 } from "./signing.js";
+export {
+  checkWebhookTarget,
+  DEFAULT_WEBHOOK_TARGET_POLICY,
+  type HostResolver,
+  isPublicAddress,
+  MAX_WEBHOOK_URL_LENGTH,
+  parseWebhookUrl,
+  type ResolvedAddress,
+  resolveWebhookTarget,
+  systemResolver,
+  type WebhookTargetPolicy,
+  type WebhookTargetProblem,
+  type WebhookUrl,
+} from "./target-policy.js";

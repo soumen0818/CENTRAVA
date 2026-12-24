@@ -564,6 +564,14 @@ out identical, and the official library must accept what we sign, for thousands 
 (e.g. the cloud's secret metadata service), hoping our server will fetch it for them.
 **Defence:** we resolve the URL's IP ourselves and block private and internal ranges, then
 connect only to that checked IP.
+**Tricks we block:** the same address can be written many ways (`2130706433`, `0177.0.0.1` and
+`[::ffff:127.0.0.1]` all mean `127.0.0.1`). The URL parser turns them into the normal form before
+we check. *DNS rebinding* is a name that answers "public" when we check and "internal" a moment
+later when we connect. We connect to the exact address we checked, so a second answer is never
+used. We also never follow redirects, because a redirect could point inside.
+**In our code:** `checkWebhookTarget` in `@centrava/core/webhooks` holds the rules, and
+`safeFetch` in the worker sends. The tests aim 21 tricks at a real local server, and it must
+receive nothing.
 
 ### Envelope encryption
 **What:** data is encrypted with a data key, and that data key is itself encrypted with a master

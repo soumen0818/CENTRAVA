@@ -165,6 +165,24 @@ User-supplied URLs let an attacker try to make *our* servers call internal servi
 Implemented in `apps/worker/src/webhooks/http/safe-fetch.ts`, with a dedicated test suite of
 bypass attempts: decimal and octal IPs, IPv6-mapped IPv4, DNS rebinding, redirects.
 
+How it is built (P6-T03):
+
+- The rules live in `@centrava/core/webhooks` (`checkWebhookTarget`), so the API applies the
+  same ones when an endpoint is created and the worker before every attempt.
+- Beyond the list above: no credentials in the URL; single-label names (resolved through search
+  domains) and internal-only names (`localhost`, `.local`, `.internal`, `.home.arpa`) are refused.
+  If **any** DNS answer is not public, the URL is refused (a mix of public and private answers is
+  a rebinding trick). IPv6 is allowed only inside global unicast `2000::/3`, minus Teredo, 6to4 and
+  documentation ranges. Those embed or stand for IPv4 addresses, so NAT64, mapped and compatible
+  addresses are refused too.
+- Spellings such as `2130706433`, `0177.0.0.1`, `0x7f.1` and `[::ffff:127.0.0.1]` are normalised
+  by the WHATWG URL parser before the checks.
+- The socket's DNS lookup is replaced by one that answers with the checked address only. TLS still
+  checks the certificate against the URL's hostname. Each request gets a fresh agent, so no pooled
+  connection is reused for another target.
+- One deadline (10 s) covers DNS, connect, TLS, sending and reading. At most 2 KB of the body is
+  read, then the connection is closed. Response headers are capped at 16 KB.
+
 ## 7. Receiver best practices (published in docs)
 
 - Verify the signature with the raw body before parsing JSON.
