@@ -521,6 +521,11 @@ outbox_events                     -- immutable; the "events" exposed via API and
                                   -- endpoint alone, never in the event log; tenant-safe FK
   created_at
 
+webhook_fanout_queue              -- events not fanned out yet (P6-T04); short-lived
+  event_id PK, org_id, environment  -- tenant-safe FK to outbox_events
+  created_at                      -- filled by a trigger on outbox_events in the event's own transaction;
+                                  -- the worker deletes the row when it creates the deliveries
+
 webhook_deliveries
   id, org_id, environment, event_id, endpoint_id   -- tenant-safe foreign keys to both
   status ('pending'|'succeeded'|'failed_retrying'|'failed'|'dead')
@@ -579,13 +584,15 @@ also allows `environment IS NULL`).
 | api_keys | SELECT except `secret_hash`; INSERT; UPDATE name, last_used_at, revocation | none | SELECT except `secret_hash` |
 | webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (rotation through `rotate_webhook_endpoint_secret()`, which copies the current ciphertext without the API reading it) | SELECT; UPDATE status, updated_at | SELECT except the secret ciphertexts |
 | outbox_events | SELECT, INSERT | SELECT, INSERT | SELECT |
+| webhook_fanout_queue | INSERT (only through the trigger on outbox_events) | SELECT, INSERT, **DELETE**; UPDATE created_at (needed only to lock rows, 0028) | SELECT |
 | webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status and schedule | SELECT |
 | webhook_attempts | SELECT | SELECT, INSERT; UPDATE response_body_excerpt (90-day cleanup) | SELECT |
 | idempotency_keys | SELECT, INSERT; UPDATE status, response, and request columns and times (reuse of an expired key, 0018) | SELECT, **DELETE** (expired keys) | none |
 | audit_logs | SELECT, INSERT | INSERT | none (holds IP addresses) |
 
-`idempotency_keys` is the only table here any service may `DELETE` from: the keys are temporary by
-design and record nothing that happened (the other deletes are Better Auth's sessions, used tokens
+`idempotency_keys` and `webhook_fanout_queue` are the only tables here any service may `DELETE`
+from: the keys are temporary by design, and a queue row is only a "not fanned out yet" marker whose
+event stays in `outbox_events`; neither records anything that happened (the other deletes are Better Auth's sessions, used tokens
 and 2FA settings, §4.1). Verifying an API key needs `secret_hash` **before** the tenant is known,
 which RLS forbids for the roles above. Migration `0017` therefore lets `centrava_auth` read exactly
 the verification columns of `api_keys` (`id, org_id, environment, prefix, secret_hash,
@@ -625,5 +632,6 @@ granting `centrava_app` UPDATE on `request_fingerprint, method, path, created_at
 | Ledger, deposits, outflows, chain_events, audit_logs, reconciliation | indefinite (financial records) |
 | webhook_attempts response excerpts | 90 days, then excerpt nulled |
 | idempotency_keys | 24 h |
+| webhook_fanout_queue | until fanned out (seconds) |
 | sessions | 7 days idle, 30 days at most (trigger); expired rows are removed by Better Auth when read |
 | Testnet epochs | kept, marked as archived epoch |

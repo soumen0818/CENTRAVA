@@ -19,6 +19,18 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 - The worker fans out each event to every **enabled** endpoint in the same org and environment
   whose `event_types` match. A `webhook.ping` (test send) names its one endpoint and goes only
   there.
+- **How fan-out works (P6-T04):** a trigger on `outbox_events` adds each event to
+  `webhook_fanout_queue` in the event's own transaction (so no write path can forget it) and
+  notifies the worker. The worker claims queued events with `FOR UPDATE SKIP LOCKED` (any number
+  of worker instances share the queue), inserts one `pending` delivery per matching endpoint and
+  deletes the queue rows, in one statement: either both happen or neither. The unique key
+  (event_id, endpoint_id) makes a repeat harmless. Matching endpoints are `enabled`, in the
+  event's organization and environment, subscribed to its type (empty list = all), and **created
+  no later than the event**: an endpoint does not receive what happened before it existed, and
+  events are not saved up for disabled endpoints. Polling (1 s) covers lost notifications. Metrics:
+  `centrava_webhook_fanout_events_total`, `centrava_webhook_deliveries_created_total`,
+  `centrava_webhook_fanout_failures_total`, `centrava_webhook_fanout_backlog_events`,
+  `centrava_webhook_fanout_oldest_age_seconds` (alert `WebhookFanOutStuck`).
 - Retries create new **attempts**, never new events. The `webhook-id` header is always the event
   ID (spec §11.3).
 - The **event log** (`GET /v1/events`) exposes the same objects, so integrators can catch up by

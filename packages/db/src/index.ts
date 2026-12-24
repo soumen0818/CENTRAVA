@@ -249,3 +249,10 @@ export {
   type WebhookEndpointRecord,
   type WebhookEndpointStatus,
 } from "./webhook-endpoints.js";
+export {
+  DEFAULT_FANOUT_BATCH_SIZE,
+  type FanOutResult,
+  fanOutBacklog,
+  fanOutPendingEvents,
+  WEBHOOK_FANOUT_CHANNEL,
+} from "./webhook-fanout.js";

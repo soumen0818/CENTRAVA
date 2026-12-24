@@ -142,6 +142,28 @@ export const outboxEvents = pgTable(
   ],
 );
 
+/**
+ * Events waiting to be fanned out to webhook endpoints (P6-T04). A trigger adds a row for every
+ * outbox event in the event's own transaction (migration 0028), so no write path can skip it; the
+ * worker turns each row into deliveries and deletes it, in one transaction. Short-lived: it holds
+ * only the events of the last few seconds.
+ */
+export const webhookFanoutQueue = pgTable(
+  "webhook_fanout_queue",
+  {
+    eventId: uuid("event_id").primaryKey(),
+    ...tenantColumns(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "webhook_fanout_queue_event_fk",
+      columns: [t.orgId, t.environment, t.eventId],
+      foreignColumns: [outboxEvents.orgId, outboxEvents.environment, outboxEvents.id],
+    }),
+  ],
+);
+
 /** One event to one endpoint. Retries add attempts, never new deliveries. */
 export const webhookDeliveries = pgTable(
   "webhook_deliveries",

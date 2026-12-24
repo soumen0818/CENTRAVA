@@ -23,6 +23,7 @@ export {
   webhookAttempts,
   webhookDeliveries,
   webhookEndpoints,
+  webhookFanoutQueue,
 } from "./developer.js";
 export {
   actorType,

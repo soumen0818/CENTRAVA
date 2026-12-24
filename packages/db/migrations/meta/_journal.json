@@ -190,6 +190,20 @@
       "when": 1798095182674,
       "tag": "0026_webhook-secret-rotation",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798097848766,
+      "tag": "0027_webhook-fanout-queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798097868473,
+      "tag": "0028_webhook-fanout-rules",
+      "breakpoints": true
     }
   ]
 }

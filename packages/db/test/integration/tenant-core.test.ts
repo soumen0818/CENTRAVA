@@ -126,6 +126,8 @@ describe("every table is protected", () => {
       { role: "centrava_auth", relname: "verifications" },
       // Migration 0009: temporary keys, removed after 24 hours.
       { role: "centrava_system", relname: "idempotency_keys" },
+      // Migration 0028: a fan-out queue row is removed once its deliveries exist.
+      { role: "centrava_system", relname: "webhook_fanout_queue" },
     ]);
   });
 

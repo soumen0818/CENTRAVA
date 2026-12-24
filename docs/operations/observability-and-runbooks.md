@@ -44,6 +44,8 @@ We do **not** publish these as an SLA (spec §16.4).
 | ReplayDivergence | `sum(increase(centrava_processor_replay_divergences_total[1h])) > 0` | ticket |
 | RpcSlow | p95 of `centrava_rpc_request_duration_seconds` > 5 s for 10 min | ticket |
 | ReconciliationDiscrepancy | any run with `discrepancy` | page |
+| WebhookFanOutStuck | `max(centrava_webhook_fanout_oldest_age_seconds) > 60` for 5 min (no worker is fanning out: deliveries are not being created; RB-09) | page |
+| WebhookFanOutFailures | `sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0` (RB-09) | ticket |
 | WebhookFailureRate | org-agnostic failure rate > 50 % for 15 min | ticket |
 | API5xxRate | > 2 % for 5 min | page |
 | DBConnectionsSaturated | > 85 % of pool for 10 min | ticket |
@@ -106,6 +108,14 @@ retention → switch traffic → post-incident review.
 Exceptions spike for one destination → confirm the emitting contract is not allow-listed →
 confirm no credits were created → enable exception aggregation for that destination → inform
 the org.
+
+### RB-09 Webhook fan-out stuck or failing
+Events are queued but no deliveries are created (`WebhookFanOutStuck`, `WebhookFanOutFailures`).
+Check that at least one worker is running and can reach the database (`/healthz`, worker logs
+`fan-out failed; retrying` with the error). Nothing is lost while it is down: every event stays in
+`webhook_fanout_queue` until a worker fans it out, and a repeat never duplicates a delivery. Once a
+worker is back, the backlog drains in batches of 100; watch `centrava_webhook_fanout_backlog_events`
+fall to 0.
 
 ## 5. Incident process (lightweight)
 

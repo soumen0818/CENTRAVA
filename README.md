@@ -167,7 +167,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P3** | Stellar layer: codec, event decoder, vault template | ✅ Done |
 | **P4** | Indexer | ✅ Done |
 | **P5** | API | ✅ Done (HTTP foundation, authentication, access control, API keys, idempotency, rate limits, the audit log and its read endpoint, organization, assets, destinations, customers, deposit addresses, read endpoints for deposits, outflows, balances and the ledger, exceptions with their status workflow, the event log, indexer status, members, invitations and organization settings, a cross-tenant test suite over every endpoint, and a typed API client generated from the OpenAPI document for the dashboard and SDK) |
-| **P6** | Webhooks and event log | 🚧 In progress (P6-T01 to P6-T03 done: webhook endpoint management with secrets shown once and stored encrypted, rotation with an overlap, test pings; Standard Webhooks signing checked against the reference library; SSRF-safe sending proven by a bypass suite) |
+| **P6** | Webhooks and event log | 🚧 In progress (P6-T01 to P6-T04 done: webhook endpoint management with secrets shown once and stored encrypted, rotation with an overlap, test pings; Standard Webhooks signing checked against the reference library; SSRF-safe sending proven by a bypass suite; the worker fans each event out to exactly one delivery per subscribed endpoint) |
 | **P7** | Dashboard | Planned |
 | **P8** | Reconciliation and exception workflows | Planned |
 | **P9** | SDK, documentation site, sample app | Planned |
