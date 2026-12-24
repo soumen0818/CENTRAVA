@@ -83,13 +83,15 @@ export const listWebhookDeliveries = defineRoute({
   tag: "Webhook deliveries",
   summary: "List webhook deliveries",
   description:
-    "The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, status (repeatable) and creation time. Test pings are included.",
+    "The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, deposit, outflow, status (repeatable) and creation time. Test pings are included.",
   access: { permission: "webhooks:read" },
   request: {
     query: z.strictObject({
       ...paginationQuery("wd"),
       endpoint: publicId("we").optional().meta({ description: "Only deliveries to this endpoint." }),
       event: publicId("evt").optional().meta({ description: "Only deliveries of this event." }),
+      deposit: publicId("dep").optional().meta({ description: "Only deliveries of this deposit's events." }),
+      outflow: publicId("out").optional().meta({ description: "Only deliveries of this outflow's events." }),
       status: repeatableQuery(WEBHOOK_DELIVERY_STATUSES).meta({ description: "Only deliveries in these statuses." }),
       ...timeRangeQuery("created", "deliveries"),
     }),

@@ -5,7 +5,7 @@ Design tokens and React components for the dashboard and docs
 
 | | |
 |---|---|
-| **Status** | Tokens, Tailwind theme, theme switching (P7-T01); primitives and domain components (P7-T02); menu, command and drawer primitives (P7-T03). |
+| **Status** | Tokens, Tailwind theme, theme switching (P7-T01); primitives and domain components (P7-T02); menu, command and drawer primitives (P7-T03); tables, timeline, times, key numbers and QR codes (P7-T05). |
 | **May import** | core (formatting only) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | internal (`private: true`) |
 
@@ -14,7 +14,7 @@ Design tokens and React components for the dashboard and docs
 | Entry | Contents |
 |---|---|
 | `@centrava/ui` | `colorTokens` (light/dark, the source of truth), `contrastRatio`, `STATUS_VOCABULARY`, amount/address/time formatting, theme-preference helpers, `themeInitScript` |
-| `@centrava/ui/react` | primitives (`Button`, `Badge`, `Card`, `Input`, `Label`, `Dialog`, `AlertDialog`, `Tooltip`, `Tabs`, `Skeleton`, `Alert`, `CopyButton`, `DropdownMenu`, `Command`, `Sheet`), domain components (`StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`, `HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`, `StaleDataNotice`, `PermissionGate`), `ThemeScript`, `ThemeSwitcher` |
+| `@centrava/ui/react` | primitives (`Button`, `Badge`, `Card`, `Input`, `Label`, `Dialog`, `AlertDialog`, `Tooltip`, `Tabs`, `Skeleton`, `Alert`, `CopyButton`, `DropdownMenu`, `Command`, `Sheet`, `Select`), domain components (`StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`, `HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`, `StaleDataNotice`, `PermissionGate`, `DataTable`, `StatCard`, `EventTimeline`, `TimeDisplay`, `QrCode`), `ThemeScript`, `ThemeSwitcher` |
 | `@centrava/ui/theme.css` | CSS variables per `data-theme` + Tailwind v4 `@theme` (semantic utilities only) |
 
 ## Use in a Next.js app

@@ -251,6 +251,8 @@ interface RouteCase {
   body?: (a: World) => object;
   /** Extra query strings to try, given A's world (identifying values that are not IDs). */
   queries?: (a: World) => string[];
+  /** A query string every call needs (a required parameter that names nothing of A's). */
+  requiredQuery?: string;
   /** Status B's owner must get (pass 1) when the route names none of A's objects in its path. */
   expectOtherTenant?: { status: number; code?: string };
 }
@@ -301,6 +303,7 @@ const CASES: Record<string, RouteCase> = {
     queries: (a) => [`transaction_hash=${a.values[9]}`, "expand[]=customer&expand[]=journal_entry&expand[]=evidence"],
   },
   getDeposit: {},
+  listDepositTotals: { requiredQuery: "created[gte]=2020-01-01T00:00:00Z" },
   listOutflows: { queries: (a) => [`transaction_hash=${a.values[11]}`, "expand[]=journal_entry&expand[]=evidence"] },
   getOutflow: {},
   listBalances: {},
@@ -380,7 +383,8 @@ function queriesFor(route: RouteContract, a: World): string[] {
       for (const id of idsAccepted(schema as never, a)) generated.push(`${name}=${id}`);
     }
   }
-  return ["", ...generated, ...(CASES[route.operationId]?.queries?.(a) ?? [])];
+  const { queries, requiredQuery = "" } = CASES[route.operationId] ?? {};
+  return ["", ...generated, ...(queries?.(a) ?? [])].map((q) => [requiredQuery, q].filter(Boolean).join("&"));
 }
 
 /** What must never appear in another tenant's answer. */
@@ -500,6 +504,7 @@ async function snapshot(a: World) {
     `/v1/customers/${a.ids["cus"]}/balances`,
     "/v1/deposit-addresses?limit=100",
     "/v1/deposits?limit=100",
+    "/v1/deposit-totals?created[gte]=2020-01-01T00:00:00Z",
     "/v1/outflows?limit=100",
     "/v1/balances",
     "/v1/ledger/entries?limit=100",

@@ -33,3 +33,18 @@ export function formatUtc(at: Date): string {
     timeZone: "UTC",
   }).format(at)} UTC`;
 }
+
+/** The same moment on the viewer's own clock: `15 Dec 2026, 15:51:05 GMT+5:30`. */
+export function formatLocal(at: Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+    timeZoneName: "short",
+    ...(timeZone === undefined ? {} : { timeZone }),
+  }).format(at);
+}

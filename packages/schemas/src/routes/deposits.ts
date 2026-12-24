@@ -12,6 +12,7 @@ import {
   paginationQuery,
   publicId,
   rawAmount,
+  timeRangeQuery,
   timestamp,
 } from "../contract/common.js";
 import { defineRoute } from "../contract/route.js";
@@ -136,4 +137,42 @@ export const getDeposit = defineRoute({
   request: { params: z.strictObject({ id: publicId("dep") }), query: z.strictObject({ ...depositExpand }) },
   response: { status: 200, description: "The deposit.", schema: DepositSchema },
   errors: ["resource_not_found"],
+});
+
+export const DepositTotalSchema = z
+  .object({
+    object: z.literal("deposit_total"),
+    asset: AssetRefSchema,
+    status: z.enum(DEPOSIT_STATUSES),
+    count: z.number().int().min(1).meta({ description: "How many deposits." }),
+    amount: rawAmount.meta({ description: "Their exact sum, in raw integer units of the asset, as a string." }),
+    amount_formatted: formattedAmount,
+  })
+  .meta({ id: "DepositTotal", description: "The number and sum of deposits in one asset and status." });
+
+export const DepositTotalListSchema = z
+  .object({ object: z.literal("list"), data: z.array(DepositTotalSchema) })
+  .meta({ id: "DepositTotalList", description: "One total per asset and status that has deposits in the period." });
+
+const totalsRange = timeRangeQuery("created", "deposits");
+
+export const listDepositTotals = defineRoute({
+  operationId: "listDepositTotals",
+  method: "get",
+  path: "/v1/deposit-totals",
+  tag: "Deposits",
+  summary: "Total deposits in a period",
+  description:
+    "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds.",
+  access: { permission: "deposits:read" },
+  request: {
+    query: z.strictObject({
+      "created[gte]": totalsRange["created[gte]"].unwrap().meta({
+        description: "Required. Only deposits created at or after this time (RFC 3339).",
+      }),
+      "created[lt]": totalsRange["created[lt]"],
+      destination: publicId("dst").optional().meta({ description: "Only deposits to this destination." }),
+    }),
+  },
+  response: { status: 200, description: "The totals.", schema: DepositTotalListSchema },
 });

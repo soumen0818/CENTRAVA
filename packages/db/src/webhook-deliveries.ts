@@ -63,6 +63,10 @@ export async function listWebhookDeliveries(
     startingAfter?: string | undefined;
     endpointId?: string | undefined;
     eventId?: string | undefined;
+    /** Only the events of this deposit. */
+    depositId?: string | undefined;
+    /** Only the events of this outflow. */
+    outflowId?: string | undefined;
     statuses?: readonly WebhookDeliveryStatus[] | undefined;
     createdGte?: Date | undefined;
     createdLt?: Date | undefined;
@@ -72,6 +76,13 @@ export async function listWebhookDeliveries(
     filters.startingAfter === undefined ? undefined : lt(webhookDeliveries.id, filters.startingAfter),
     filters.endpointId === undefined ? undefined : eq(webhookDeliveries.endpointId, filters.endpointId),
     filters.eventId === undefined ? undefined : eq(webhookDeliveries.eventId, filters.eventId),
+    filters.depositId === undefined
+      ? undefined
+      : inArray(outboxEvents.eventKey, [
+          `deposit.credited:${filters.depositId}`,
+          `deposit.unmatched:${filters.depositId}`,
+        ]),
+    filters.outflowId === undefined ? undefined : eq(outboxEvents.eventKey, `outflow.detected:${filters.outflowId}`),
     filters.statuses === undefined || filters.statuses.length === 0
       ? undefined
       : inArray(webhookDeliveries.status, [...filters.statuses]),

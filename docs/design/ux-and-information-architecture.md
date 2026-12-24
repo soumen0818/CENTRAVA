@@ -161,6 +161,20 @@ behind), and **permission-limited** states.
 | **Security** | 2FA enrolment, require 2FA (org), active sessions | Revoke session |
 | **Audit log** | actor, action, target, time, IP; filters | Export (Beta) |
 
+**Built in P7-T05:** Overview, Deposits, Deposit detail, Customers, Customer detail, Balances,
+Outflows and Outflow detail. Differences from the table above, on purpose:
+
+- **Overview** has no reconciliation card or "Run reconciliation" yet (P8). Totals are per asset and
+  never added across assets.
+- **Customers** lists ID, label, status and creation time. Address count, balances and last deposit
+  would need a request per row, so they are on the customer's page. Search is by the exact ID.
+- **Balances** shows the ledger's figures only. On-chain balances, liabilities per destination and
+  the last reconciliation arrive with P8; the page says so.
+- **Exceptions** (P8) and **Destinations** (P7-T06) are linked but still show a placeholder.
+- Date filters are whole UTC days, both ends included.
+- An unknown or malformed filter in a URL is ignored *and reported*, so a list never looks complete
+  when it is not.
+
 ## 5. Content and copy guidelines
 
 - **Plain language first, jargon second.** "Routing ID (muxed ID)", "Deposit address (W…,
@@ -177,7 +191,8 @@ behind), and **permission-limited** states.
 ## 6. Responsive behaviour
 
 Desktop-first (≥ 1280 px ideal, ≥ 1024 px supported). Below 1024 px the sidebar collapses to a
-drawer and tables switch to stacked cards for key columns. Mobile is read-only friendly (check a
+drawer. Tables hide their lesser columns (the record's page shows everything) and, on phones, combine
+key ones, such as the customer under the time, or debit and credit in one column. Mobile is read-only friendly (check a
 deposit, acknowledge an exception), and complex configuration is not optimised for it.
 
 ## 7. Keyboard shortcuts

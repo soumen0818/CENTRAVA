@@ -100,6 +100,8 @@ const movementConstraints = (table: "deposits" | "outflows", t: MovementTable) =
     columns: [t.orgId, t.environment, t.journalEntryId],
     foreignColumns: [journalEntries.orgId, journalEntries.environment, journalEntries.id],
   }),
+  // Time ranges and totals over a period (GET /v1/deposit-totals, `created[gte]`).
+  index(`${table}_created_idx`).on(t.orgId, t.environment, t.createdAt),
   // Reconciliation marks everything on a destination and asset up to a ledger.
   index(`${table}_reconciliation_idx`).on(t.destinationId, t.assetId, t.ledgerSeq),
   check(`${table}_amount_check`, positiveAmount(t.amount)),

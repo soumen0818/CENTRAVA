@@ -5396,6 +5396,176 @@
         }
       }
     },
+    "/v1/deposit-totals": {
+      "get": {
+        "operationId": "listDepositTotals",
+        "summary": "Total deposits in a period",
+        "description": "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds.",
+        "tags": [
+          "Deposits"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "deposits:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "created[gte]",
+            "schema": {
+              "description": "Required. Only deposits created at or after this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "required": true,
+            "description": "Required. Only deposits created at or after this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "created[lt]",
+            "schema": {
+              "description": "Only deposits created before this time (RFC 3339).",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "description": "Only deposits created before this time (RFC 3339)."
+          },
+          {
+            "in": "query",
+            "name": "destination",
+            "schema": {
+              "description": "Only deposits to this destination.",
+              "type": "string",
+              "pattern": "^dst_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dst_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deposits to this destination."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/Organization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The totals.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositTotalList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/deposits/{id}": {
       "get": {
         "operationId": "getDeposit",
@@ -9206,7 +9376,7 @@
       "get": {
         "operationId": "listWebhookDeliveries",
         "summary": "List webhook deliveries",
-        "description": "The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, status (repeatable) and creation time. Test pings are included.",
+        "description": "The delivery log, newest first, without attempts (get a delivery for those). Filter by endpoint, event, deposit, outflow, status (repeatable) and creation time. Test pings are included.",
         "tags": [
           "Webhook deliveries"
         ],
@@ -9268,6 +9438,32 @@
               ]
             },
             "description": "Only deliveries of this event."
+          },
+          {
+            "in": "query",
+            "name": "deposit",
+            "schema": {
+              "description": "Only deliveries of this deposit's events.",
+              "type": "string",
+              "pattern": "^dep_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "dep_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deliveries of this deposit's events."
+          },
+          {
+            "in": "query",
+            "name": "outflow",
+            "schema": {
+              "description": "Only deliveries of this outflow's events.",
+              "type": "string",
+              "pattern": "^out_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "examples": [
+                "out_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "description": "Only deliveries of this outflow's events."
           },
           {
             "in": "query",
@@ -13077,6 +13273,76 @@
           "explorer_url"
         ],
         "description": "The on-chain event behind the object, to check it independently."
+      },
+      "DepositTotalList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTotal"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "description": "One total per asset and status that has deposits in the period."
+      },
+      "DepositTotal": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "deposit_total"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "credited",
+              "unmatched",
+              "failed"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many deposits."
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,39}$",
+            "description": "Their exact sum, in raw integer units of the asset, as a string.",
+            "examples": [
+              "1250000000"
+            ]
+          },
+          "amount_formatted": {
+            "type": "string",
+            "description": "The amount in whole units, exact (never rounded).",
+            "examples": [
+              "125"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "asset",
+          "status",
+          "count",
+          "amount",
+          "amount_formatted"
+        ],
+        "description": "The number and sum of deposits in one asset and status."
       },
       "OutflowList": {
         "type": "object",

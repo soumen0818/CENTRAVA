@@ -672,6 +672,35 @@ export type Evidence = {
 };
 
 /**
+ * One total per asset and status that has deposits in the period.
+ */
+export type DepositTotalList = {
+    object: 'list';
+    data: Array<DepositTotal>;
+};
+
+/**
+ * The number and sum of deposits in one asset and status.
+ */
+export type DepositTotal = {
+    object: 'deposit_total';
+    asset: AssetRef;
+    status: 'credited' | 'unmatched' | 'failed';
+    /**
+     * How many deposits.
+     */
+    count: number;
+    /**
+     * Their exact sum, in raw integer units of the asset, as a string.
+     */
+    amount: string;
+    /**
+     * The amount in whole units, exact (never rounded).
+     */
+    amount_formatted: string;
+};
+
+/**
  * A page of items, newest first.
  */
 export type OutflowList = {
@@ -3275,6 +3304,70 @@ export type ListDepositsResponses = {
 
 export type ListDepositsResponse = ListDepositsResponses[keyof ListDepositsResponses];
 
+export type ListDepositTotalsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * Required. Only deposits created at or after this time (RFC 3339).
+         */
+        'created[gte]': string;
+        /**
+         * Only deposits created before this time (RFC 3339).
+         */
+        'created[lt]'?: string;
+        /**
+         * Only deposits to this destination.
+         */
+        destination?: string;
+    };
+    url: '/v1/deposit-totals';
+};
+
+export type ListDepositTotalsErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `permission_denied`: Permission denied; `environment_disabled`: Environment disabled; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+};
+
+export type ListDepositTotalsError = ListDepositTotalsErrors[keyof ListDepositTotalsErrors];
+
+export type ListDepositTotalsResponses = {
+    /**
+     * The totals.
+     */
+    200: DepositTotalList;
+};
+
+export type ListDepositTotalsResponse = ListDepositTotalsResponses[keyof ListDepositTotalsResponses];
+
 export type GetDepositData = {
     body?: never;
     headers?: {
@@ -4621,6 +4714,14 @@ export type ListWebhookDeliveriesData = {
          * Only deliveries of this event.
          */
         event?: string;
+        /**
+         * Only deliveries of this deposit's events.
+         */
+        deposit?: string;
+        /**
+         * Only deliveries of this outflow's events.
+         */
+        outflow?: string;
         /**
          * Only deliveries in these statuses.
          */

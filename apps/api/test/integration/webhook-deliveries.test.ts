@@ -207,6 +207,13 @@ describe("the delivery log", () => {
     const statuses = await list(`?endpoint=${endpoint.id}&status=failed&status=dead`);
     expect((statuses.body.data as Delivery[]).map((d) => d.id)).toEqual([dead.id, failed.id]);
     const byEvent = await list(`?event=${elsewhere.eventId}`);
+    // insertDelivery uses the event's UUID as the ID of the object the event is about.
+    const about = (prefix: "dep" | "out", eventId: string) => toPublicId(prefix, parsePublicId("evt", eventId) as Uuid);
+    const byDeposit = await list(`?deposit=${about("dep", elsewhere.eventId)}`);
+    expect(byDeposit.body.data.map((d: Delivery) => d.id)).toEqual([elsewhere.id]);
+    const outflow = await insertDelivery({ type: "outflow.detected", endpointUuid: (await createEndpoint()).uuid });
+    expect((await list(`?outflow=${about("out", outflow.eventId)}`)).body.data).toMatchObject([{ id: outflow.id }]);
+    expect((await list(`?deposit=${about("dep", outflow.eventId)}`)).body.data).toEqual([]);
     expect((byEvent.body.data as Delivery[]).map((d) => d.id)).toEqual([elsewhere.id]);
     const range = await list(
       `?endpoint=${endpoint.id}&created[gte]=${new Date(t0 + 60_000).toISOString()}&created[lt]=${new Date(t0 + 120_000).toISOString()}`,

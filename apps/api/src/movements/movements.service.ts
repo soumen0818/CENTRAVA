@@ -1,12 +1,13 @@
 // Deposits and outflows, read-only (P5-T10). The processor creates them from chain events; the API
 // only shows them, with filters, stable cursor pages and `expand[]`.
 import { parsePublicId } from "@centrava/core";
-import { type AppDatabase, findDeposit, findOutflow, listDeposits, listOutflows } from "@centrava/db";
+import { type AppDatabase, findDeposit, findOutflow, listDeposits, listOutflows, sumDeposits } from "@centrava/db";
 import {
   DEFAULT_PAGE_SIZE,
   type getDeposit,
   type getOutflow,
   type listDeposits as listDepositsRoute,
+  type listDepositTotals,
   type listOutflows as listOutflowsRoute,
   type RouteInput,
   type RouteOutput,
@@ -15,6 +16,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Principal } from "../auth/principal.js";
 import { APP_DATABASE } from "../database/database.module.js";
 import { ApiError } from "../http/api-error.js";
+import { money, toAssetRef } from "../ledger/ledger-responses.js";
 import {
   type DepositResponse,
   expansions,
@@ -68,6 +70,29 @@ export class MovementsService {
       deposits.map((deposit) => toDepositResponse(deposit, related, expand)),
       hasMore,
     );
+  }
+
+  async depositTotals(
+    principal: Principal,
+    query: RouteInput<typeof listDepositTotals>["query"],
+  ): Promise<RouteOutput<typeof listDepositTotals>> {
+    const totals = await this.database.tenantTx(principal, (tx) =>
+      sumDeposits(tx, {
+        createdGte: query["created[gte]"],
+        createdLt: query["created[lt]"],
+        destinationId: optionalId("dst", query.destination),
+      }),
+    );
+    return {
+      object: "list",
+      data: totals.map((total) => ({
+        object: "deposit_total",
+        asset: toAssetRef(total.asset),
+        status: total.status,
+        count: total.count,
+        ...money(total.amount, total.asset),
+      })),
+    };
   }
 
   async getDeposit(

@@ -17,17 +17,23 @@ import {
   CardTitle,
   CodeSnippet,
   ConfirmActionDialog,
+  DataTable,
   EmptyState,
   ErrorState,
+  EventTimeline,
   HashDisplay,
   Input,
   Label,
   PermissionGate,
+  QrCode,
   SecretReveal,
+  Select,
   Skeleton,
   StaleDataNotice,
+  StatCard,
   StatusBadge,
   ThemeSwitcher,
+  TimeDisplay,
 } from "@centrava/ui/react";
 import { Inbox, Info } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -38,6 +44,10 @@ const W_ADDRESS = "WAQDCGGFPA4ZBV2YRWXGM7LQMZNPAVWEPTQHHDDUHSKYGBKF2LBJLDXQ";
 const ACCOUNT = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const TX = "4b6f1c0e2d9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c";
 const NOW = new Date("2026-12-15T10:25:05Z");
+const SAMPLE_ROWS = [
+  { id: "1", at: "2026-12-15T10:24:05Z", raw: "1250000000", status: "credited" },
+  { id: "2", at: "2026-12-15T09:12:40Z", raw: "5", status: "unmatched" },
+] as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -178,6 +188,11 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
         <div className="flex max-w-sm flex-col gap-1.5">
           <Label htmlFor={`name-${theme}`}>Endpoint name</Label>
           <Input id={`name-${theme}`} placeholder="Backend prod" />
+          <Label htmlFor={`status-${theme}`}>Status</Label>
+          <Select id={`status-${theme}`} defaultValue="credited">
+            <option value="credited">Credited</option>
+            <option value="unmatched">Unmatched</option>
+          </Select>
         </div>
       </Section>
 
@@ -196,6 +211,37 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
           <AlertTitle>Information</AlertTitle>
           <AlertDescription>Neutral notice on a surface.</AlertDescription>
         </Alert>
+      </Section>
+
+      <Section title="Numbers, lists and history">
+        <div className="grid grid-cols-2 gap-3">
+          <StatCard label="Deposits" value="1,204" detail="Last 7 days" />
+          <StatCard label="Unmatched" value={undefined} detail="Loading" />
+        </div>
+        <DataTable
+          label={`Sample deposits, ${theme}`}
+          rowKey={(row) => row.id}
+          rows={SAMPLE_ROWS}
+          columns={[
+            { id: "recorded", header: "Recorded", cell: (row) => <TimeDisplay at={row.at} now={NOW} /> },
+            {
+              id: "amount",
+              header: "Amount",
+              align: "end",
+              cell: (row) => <AmountDisplay raw={row.raw} decimals={7} asset="USDC" precision="trimmed" />,
+            },
+            { id: "status", header: "Status", cell: (row) => <StatusBadge kind="deposit" status={row.status} /> },
+          ]}
+        />
+        <EventTimeline
+          label={`Sample history, ${theme}`}
+          steps={[
+            { id: "chain", title: "Confirmed in ledger 1,234,567", state: "done", at: "2026-12-15T10:21:05Z" },
+            { id: "match", title: "Not matched to a customer", state: "problem", detail: "It named no customer." },
+            { id: "reconciled", title: "Not yet reconciled", state: "pending" },
+          ]}
+        />
+        <QrCode value={W_ADDRESS} label="QR code of a sample deposit address" className="size-32" />
       </Section>
 
       <Section title="States">

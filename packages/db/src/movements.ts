@@ -180,6 +180,52 @@ export async function listDeposits(
   return { deposits: rows.slice(0, filters.limit), hasMore: rows.length > filters.limit };
 }
 
+export interface DepositTotal {
+  asset: MovementAsset;
+  status: DepositStatus;
+  count: number;
+  amount: bigint;
+}
+
+/** Number and exact sum (NUMERIC, never a float) of the tenant's deposits, per asset and status. */
+export async function sumDeposits(
+  tx: Tx,
+  filters: { createdGte: Date; createdLt?: Date | undefined; destinationId?: string | undefined },
+): Promise<DepositTotal[]> {
+  const rows = await tx
+    .select({
+      asset: ASSET,
+      postingStatus: deposits.postingStatus,
+      attributionStatus: deposits.attributionStatus,
+      count: sql<string>`count(*)::text`,
+      amount: sql<string>`sum(${deposits.amount})::text`,
+    })
+    .from(deposits)
+    .innerJoin(assets, eq(assets.id, deposits.assetId))
+    .where(
+      and(
+        gte(deposits.createdAt, filters.createdGte),
+        filters.createdLt === undefined ? undefined : lt(deposits.createdAt, filters.createdLt),
+        filters.destinationId === undefined ? undefined : eq(deposits.destinationId, filters.destinationId),
+      ),
+    )
+    .groupBy(assets.id, deposits.postingStatus, deposits.attributionStatus)
+    .orderBy(assets.displaySymbol, assets.id);
+  // Several stored states make one API status (attributed by routing or by hand: both credited).
+  const totals = new Map<string, DepositTotal>();
+  for (const row of rows) {
+    const status = depositStatus(row);
+    const key = `${row.asset.id}:${status}`;
+    const total = totals.get(key) ?? { asset: row.asset, status, count: 0, amount: 0n };
+    total.count += Number(row.count);
+    total.amount += BigInt(row.amount);
+    totals.set(key, total);
+  }
+  return [...totals.values()].sort((a, b) =>
+    a.asset.id === b.asset.id ? DEPOSIT_STATUSES.indexOf(a.status) - DEPOSIT_STATUSES.indexOf(b.status) : 0,
+  );
+}
+
 export async function findDeposit(tx: Tx, id: string): Promise<DepositRecord | undefined> {
   const [row] = await selectDeposits(tx).where(eq(deposits.id, id)).limit(1);
   return row;

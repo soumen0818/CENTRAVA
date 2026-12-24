@@ -85,6 +85,8 @@ export class WebhookDeliveriesService {
         startingAfter: query.starting_after === undefined ? undefined : parsePublicId("wd", query.starting_after),
         endpointId: query.endpoint === undefined ? undefined : parsePublicId("we", query.endpoint),
         eventId: query.event === undefined ? undefined : parsePublicId("evt", query.event),
+        depositId: query.deposit === undefined ? undefined : parsePublicId("dep", query.deposit),
+        outflowId: query.outflow === undefined ? undefined : parsePublicId("out", query.outflow),
         statuses: query.status,
         createdGte: query["created[gte]"],
         createdLt: query["created[lt]"],

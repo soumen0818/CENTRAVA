@@ -1,7 +1,7 @@
 export { AA_NON_TEXT, AA_TEXT, contrastRatio, parseHex, relativeLuminance } from "./contrast.js";
 export { type AmountParts, amountParts, amountText } from "./lib/amount-format.js";
 export { addressKind, middleTruncate, type StellarAddressKind } from "./lib/chain-id.js";
-export { formatRelativeTime, formatUtc } from "./lib/relative-time.js";
+export { formatLocal, formatRelativeTime, formatUtc } from "./lib/relative-time.js";
 export {
   STATUS_VOCABULARY,
   type StatusDefinition,

@@ -197,9 +197,14 @@ and do not bundle the gallery).
 
 **Implemented in P7-T03** (`apps/web/components/shell/`): `AppShell`, sidebar, top bar,
 `OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner`, `CommandMenu`, indexer health; and the
-primitives `DropdownMenu`, `Command`, `Sheet`. Not yet: collapsing the sidebar on desktop, the
-open-exceptions count (P7-T05), and confirming a switch that would discard form input (with the
-first forms). The others arrive with the pages that need them.
+primitives `DropdownMenu`, `Command`, `Sheet`. Not yet: collapsing the sidebar on desktop, and
+confirming a switch that would discard form input.
+
+**Implemented in P7-T05:** `Select` (the browser's own, so keyboard and mobile support come for
+free), `DataTable`, `StatCard`, `EventTimeline`, `TimeDisplay` (relative in lists; local time and
+UTC in detail views) and `QrCode` (always dark on white, because many scanners cannot read inverted
+codes). The filter bar, evidence panel and ledger postings are in
+`apps/web/components/operations/`. The others arrive with the pages that need them.
 
 Decisions worth knowing:
 - `AmountDisplay` formats with integer string arithmetic (via `@centrava/core`), groups thousands,
@@ -218,7 +223,7 @@ Decisions worth knowing:
 | `OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner` | context | environment always visible; switching confirms if it would discard form input |
 | `CommandMenu` (⌘K) | navigation and search by ID or hash | paste a `dep_…`, tx hash, `W…` or `C…` to jump directly |
 | `StatCard` | KPI tiles | value, label, delta vs previous period, "as of ledger N", loading skeleton |
-| `DataTable` (TanStack Table) | all lists | server-side pagination, sorting and filters; column visibility; sticky header; empty, loading and error states; keyboard row navigation |
+| `DataTable` | all lists | a real `<table>`; the API filters, orders and pages (newest first), so there is no table library; lesser columns hide on narrow screens. Not yet: sorting, choosing columns, sticky header, j/k keys |
 | `FilterBar`, `DateRangePicker` | filtering | filters reflected in the URL (shareable) |
 | `StatusBadge` | statuses | from §8 only |
 | `AmountDisplay` | money | raw + decimals → exact string; asset symbol; tooltip with raw units |
@@ -238,7 +243,7 @@ Decisions worth knowing:
 
 ## 10. Data visualisation
 
-- Recharts, themed by tokens. Charts are secondary to tables: deposits over time, by asset, and
+- Recharts, themed by tokens (not installed yet: the first pages need numbers, not charts). Charts are secondary to tables: deposits over time, by asset, and
   unmatched rate.
 - Categorical palette starts with Navy, Emerald, a muted blue and a muted violet, validated in
   both themes. Never encode status *only* by chart colour.

@@ -3,6 +3,7 @@ import {
   getDeposit,
   getOutflow,
   listDeposits,
+  listDepositTotals,
   listOutflows,
   type RouteInput,
   type RouteOutput,
@@ -22,6 +23,14 @@ export class MovementsController {
     @Input() input: RouteInput<typeof listDeposits>,
   ): Promise<RouteOutput<typeof listDeposits>> {
     return this.movements.listDeposits(principal, input.query);
+  }
+
+  @Route(listDepositTotals)
+  depositTotals(
+    @CurrentPrincipal() principal: Principal,
+    @Input() input: RouteInput<typeof listDepositTotals>,
+  ): Promise<RouteOutput<typeof listDepositTotals>> {
+    return this.movements.depositTotals(principal, input.query);
   }
 
   @Route(getDeposit)

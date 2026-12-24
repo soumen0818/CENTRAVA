@@ -1,9 +1,10 @@
 "use client";
 
-import { cn } from "@centrava/ui/react";
+import { Badge, cn } from "@centrava/ui/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { shellPath, visibleNav } from "../../lib/navigation";
+import { useOpenExceptions } from "../operations/queries";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { IndexerHealth } from "./indexer-health";
 import { NavIcon } from "./nav-icon";
@@ -14,6 +15,7 @@ import { useShell } from "./shell-context";
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { organization, environment, permissions } = useShell();
   const pathname = usePathname();
+  const openExceptions = useOpenExceptions();
   const base = shellPath(organization.slug, environment, "");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -46,6 +48,12 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <NavIcon name={item.icon} className="size-4 shrink-0" />
                       {item.label}
+                      {item.path === "exceptions" && openExceptions !== null && openExceptions !== "0" ? (
+                        <Badge tone="warning" className="ml-auto">
+                          {openExceptions}
+                          <span className="sr-only"> open</span>
+                        </Badge>
+                      ) : null}
                     </Link>
                   </li>
                 );

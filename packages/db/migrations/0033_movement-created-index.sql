@@ -1,0 +1,2 @@
+CREATE INDEX "deposits_created_idx" ON "deposits" USING btree ("org_id","environment","created_at");--> statement-breakpoint
+CREATE INDEX "outflows_created_idx" ON "outflows" USING btree ("org_id","environment","created_at");

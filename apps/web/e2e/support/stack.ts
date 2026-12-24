@@ -22,7 +22,11 @@ const RPC_URL = "http://localhost:8000/rpc";
 const secret = () => randomBytes(32).toString("hex");
 const portOf = (url: string) => new URL(url).port;
 
-async function deployVault(stellarHome: string): Promise<string> {
+/**
+ * Two vaults, because an address belongs to one organization only: one for the onboarding test, and
+ * one the operations tests may also withdraw from (`e2e-admin` is its operator).
+ */
+async function deployVaults(stellarHome: string): Promise<[onboarding: string, operations: string]> {
   const options = { timeout: 300_000, env: { ...process.env, XDG_CONFIG_HOME: stellarHome } };
   await run("stellar", ["keys", "generate", "e2e-admin", "--network", "local", "--fund"], options);
   // A fresh network has no token contract for XLM. Anyone may deploy it, once.
@@ -33,15 +37,20 @@ async function deployVault(stellarHome: string): Promise<string> {
   ).catch((error: { stderr?: string }) => {
     if (!error.stderr?.includes("ExistingValue")) throw error;
   });
-  const { stdout } = await run(
-    "node",
-    [
-      resolve(repoRoot, "packages/stellar/dist/cli/deploy-vault.js"),
-      ...["--network", "local", "--source", "e2e-admin", "--allow-asset", "native", "--json"],
-    ],
-    options,
-  );
-  return (JSON.parse(stdout) as { vault: string }).vault;
+  const deploy = async (...extra: string[]) => {
+    const { stdout } = await run(
+      "node",
+      [
+        resolve(repoRoot, "packages/stellar/dist/cli/deploy-vault.js"),
+        ...["--network", "local", "--source", "e2e-admin", "--allow-asset", "native", "--json", ...extra],
+      ],
+      options,
+    );
+    return (JSON.parse(stdout) as { vault: string }).vault;
+  };
+  const admin = (await run("stellar", ["keys", "address", "e2e-admin"], options)).stdout.trim();
+  // One after the other: both use the same account's sequence number.
+  return [await deploy(), await deploy("--operator", admin)];
 }
 
 async function ready(name: string, url: string, child: ChildProcess, logFile: string): Promise<void> {
@@ -95,7 +104,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
   };
 
   try {
-    const vault = await deployVault(home);
+    const [vault, operationsVault] = await deployVaults(home);
     database = await startTestDatabase();
     await runMigrations(database.urls.owner);
     await seedDemo(database.urls.owner); // the asset catalogue
@@ -151,6 +160,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
 
     // Playwright passes the environment on to the test process.
     process.env["E2E_VAULT"] = vault;
+    process.env["E2E_OPERATIONS_VAULT"] = operationsVault;
     process.env["E2E_API_LOG"] = apiLog;
     process.env["E2E_STELLAR_HOME"] = home;
     return stop;

@@ -10,7 +10,7 @@ import {
   getDepositAddress,
   listDepositAddresses,
 } from "./deposit-addresses.js";
-import { getDeposit, listDeposits } from "./deposits.js";
+import { getDeposit, listDeposits, listDepositTotals } from "./deposits.js";
 import {
   allowDestinationAsset,
   createDestination,
@@ -84,9 +84,12 @@ export {
   DEPOSIT_STATUSES,
   DepositListSchema,
   DepositSchema,
+  DepositTotalListSchema,
+  DepositTotalSchema,
   EvidenceSchema,
   getDeposit,
   listDeposits,
+  listDepositTotals,
 } from "./deposits.js";
 export {
   allowDestinationAsset,
@@ -209,6 +212,7 @@ export const ROUTES: readonly RouteContract[] = [
   getDepositAddress,
   disableDepositAddress,
   listDeposits,
+  listDepositTotals,
   getDeposit,
   listOutflows,
   getOutflow,

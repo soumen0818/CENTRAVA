@@ -819,3 +819,23 @@ slower, so there are few, for the most important journeys.
 with an address? a credited deposit?
 **Why:** a saved tick can become wrong (someone disables the vault, or does a step through the API).
 What really exists cannot disagree with itself.
+
+### Filters that live in the URL
+**What:** when you filter deposits, the page's address changes to `…/deposits?status=unmatched`.
+**Analogy:** a bookmark that opens the book at the right page, for anyone you hand it to.
+**Why:** you can send a colleague exactly what you see, reload without losing it, and the Back button
+undoes a filter. If an address has a filter we don't understand, the page says it was ignored:
+silently showing *all* deposits when you asked for *some* would mislead you.
+**In our code:** `apps/web/lib/list-filters.ts`.
+
+### Pages by cursor, not by number
+**What:** lists have "Older" instead of "page 1, 2, 3". The link says "continue after this deposit".
+**Why:** new deposits arrive all the time. With numbered pages, everything shifts down when one
+arrives, so page 2 repeats a row you already saw. Continuing after a known record can't repeat or
+skip any.
+
+### Totals are never added across assets
+**What:** the overview shows "125 XLM" and "40 USDC" separately, not one number.
+**Why:** adding them needs an exchange rate, which changes every second and is somebody's opinion.
+The database adds whole numbers of the smallest unit, so each total is exact.
+**In our code:** `GET /v1/deposit-totals`.

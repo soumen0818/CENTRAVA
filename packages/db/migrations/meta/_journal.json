@@ -232,6 +232,13 @@
       "when": 1798126492811,
       "tag": "0032_deposit-address-lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798130754372,
+      "tag": "0033_movement-created-index",
+      "breakpoints": true
     }
   ]
 }

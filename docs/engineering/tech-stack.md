@@ -73,10 +73,11 @@
 | Icons | Lucide (`lucide-react`) | 1.96.0 | spec §12.1; 1.x names (`TriangleExclamationPoint`, `CircleQuestionMark`) |
 | Component tests | Vitest + jsdom + Testing Library (`@testing-library/react`, `user-event`) | jsdom 31.3.0 · RTL 16.3.3 · user-event 14.6.15 | keyboard, focus and clipboard behaviour in `packages/ui` |
 | Server state | TanStack Query | 5.108.7 | caching, retries, polling for live deposit status |
-| Tables | TanStack Table | 9.3.1 | headless, server-side pagination and sorting *(v9 is new; confirm API at P7)* |
+| Tables | our own `DataTable` (a plain `<table>`) | | the API filters, orders and pages, so a table library would have nothing to do. TanStack Table (9.3.1) if sorting or column choice in the browser is ever needed |
+| QR codes | `uqr` | 0.1.3 | MIT, no dependencies; gives the modules, we draw the SVG |
 | Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API; not installed yet: the sign-up and setup forms are small enough for plain React |
 | URL state | nuqs | 2.10.3 | type-safe filters in the URL (shareable views) |
-| Charts | Recharts | 3.11.3 | spec §12.1 |
+| Charts | Recharts | 3.11.3 | spec §12.1; not installed yet |
 | Docs site | **Fumadocs** | 16.20.6 | Next.js-native docs with MDX, search and OpenAPI pages |
 | API client (web + SDK) | client generated from `openapi.json` (`@hey-api/openapi-ts` 0.99.0, fetch client bundled, in `@centrava/sdk/api`) | | single contract for web and SDK; zero runtime dependencies |
 

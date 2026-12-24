@@ -339,7 +339,8 @@ outflows
 ```
 
 IDs are time-ordered (UUIDv7) and lists page by ID, so the list indexes end in `id`, not
-`created_at`.
+`created_at`. `deposits` and `outflows` also have an index on (org_id, environment, created_at)
+(migration 0033) for time ranges and the totals of a period.
 
 **Rules the database enforces** (foreign keys and checks, on top of the processor's own logic):
 

@@ -13,7 +13,7 @@ export function newPerson(): Person {
 }
 
 /** Set by support/stack.ts. */
-export function fromStack(name: "E2E_VAULT" | "E2E_API_LOG" | "E2E_STELLAR_HOME"): string {
+export function fromStack(name: "E2E_VAULT" | "E2E_OPERATIONS_VAULT" | "E2E_API_LOG" | "E2E_STELLAR_HOME"): string {
   const value = process.env[name];
   if (value === undefined) throw new Error(`${name} is not set: run through playwright.config.ts`);
   return value;

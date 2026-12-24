@@ -201,6 +201,7 @@ export {
   type DepositFilters,
   type DepositRecord,
   type DepositStatus,
+  type DepositTotal,
   depositStatus,
   findDeposit,
   findOutflow,
@@ -212,6 +213,7 @@ export {
   type MovementFilters,
   type OutflowFilters,
   type OutflowRecord,
+  sumDeposits,
 } from "./movements.js";
 export type { PoolOptions } from "./pool.js";
 export {

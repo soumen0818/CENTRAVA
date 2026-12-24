@@ -4,6 +4,7 @@ import type { Client } from "@centrava/sdk/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { createDashboardClient } from "../../lib/api-client";
+import { ApiProblem } from "../../lib/api-problem";
 import type { EnvironmentName } from "../../lib/navigation";
 
 export interface ShellOrganization {
@@ -22,6 +23,11 @@ export interface ShellValue {
   readonly user: { readonly email: string; readonly name: string };
   /** API client for this page's organization and environment (through the `/api` proxy). */
   readonly client: Client;
+}
+
+/** Once, for a network or server failure. Asking again never changes a refusal or a "not found". */
+function retryOnce(failures: number, error: Error): boolean {
+  return failures < 1 && !(error instanceof ApiProblem && error.status < 500);
 }
 
 const ShellContext = createContext<ShellValue | null>(null);
@@ -48,7 +54,7 @@ export function ShellProvider({
 }: ShellProviderProps) {
   // One cache per browser tab; data is refetched on focus so two tabs never show stale state for long.
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1 } } }),
+    () => new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: retryOnce } } }),
   );
   const permissionKey = permissions.join(",");
   const value = useMemo<ShellValue>(

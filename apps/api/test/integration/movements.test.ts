@@ -17,7 +17,7 @@ import {
   type TokenMovement,
 } from "@centrava/db";
 import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
-import { DepositSchema, JournalEntrySchema, OutflowSchema } from "@centrava/schemas";
+import { DepositSchema, DepositTotalListSchema, JournalEntrySchema, OutflowSchema } from "@centrava/schemas";
 import { addressKind } from "@centrava/stellar";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
@@ -253,6 +253,33 @@ describe("GET /v1/deposits", () => {
     const one = await api().get(`/v1/deposits/${paid.id}`).set(as(owner));
     expect(one.status).toBe(200);
     expect(one.body).toEqual(paid);
+  });
+
+  it("totals a period per asset and status, exactly and for one organization only", async () => {
+    const vault = await vaultOf(owner);
+    const carol = await customerOn(owner, vault);
+    // Together beyond 2^53: a float would lose the last digits.
+    const big = 9_007_199_254_740_993n;
+    for (const amount of [big, big]) {
+      await storeEvent({ to: vault.address, amount, routing: { kind: "u64", value: carol.routingId } });
+    }
+    await storeEvent({ to: vault.address, amount: 7n, routing: { kind: "u64", value: 1n } });
+    await drain();
+    const totals = (query: string, user = owner) => api().get(`/v1/deposit-totals?${query}`).set(as(user));
+
+    const body = (await totals(`created[gte]=2020-01-01T00:00:00Z&destination=${vault.id}`)).body;
+    expect(DepositTotalListSchema.safeParse(body).success).toBe(true);
+    expect(body.data).toMatchObject([
+      { status: "credited", count: 2, amount: "18014398509481986", asset: { id: XLM_ID } },
+      { status: "unmatched", count: 1, amount: "7" },
+    ]);
+
+    expect((await totals("created[gte]=2099-01-01T00:00:00Z")).body.data).toEqual([]);
+    expect((await totals("created[gte]=2020-01-01T00:00:00Z&created[lt]=2020-01-02T00:00:00Z")).body.data).toEqual([]);
+    expect((await totals(`created[gte]=2020-01-01T00:00:00Z&destination=${vault.id}`, other)).body.data).toEqual([]);
+    const unbounded = await totals("");
+    expect(unbounded.status).toBe(400);
+    expect(unbounded.body.code).toBe("validation_failed");
   });
 
   it("expands the customer, the journal entry and the evidence", async () => {
