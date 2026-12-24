@@ -2,6 +2,7 @@
 export {
   FAKE_RETENTION_LEDGERS,
   FAKE_SCAN_WINDOW_LEDGERS,
+  FakeBalanceReader,
   FakeChain,
   type FakeChainOptions,
   FakeChainSource,

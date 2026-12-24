@@ -1,21 +1,25 @@
 // A programmable in-memory Stellar RPC for tests (plan P3-T06), exported as
 // `@centrava/stellar/testing`. Never use it outside tests.
 //
-// `FakeChain` answers `getHealth` and raw `getEvents` the way stellar-rpc does (verification log
+// `FakeChain` answers `getHealth`, raw `getEvents` and a simulated token `balance()` the way stellar-rpc does (verification log
 // V43): retention window, at most 10,000 ledgers scanned per request, cursors as event IDs or
 // end-of-ledger markers, and the same JSON-RPC errors. `FakeChainSource` is the real
-// `RpcEventSource` running on top of it, so tests exercise the production checks and retries.
+// `RpcEventSource` running on top of it, so tests exercise the production checks and retries;
+// `FakeBalanceReader` is the real `RpcBalanceReader`.
 //
 // Reliability scenarios: ledgers closing, retention moving past a cursor (gap), a testnet reset,
 // transient failures (timeout, HTTP 429/503, JSON-RPC internal error), latency, a node lagging
 // behind, a page that repeats earlier events, and events a node silently leaves out.
 import { createHash } from "node:crypto";
-import { Address, nativeToScVal, type rpc, xdr } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal, type rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { endOfLedgerCursor, parseCursor } from "../chain/cursor.js";
 import { type EventFilter, eventMatchesFilter } from "../chain/filters.js";
 import type { RetryOptions } from "../chain/retry.js";
+import { RpcBalanceReader, type SimulationRpcClient } from "../chain/rpc-balance-reader.js";
 import { RpcEventSource } from "../chain/rpc-event-source.js";
+import { decodeEvent } from "../events/decode-event.js";
 import type { RawChainEvent } from "../events/decoded-event.js";
+import { STELLAR_PASSPHRASES } from "../network.js";
 
 /** stellar-rpc defaults (V43): retention 120,960 ledgers (~7 days), 10,000 ledgers per request. */
 export const FAKE_RETENTION_LEDGERS = 120_960;
@@ -91,7 +95,8 @@ export class FakeChain {
   scanWindowLedgers: number;
   delayMs: number;
   /** Every call, in order, for assertions. */
-  readonly calls: { method: "getHealth" | "getEvents"; request?: rpc.Api.GetEventsRequest }[] = [];
+  readonly calls: { method: "getHealth" | "getEvents" | "simulateTransaction"; request?: rpc.Api.GetEventsRequest }[] =
+    [];
 
   readonly #sleep: (ms: number) => Promise<void>;
   #events: RawChainEvent[] = [];
@@ -187,6 +192,37 @@ export class FakeChain {
     };
   }
 
+  /**
+   * `balance(holder)` of a token: everything its events moved up to the latest ledger, the events
+   * hidden from getEvents included, because they did happen.
+   */
+  async _simulateTransaction(
+    transaction: Parameters<SimulationRpcClient["_simulateTransaction"]>[0],
+  ): Promise<rpc.Api.RawSimulateTransactionResponse> {
+    this.calls.push({ method: "simulateTransaction" });
+    await this.#before();
+    const operation = transaction.operations[0];
+    if (operation?.type !== "invokeHostFunction" || operation.func.type !== "hostFunctionTypeInvokeContract") {
+      throw new Error("FakeChain only simulates a contract call");
+    }
+    const call = operation.func.invokeContract;
+    const token = Address.fromScAddress(call.contractAddress).toString();
+    const holder = scValToNative(call.args[0] as xdr.ScVal) as string;
+    let balance = 0n;
+    for (const event of this.#events) {
+      if (event.ledger > this.#visibleLatest || event.contractId !== token) continue;
+      const decoded = decodeEvent(event);
+      if (decoded.status !== "ok") continue;
+      if (decoded.event.to === holder) balance += decoded.event.amount;
+      if (decoded.event.from === holder) balance -= decoded.event.amount;
+    }
+    return {
+      id: "1",
+      latestLedger: this.#visibleLatest,
+      results: [{ auth: [], xdr: nativeToScVal(balance, { type: "i128" }).toXdr("base64") }],
+    };
+  }
+
   async _getEvents(request: rpc.Api.GetEventsRequest): Promise<rpc.Api.RawGetEventsResponse> {
     this.calls.push({ method: "getEvents", request });
     await this.#before();
@@ -277,6 +313,20 @@ export class FakeChainSource extends RpcEventSource {
       sleep: async () => undefined,
       ...options.retry,
     });
+    this.chain = chain;
+  }
+}
+
+/** The real RpcBalanceReader on a FakeChain; retries do not wait unless `retry.sleep` is given. */
+export class FakeBalanceReader extends RpcBalanceReader {
+  readonly chain: FakeChain;
+
+  constructor(chain: FakeChain, options: { network?: string; retry?: RetryOptions } = {}) {
+    super(
+      { id: options.network ?? "stellar:local", passphrase: STELLAR_PASSPHRASES.local },
+      [{ origin: "fake://chain", client: chain }],
+      { sleep: async () => undefined, ...options.retry },
+    );
     this.chain = chain;
   }
 }

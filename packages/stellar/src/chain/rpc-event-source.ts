@@ -70,11 +70,11 @@ export const MAX_EVENTS_PER_PAGE = 10_000;
 const EVENT_ID_PATTERN = /^([0-9]{19})-[0-9]{10}$/;
 const TX_HASH_PATTERN = /^[0-9a-f]{64}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isLedger(value: unknown): value is number {
+export function isLedger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= MAX_CURSOR_LEDGER;
 }
 

@@ -14,6 +14,7 @@ import { Address, Asset, Keypair, Memo, nativeToScVal, Operation, type rpc } fro
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contractExecutable, nativeAsset, verifySacContractId } from "../../src/assets/stellar-asset-contract.js";
 import { destinationFilter } from "../../src/chain/filters.js";
+import { createRpcBalanceReader } from "../../src/chain/rpc-balance-reader.js";
 import { createRpcEventSource } from "../../src/chain/rpc-event-source.js";
 import { decodeEvent } from "../../src/events/decode-event.js";
 import type { DecodedTokenEvent } from "../../src/events/decoded-event.js";
@@ -183,6 +184,71 @@ describe("deposits to W addresses, fetched and decoded", () => {
     const sent = events.filter((e) => e.from === vault).reduce((sum, e) => sum + e.amount, 0n);
     expect(BigInt(balance.balanceEntry?.amount ?? "0")).toBe(received - sent);
   });
+});
+
+describe("balances read for reconciliation (P8-T01)", () => {
+  const reader = createRpcBalanceReader(config);
+  const transfer = (amount: bigint) =>
+    invoke(server, config, payer, xlmSac, "transfer", [
+      new Address(payer.publicKey()).toScVal(),
+      new Address(vault).toScVal(),
+      nativeToScVal(amount, { type: "i128" }),
+    ]);
+
+  it("equals the token contract's stored balance", async () => {
+    const stored = await server.getSACBalance(vault, Asset.native(), config.passphrase);
+    const read = await reader.readBalance({ tokenContractId: xlmSac, holder: vault });
+    expect(read.balance).toBe(BigInt(stored.balanceEntry?.amount ?? "0"));
+    expect(read.balance).toBeGreaterThan(0n);
+    expect(read.ledger).toBeGreaterThanOrEqual(stored.latestLedger);
+  });
+
+  it("is 0 for a contract that never received the token, and works for an account", async () => {
+    // Any contract address without tokens: here, the token contract itself.
+    expect((await reader.readBalance({ tokenContractId: xlmSac, holder: xlmSac })).balance).toBe(0n);
+    const account = Keypair.random();
+    await fund(account.publicKey());
+    expect((await reader.readBalance({ tokenContractId: xlmSac, holder: account.publicKey() })).balance).toBe(
+      BigInt((await server.getAccountEntry(account.publicKey())).balance),
+    );
+  });
+
+  it("is an error, not 0, when the token is not deployed or the account does not exist", async () => {
+    const undeployed = new Asset("CTEST", Keypair.random().publicKey()).contractId(config.passphrase);
+    await expect(reader.readBalance({ tokenContractId: undeployed, holder: vault })).rejects.toMatchObject({
+      kind: "simulation_failed",
+      details: { hostError: "Error(Storage, MissingValue)" },
+    });
+    await expect(
+      reader.readBalance({ tokenContractId: xlmSac, holder: Keypair.random().publicKey() }),
+    ).rejects.toMatchObject({ kind: "simulation_failed" });
+  });
+
+  it("belongs to exactly the ledger it names, while payments keep arriving", async () => {
+    const before = await reader.readBalance({ tokenContractId: xlmSac, holder: vault });
+    const reads: { balance: bigint; ledger: number }[] = [];
+    let paying = true;
+    const reading = (async () => {
+      while (paying) reads.push(await reader.readBalance({ tokenContractId: xlmSac, holder: vault }));
+    })();
+    const payments: { amount: bigint; ledger: number }[] = [];
+    try {
+      for (let i = 0; i < 8; i++) {
+        const amount = 10n ** BigInt(i); // every subset has a different sum
+        payments.push({ amount, ledger: await transfer(amount) });
+      }
+    } finally {
+      paying = false;
+      await reading;
+    }
+    const wrong = reads.filter((read) => {
+      const paid = payments.filter((p) => p.ledger <= read.ledger).reduce((sum, p) => sum + p.amount, 0n);
+      return read.balance !== before.balance + paid;
+    });
+    expect(wrong).toEqual([]);
+    // Enough reads on both sides of the payments for the check to mean something.
+    expect(new Set(reads.map((read) => read.balance)).size).toBeGreaterThanOrEqual(6);
+  }, 120_000);
 });
 
 describe("classic payments with MEMO_ID in a multi-operation transaction", () => {

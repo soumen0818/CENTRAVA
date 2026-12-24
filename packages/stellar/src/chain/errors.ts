@@ -15,6 +15,8 @@ export type ChainSourceErrorKind =
   | "invalid_response"
   /** The RPC refused the request as invalid, or it was invalid before sending: a bug. Do not retry. */
   | "invalid_request"
+  /** A read-only contract call ran and the contract refused, e.g. the token is not deployed. Do not retry. */
+  | "simulation_failed"
   /** HTTP 401/403/404 and similar: wrong URL or credentials. Do not retry; fix the configuration. */
   | "rejected";
 
@@ -29,6 +31,8 @@ export interface ChainSourceErrorDetails {
   readonly latestLedger?: number;
   /** For HTTP 429 / 503 with Retry-After: how long the server asked us to wait. */
   readonly retryAfterMs?: number;
+  /** For simulation_failed: the error code only, e.g. `Error(Contract, #6)`. */
+  readonly hostError?: string;
 }
 
 export class ChainSourceError extends Error {

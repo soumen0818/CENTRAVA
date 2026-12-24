@@ -892,3 +892,16 @@ buy. Many of the fixes help everyone, like the cursor returning to where you wer
 **What it does not prove:** axe finds only part of the problems. A person who uses a screen reader finds
 the rest, so we say "checked automatically", not "certified".
 **In our code:** `apps/web/e2e/accessibility.spec.ts`.
+
+### Asking the network for a balance
+**What:** Centrava can ask Stellar "how much does this vault hold?" and gets two things back: the amount
+and the ledger number it was true for.
+**Analogy:** a bank statement. "Balance: 500" says little; "Balance on 5 March: 500" can be checked
+against your own books for 5 March.
+**Why the ledger number matters:** payments arrive all the time. If we compared the network's balance
+from now with our records from a few seconds ago, we would see differences that are not real.
+**Simulation:** we ask a Stellar node to run the token's `balance` function without recording anything.
+It costs nothing and needs no key, so it fits our rule of never holding keys.
+**A failed question is not a zero:** if the node cannot answer, we report an error. Showing 0 would look
+like the money is gone.
+**In our code:** `packages/stellar/src/chain/rpc-balance-reader.ts`.

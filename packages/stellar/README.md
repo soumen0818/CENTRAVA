@@ -4,7 +4,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 
 | | |
 |---|---|
-| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09), publish-ready packaging (P3-T10). Phase 3 done ([plan](../../docs/plan/implementation-plan.md)). |
+| **Status** | Done: network configuration and startup check (P3-T01), address codec (P3-T02), routing strategies and ID allocator (P3-T03), SAC ID derivation and asset verification (P3-T04), event decoder v1 (P3-T05), chain source with retries and a fake chain for tests (P3-T06), vault deploy command (P3-T08), local-network integration test (P3-T09), publish-ready packaging (P3-T10), on-chain balance reader (P8-T01). Phase 3 done ([plan](../../docs/plan/implementation-plan.md)). |
 | **May import** | core (+ @stellar/stellar-sdk) ([module boundaries](../../docs/engineering/repository-structure.md#2-module-boundaries-enforced-by-dependency-cruiser-in-ci)) |
 | **Visibility** | workspace copy is `private: true`; the publish-ready build in `publish/` (ADR-0018) is Apache-2.0 and not published yet |
 | **Licence** | Apache-2.0 ([LICENSE](LICENSE), ADR-0013) |
@@ -38,8 +38,9 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 | `decodeEvent(raw, version?)` | turns one stored token event (base64 XDR) into `ok` (transfer, mint, burn, clawback), `skip` or `error`; never throws |
 | `rawChainEventFromRpc(event)` | maps an RPC raw `getEvents` event to the stored form |
 | `CURRENT_DECODER_VERSION`, `DECODER_VERSIONS` | decoder versions; old ones stay so replays decode identically |
+| `createRpcBalanceReader(config)` / `RpcBalanceReader` | `readBalance({ tokenContractId, holder })`: the exact on-chain balance and the ledger it is true for, for reconciliation; nothing is signed or sent, and a failed read throws |
 | `createRpcEventSource(config)` / `RpcEventSource` | `health()` and `fetchEvents()` over the configured RPCs: checked pages, retries with backoff, failover |
-| `ChainSourceError` (`kind`, `retryable`) | `retention_gap` (halt, never skip), `ahead_of_node`, `unavailable`, `invalid_response`, `invalid_request`, `rejected` |
+| `ChainSourceError` (`kind`, `retryable`) | `retention_gap` (halt, never skip), `ahead_of_node`, `unavailable`, `invalid_response`, `invalid_request`, `rejected`, `simulation_failed` (balance reads) |
 | `destinationFilter(address)`, `groupDestinations(list)` | the 5-pattern filter per watched destination; 5 destinations per request |
 | `parseCursor`, `endOfLedgerCursor`, `compareCursors` | cursors → `nextLedger` (gap checks) |
 | `withRetry`, `backoffDelay` | exponential backoff with full jitter, Retry-After honoured |
@@ -47,7 +48,7 @@ Stellar codec, routing strategies, versioned event decoders and chain sources.
 ### Test doubles: `@centrava/stellar/testing`
 
 `FakeChain` is an in-memory RPC that follows the observed stellar-rpc rules (10,000-ledger scan
-window, cursor forms, error codes). `FakeChainSource` is the real `RpcEventSource` on top of it.
+window, cursor forms, error codes). `FakeChainSource` is the real `RpcEventSource` on top of it, and `FakeBalanceReader` the real `RpcBalanceReader`.
 Scenarios: `closeLedgers`, `pruneBefore` (retention gap), `resetNetwork`, `failNext(...)`
 (timeout, HTTP 429/503/401, JSON-RPC error), `delayMs`, `lagBy`, `repeatPreviousEventsOnce`,
 `hideEvents`. `fakeTransferEvent` builds real CAP-67 transfer events. Test code only.

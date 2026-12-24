@@ -299,6 +299,7 @@ export interface EventPage {
   | `invalid_response` | an answer that breaks the RPC contract | yes (next RPC) |
   | `invalid_request` | `-32602`/`-32600` refusals, or a request that breaks the limits before sending | no: a bug |
   | `rejected` | HTTP 401/403/404 | no: fix the configuration |
+  | `simulation_failed` | balance reads only (§7): the contract ran and refused; `details.hostError` has the code | no |
 
   Retries use exponential backoff with full jitter (250 ms base, 30 s cap, 5 tries) and rotate
   through the primary and fallback RPC URLs. Errors name an RPC by origin only; the SDK's HTTP
@@ -381,6 +382,12 @@ See [`vault-contract.md`](vault-contract.md). Key integration points:
 
 - Use SAC `balance(id: Address)` via `simulateTransaction` (read-only, no signature, no fee).
   This works for both `C…` and `G…` holders. The response includes `latestLedger`.
+- Implemented (P8-T01) as `createRpcBalanceReader` in `packages/stellar`. The source account of the
+  simulated transaction is a placeholder that does not exist and has no key. Checked on the local
+  network (V86): the balance includes exactly the transactions up to `latestLedger`.
+- A contract that never held the token reads as 0. A token that is not deployed, an account that does
+  not exist or (for issued assets) has no trustline is refused by the contract: the reader throws
+  `simulation_failed`. A failed read is **never** reported as 0, which would look like missing funds.
 - SDK helper caveats (P0): `getSACBalance` accepts only `C…` holders. `getAssetBalance(G…,
   native)` throws in 17.5.0. For `G…` use `getTrustline().balance` (issued assets) or
   `getAccountEntry().balance` (XLM).

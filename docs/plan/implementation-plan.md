@@ -253,7 +253,7 @@ placeholders: their data and pages arrive with P8 (P8-T05), under the same check
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P8-T01 | On-chain balance reader (SAC `balance()` via simulation, returns ledger) | P3 | local-network test |
+| P8-T01 ✅ | On-chain balance reader (SAC `balance()` via simulation, returns ledger) | P3 | local-network test. **Done:** `createRpcBalanceReader(config)` in `packages/stellar` returns the exact balance with the ledger it is true for, using the same checks, retries and fallback RPCs as the event source. A failed read is always an error, never a balance of 0. On the local network, balances read continuously while eight payments arrived each matched the payments up to the ledger named (V86). `FakeBalanceReader` gives P8-T02 the same reader on the in-memory chain, where an event hidden from the indexer still changes the balance |
 | P8-T02 | Reconciliation job (worker): snapshot algorithm (ledger doc §6.2), items, exceptions on discrepancy, set-based reconciled marking | P2-T07, P4, T01 | **injected mismatch** (manually inserted fake posting in a test DB, or an un-indexed outflow) detected with the correct diff |
 | P8-T03 | API: create, list and get runs | T02, P5 | per draft |
 | P8-T04 | Exception lifecycle: dedupe keys, aggregation for floods, status transitions with trail, `exception.opened/resolved` events (transitions, trail and both events delivered early in P5-T11; remaining: flood aggregation, platform notices to affected organizations) | P4, P5-T11 | dust-flood test creates one aggregated exception |

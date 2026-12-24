@@ -57,6 +57,15 @@ export {
 } from "./chain/filters.js";
 export { backoffDelay, type RetryOptions, withRetry } from "./chain/retry.js";
 export {
+  type BalanceRequest,
+  type BalanceRpcEndpoint,
+  type ChainBalance,
+  type ChainBalanceReader,
+  createRpcBalanceReader,
+  RpcBalanceReader,
+  type SimulationRpcClient,
+} from "./chain/rpc-balance-reader.js";
+export {
   type ChainHealth,
   type ChainSource,
   createRpcEventSource,
