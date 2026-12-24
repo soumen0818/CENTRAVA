@@ -3,6 +3,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import { WORKER_ENV, type WorkerEnv } from "./config/env.js";
 import { HealthController } from "./health/health.controller.js";
+import { HousekeepingModule } from "./housekeeping/housekeeping.module.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { MetricsController } from "./metrics/metrics.controller.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
@@ -11,6 +12,8 @@ import { WebhooksModule } from "./webhooks/webhooks.module.js";
 export interface AppModuleOptions {
   /** Run the webhook jobs (needs the database). Off in HTTP-only tests. */
   readonly webhooks?: boolean;
+  /** Run the scheduled housekeeping jobs (pg-boss; needs the database). */
+  readonly housekeeping?: boolean;
 }
 
 @Module({})
@@ -25,6 +28,7 @@ export class AppModule {
           pinoHttp: [httpLoggerOptions({ service: "worker", level: env.LOG_LEVEL }), logDestination()],
         }),
         ...(options.webhooks === true ? [WebhooksModule.register(env, registry)] : []),
+        ...(options.housekeeping === true ? [HousekeepingModule.register(env, registry)] : []),
       ],
       controllers: [HealthController, MetricsController],
       providers: [

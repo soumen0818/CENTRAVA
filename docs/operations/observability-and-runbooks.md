@@ -48,6 +48,7 @@ We do **not** publish these as an SLA (spec §16.4).
 | WebhookFanOutFailures | `sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0` (RB-09) | ticket |
 | WebhookFailureRate | `sum(rate(centrava_webhook_delivery_attempts_total{result!="succeeded"}[15m])) / sum(rate(centrava_webhook_delivery_attempts_total[15m])) > 0.5` for 15 min (all organizations together: one broken receiver alone rarely trips it; RB-10) | ticket |
 | WebhookDispatchFailures | `sum(increase(centrava_webhook_dispatch_claim_failures_total[10m]) + increase(centrava_webhook_delivery_record_failures_total[10m])) > 0` (the worker cannot claim or record deliveries; RB-10) | ticket |
+| HousekeepingFailing | `sum by (job) (increase(centrava_housekeeping_runs_total{result="failed"}[2h])) > 0` and no `completed` run of that job in 3 h (RB-11) | ticket |
 | API5xxRate | > 2 % for 5 min | page |
 | DBConnectionsSaturated | > 85 % of pool for 10 min | ticket |
 | BackupMissing | no successful backup in 26 h | page |
@@ -131,6 +132,15 @@ schedule); `ssrf_blocked` or `dns` across many hosts means DNS trouble near the 
 `timeout` or `connection` everywhere means outbound network trouble. A single organization's
 failures are theirs to fix: they see `webhook_dead_letter` and `webhook_endpoint_disabled`
 exceptions.
+
+### RB-11 Housekeeping jobs failing
+`HousekeepingFailing`: a scheduled clean-up (P6-T07; jobs listed in data-model §4.11) keeps failing.
+Worker logs say `housekeeping job failed; it will be retried` with the job and error. Nothing breaks
+at once: an expired idempotency key is reused by the API anyway, an old excerpt or an ended secret
+overlap is only kept longer, and the auto-disable sweep only stops pausing broken endpoints. Fix the
+cause (usually database reachability or permissions); the next scheduled run catches up, since each
+job does whatever is due. pg-boss's own state is in the `pgboss` schema (`pgboss.job`,
+`pgboss.schedule`).
 
 ## 5. Incident process (lightweight)
 

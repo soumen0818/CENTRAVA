@@ -588,7 +588,7 @@ also allows `environment IS NULL`).
 | reconciliation_items | SELECT | SELECT, INSERT | SELECT |
 | reconciliation_asset_checks | SELECT | SELECT, INSERT | SELECT |
 | api_keys | SELECT except `secret_hash`; INSERT; UPDATE name, last_used_at, revocation | none | SELECT except `secret_hash` |
-| webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (rotation through `rotate_webhook_endpoint_secret()`, which copies the current ciphertext without the API reading it) | SELECT; UPDATE status, updated_at | SELECT except the secret ciphertexts |
+| webhook_endpoints | SELECT except the secret ciphertexts; INSERT; UPDATE (rotation through `rotate_webhook_endpoint_secret()`, which copies the current ciphertext without the API reading it) | SELECT; UPDATE status, updated_at, previous_secret_ciphertext, previous_secret_expires_at (clearing an ended overlap, 0031) | SELECT except the secret ciphertexts |
 | outbox_events | SELECT, INSERT | SELECT, INSERT | SELECT |
 | webhook_fanout_queue | INSERT (only through the trigger on outbox_events) | SELECT, INSERT, **DELETE**; UPDATE created_at (needed only to lock rows, 0028) | SELECT |
 | webhook_deliveries | SELECT; UPDATE status, next_attempt_at (manual retry) | SELECT, INSERT; UPDATE status, attempt_count, next_attempt_at, last_attempt_at, locked_until (lease, 0030) | SELECT |
@@ -614,7 +614,21 @@ granting `centrava_app` UPDATE on `request_fingerprint, method, path, created_at
 
 ### 4.11 Jobs
 
-`pg-boss` creates and owns its own schema (`pgboss`). Our tables never reference it.
+`pg-boss` (the worker's scheduled jobs, P6-T07) keeps its queue in the `pgboss` schema. Migration
+`0031` creates the schema and lets `centrava_system` create objects in it (and only there; it
+cannot create anything in `public`). pg-boss then creates and upgrades its own tables in it when
+the worker starts, so they are owned by `centrava_system`. Our tables never reference it, and the
+schema is not part of the migration snapshots.
+
+| Job (UTC cron) | What it does |
+|---|---|
+| `housekeeping.idempotency-keys` (`7 * * * *`) | deletes idempotency keys past `expires_at` |
+| `housekeeping.webhook-previous-secrets` (`*/10 * * * *`) | destroys `previous_secret_ciphertext` once the rotation overlap ended (UPDATE granted in 0031) |
+| `housekeeping.webhook-auto-disable` (`37 * * * *`) | disables endpoints failing every attempt for 5 days (webhooks.md §5) |
+| `housekeeping.webhook-excerpts` (`17 3 * * *`) | nulls `response_body_excerpt` of attempts older than 90 days |
+
+Each job is idempotent ("change what is still due"), runs once per occurrence however many workers
+run, is retried after a failure, and works in batches of 1,000 rows in short transactions.
 
 ## 5. TypeID prefixes
 
@@ -636,8 +650,9 @@ granting `centrava_app` UPDATE on `request_fingerprint, method, path, created_at
 | Data | Retention |
 |---|---|
 | Ledger, deposits, outflows, chain_events, audit_logs, reconciliation | indefinite (financial records) |
-| webhook_attempts response excerpts | 90 days, then excerpt nulled |
-| idempotency_keys | 24 h |
+| webhook_attempts response excerpts | 90 days, then excerpt nulled (daily job, §4.11) |
+| previous webhook signing secret (after a rotation) | until the overlap ends (≤ 24 h), then the ciphertext is destroyed within 10 minutes |
+| idempotency_keys | 24 h (deleted by an hourly job; the API reuses an expired key meanwhile) |
 | webhook_fanout_queue | until fanned out (seconds) |
 | sessions | 7 days idle, 30 days at most (trigger); expired rows are removed by Better Auth when read |
 | Testnet epochs | kept, marked as archived epoch |

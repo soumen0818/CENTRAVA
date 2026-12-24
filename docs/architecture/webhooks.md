@@ -198,7 +198,11 @@ A dead delivery opens `webhook_dead_letter` (warning; one open exception per end
 letters update its details). Exception details hold the endpoint, delivery and event IDs, the
 URL's **host only**, the attempt count and the last status or error. An auto-disabled endpoint's
 other deliveries wait, unsent, until someone enables it again (`PATCH … status: enabled`). The
-5-day auto-disable sweep is part of housekeeping (P6-T07).
+**Auto-disable sweep (P6-T07).** An hourly job disables an `enabled` endpoint whose attempts have
+all failed since a first failure at least 5 days ago (no `2xx` since), while it is still being tried
+(an attempt in the last day). It opens `webhook_endpoint_disabled` (details: `reason:
+"failing_for_days"`, `failing_since`, the failed attempt count, the host), announced as
+`exception.opened`. Its deliveries are kept and resume once someone enables it again.
 
 Manual actions (permission `webhooks:write`): retry one delivery, retry all failed deliveries for
 an endpoint in a time range, and send a test event (`ping`).

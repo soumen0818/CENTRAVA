@@ -91,6 +91,14 @@ export {
   setExceptionStatus,
 } from "./exceptions.js";
 export {
+  AUTO_DISABLE_AFTER_DAYS,
+  autoDisableFailingEndpoints,
+  clearExpiredPreviousSecrets,
+  deleteExpiredIdempotencyKeys,
+  EXCERPT_RETENTION_DAYS,
+  pruneWebhookAttemptExcerpts,
+} from "./housekeeping.js";
+export {
   claimIdempotencyKey,
   completeIdempotencyKey,
   type IdempotencyClaim,
