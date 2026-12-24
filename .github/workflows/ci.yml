@@ -80,7 +80,7 @@ jobs:
           done
           docker logs --tail 100 stellar
           exit 1
-      - name: Deploy the vault, pay W addresses, decode the events, then run the indexer end to end
+      - name: Deploy the vault, pay W addresses, decode the events, then run the indexer and worker end to end (deposits to signed webhooks)
         run: pnpm test:chain
       - name: Network logs (on failure)
         if: failure()

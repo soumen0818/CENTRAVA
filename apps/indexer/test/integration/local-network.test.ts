@@ -1,21 +1,27 @@
-// End to end on a real local Stellar network (plan P4-T11): the built indexer runs as its own
-// process against a throwaway PostgreSQL and the quickstart RPC, exactly as deployed.
+// End to end on a real local Stellar network (plans P4-T11 and P6-T08): the built indexer and the
+// built worker run as their own processes against a throwaway PostgreSQL and the quickstart RPC,
+// exactly as deployed.
 //
-//   deploy the vault (the real `stellar:deploy-vault` CLI) → register it with two customers →
-//   start `node dist/main.js` → customers pay SAC transfers to their W addresses → each is a
-//   credited deposit within 10 s → an unknown W address and the plain C address are unmatched →
-//   the operator withdraws → an outflow with its ledger entry within 10 s → the ledger equals the
-//   vault's on-chain balance → SIGTERM releases everything and exits cleanly.
+//   deploy the vault (the real `stellar:deploy-vault` CLI) → register it with two customers and a
+//   webhook endpoint (a test HTTP server on 127.0.0.1) → start the indexer and the worker →
+//   customers pay SAC transfers to their W addresses → each is a credited deposit within 10 s → an
+//   unknown W address and the plain C address are unmatched → the operator withdraws → an outflow
+//   with its ledger entry within 10 s → the ledger equals the vault's on-chain balance → every event
+//   reaches the endpoint, and its signature verifies with the Standard Webhooks reference library
+//   (`standardwebhooks`) → SIGTERM stops both processes cleanly.
 //
 // Needs the local network (`pnpm dev:infra`), Docker, stellar-cli and the release Wasm. Run with
 // `pnpm test:chain` (CI job "Chain integration (local network)"). Play money only.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer as createHttpServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { toPublicId, type Uuid } from "@centrava/core";
 import { STELLAR_PASSPHRASES } from "@centrava/core/env";
+import { createSecretBox, generateWebhookSecret } from "@centrava/core/webhooks";
 import { runMigrations, seedDemo } from "@centrava/db";
 import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
 import { muxedContractStrategy, randomRoutingId } from "@centrava/stellar";
@@ -31,6 +37,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import pg from "pg";
+import { Webhook } from "standardwebhooks";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const run = promisify(execFile);
@@ -59,6 +66,22 @@ let vault = "";
 let indexer: ChildProcess;
 let indexerUrl = "";
 const logs: string[] = [];
+
+// The business's webhook receiver and the worker that sends to it (P6-T08).
+const endpointId = "01a2a300-0000-7000-8000-0000000e2e21";
+/** A test-only key for sealing the endpoint secret (the worker gets the same one). */
+const WEBHOOK_KEK = "e2e-test-only-kek-0123456789abcdef0123456789";
+const webhookSecret = generateWebhookSecret();
+interface ReceivedWebhook {
+  readonly headers: IncomingHttpHeaders;
+  readonly body: string;
+  readonly receivedAt: number;
+}
+const received: ReceivedWebhook[] = [];
+let receiver: Server;
+let worker: ChildProcess;
+let workerUrl = "";
+const workerLogs: string[] = [];
 
 // ---------------------------------------------------------------- chain helpers
 
@@ -129,7 +152,8 @@ async function waitFor<T>(what: string, check: () => Promise<T | undefined>, tim
     if (value !== undefined) return { value, ms: Date.now() - started };
     if (Date.now() - started > timeoutMs) {
       throw new Error(
-        `timed out after ${timeoutMs} ms waiting for ${what}\n--- indexer log ---\n${logs.slice(-40).join("")}`,
+        `timed out after ${timeoutMs} ms waiting for ${what}\n--- indexer log ---\n${logs.slice(-40).join("")}` +
+          `\n--- worker log ---\n${workerLogs.slice(-40).join("")}`,
       );
     }
     await sleep(200);
@@ -237,6 +261,58 @@ beforeAll(async () => {
     );
   }
 
+  // The business's webhook endpoint: a test HTTP server, registered (created before any payment, so
+  // it receives every event) with its secret sealed the way the API stores it.
+  receiver = createHttpServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      received.push({ headers: request.headers, body: Buffer.concat(chunks).toString("utf8"), receivedAt: Date.now() });
+      response.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((done) => receiver.listen(0, "127.0.0.1", done));
+  const receiverAddress = receiver.address();
+  if (receiverAddress === null || typeof receiverAddress === "string") throw new Error("no receiver port");
+  await admin.query(
+    `insert into webhook_endpoints (id, org_id, environment, url, event_types, secret_ciphertext, created_by)
+     values ($1, $2, 'testnet', $3, '{}', $4, $5)`,
+    [
+      endpointId,
+      orgId,
+      `http://127.0.0.1:${receiverAddress.port}/webhooks/centrava`,
+      createSecretBox(WEBHOOK_KEK).seal(webhookSecret, { orgId, environment: "testnet", endpointId }),
+      orgId,
+    ],
+  );
+
+  // The worker, as deployed. NODE_ENV=development only because the receiver is plain http on
+  // 127.0.0.1, which ALLOW_HTTP_WEBHOOKS allows for testnet endpoints and production refuses.
+  const workerPort = await freePort();
+  workerUrl = `http://127.0.0.1:${workerPort}`;
+  worker = spawn("node", [resolve(repoRoot, "apps/worker/dist/main.js")], {
+    env: {
+      PATH: process.env["PATH"],
+      NODE_ENV: "development",
+      LOG_LEVEL: "info",
+      WORKER_PORT: String(workerPort),
+      DATABASE_URL_SYSTEM: database.urls.system,
+      WEBHOOK_SECRET_KEK: WEBHOOK_KEK,
+      ALLOW_HTTP_WEBHOOKS: "true",
+      STELLAR_NETWORK: "local",
+      STELLAR_RPC_URLS: RPC_URL,
+      STELLAR_NETWORK_PASSPHRASE: PASSPHRASE,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  worker.stdout?.on("data", (chunk: Buffer) => workerLogs.push(chunk.toString()));
+  worker.stderr?.on("data", (chunk: Buffer) => workerLogs.push(chunk.toString()));
+  await waitFor(
+    "the worker to be ready",
+    async () => ((await fetch(`${workerUrl}/readyz`).catch(() => undefined))?.status === 200 ? true : undefined),
+    60_000,
+  );
+
   // The indexer, as deployed: the built app in its own process.
   const port = await freePort();
   indexerUrl = `http://127.0.0.1:${port}`;
@@ -272,6 +348,10 @@ afterAll(async () => {
   if (indexer !== undefined && indexer.exitCode === null) {
     indexer.kill("SIGKILL");
   }
+  if (worker !== undefined && worker.exitCode === null) {
+    worker.kill("SIGKILL");
+  }
+  if (receiver !== undefined) await new Promise((done) => receiver.close(done));
   await admin?.end();
   await database?.stop();
   if (configHome !== "") await rm(configHome, { recursive: true, force: true });
@@ -279,7 +359,7 @@ afterAll(async () => {
 
 // ---------------------------------------------------------------- the end-to-end checks
 
-describe("indexer end to end on the local network (P4-T11)", () => {
+describe("end to end on the local network (P4-T11, P6-T08)", () => {
   it("credits each customer's W-address payment within 10 s", async () => {
     for (const customer of customers) {
       const { encodedAddress } = muxedContractStrategy.encode(
@@ -390,12 +470,102 @@ describe("indexer end to end on the local network (P4-T11)", () => {
     expect(failed?.n).toBe(0);
   });
 
+  it("delivers every event to the business's endpoint, signed: the reference library verifies each", async () => {
+    const { value: events } = await waitFor(
+      "the outbox events",
+      async () => {
+        const result = await admin.query<{ id: string; type: string; created_at: Date }>(
+          "select id, type, created_at from outbox_events where org_id = $1 order by id",
+          [orgId],
+        );
+        return result.rowCount === 7 ? result.rows : undefined;
+      },
+      CREDIT_WITHIN_MS,
+    );
+    await waitFor(
+      "a webhook for every event",
+      async () => (received.length >= events.length ? true : undefined),
+      30_000,
+    );
+
+    // The reference implementation of Standard Webhooks checks each signature and timestamp.
+    const reference = new Webhook(webhookSecret);
+    const verified = received.map((webhook) => {
+      const headers = Object.fromEntries(
+        ["webhook-id", "webhook-timestamp", "webhook-signature"].map((name) => [name, String(webhook.headers[name])]),
+      );
+      const payload = reference.verify(webhook.body, headers) as {
+        id: string;
+        type: string;
+        data: { object: unknown };
+      };
+      expect(payload.id).toBe(headers["webhook-id"]);
+      expect(webhook.headers["content-type"]).toBe("application/json");
+      expect(webhook.headers["user-agent"]).toBe("Centrava-Webhooks/1.0");
+      return payload;
+    });
+    // Exactly one webhook per event, each the event itself.
+    expect(verified.map((payload) => payload.id).sort()).toEqual(
+      events.map((event) => toPublicId("evt", event.id as Uuid)).sort(),
+    );
+    const byType = (type: string) => verified.filter((payload) => payload.type === type);
+    expect(byType("deposit.credited")).toHaveLength(2);
+    expect(byType("deposit.unmatched")).toHaveLength(2);
+    expect(byType("exception.opened")).toHaveLength(2);
+    expect(byType("outflow.detected")).toHaveLength(1);
+    expect(
+      byType("deposit.credited")
+        .map((payload) => (payload.data.object as { amount: string }).amount)
+        .sort(),
+    ).toEqual(customers.map((customer) => customer.amount.toString()).sort());
+    // A tampered body is refused by the same library.
+    const first = received[0];
+    if (first === undefined) throw new Error("no webhook");
+    expect(() =>
+      reference.verify(first.body.replace('"object"', '"0bject"'), {
+        "webhook-id": String(first.headers["webhook-id"]),
+        "webhook-timestamp": String(first.headers["webhook-timestamp"]),
+        "webhook-signature": String(first.headers["webhook-signature"]),
+      }),
+    ).toThrow();
+
+    // From the event's commit (outbox_events.created_at) to the request reaching the receiver.
+    const createdAt = new Map<string, number>(
+      events.map((event) => [toPublicId("evt", event.id as Uuid), event.created_at.getTime()]),
+    );
+    const delays = received.map(
+      (webhook) => webhook.receivedAt - (createdAt.get(String(webhook.headers["webhook-id"])) ?? 0),
+    );
+    report(`all ${events.length} webhooks received and verified; slowest ${Math.max(...delays)} ms after its event`);
+
+    const deliveries = await admin.query<{ status: string; attempts: number; n: number }>(
+      `select status, attempt_count as attempts, count(*)::int as n from webhook_deliveries
+        where endpoint_id = $1 group by status, attempt_count`,
+      [endpointId],
+    );
+    expect(deliveries.rows).toEqual([{ status: "succeeded", attempts: 1, n: 7 }]);
+  });
+
   it("reports it in metrics and readiness, and shuts down cleanly on SIGTERM", async () => {
     const metrics = await (await fetch(`${indexerUrl}/metrics`)).text();
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="attributed"[^}]*\} 2\b/);
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="unmatched"[^}]*\} 2\b/);
     expect(metrics).toMatch(/centrava_indexer_leases_held\{[^}]*lease="processor"[^}]*\} 1\b/);
     expect((await fetch(`${indexerUrl}/readyz`)).status).toBe(200);
+
+    // The worker counted its deliveries and stops cleanly; first, so that its short-lived
+    // transaction locks cannot show up in the advisory-lock check below.
+    const workerMetrics = await (await fetch(`${workerUrl}/metrics`)).text();
+    expect(workerMetrics).toMatch(/centrava_webhook_delivery_attempts_total\{[^}]*result="succeeded"[^}]*\} 7\b/);
+    const workerExited = new Promise<string>((done) =>
+      worker.once("exit", (code, signal) => done(signal ?? `code ${code}`)),
+    );
+    worker.kill("SIGTERM");
+    expect(await Promise.race([workerExited, sleep(15_000).then(() => "still running after 15 s")])).toMatch(
+      /^(SIGTERM|code 0)$/,
+    );
+    expect(workerLogs.join("")).not.toMatch(/"level":"(error|fatal)"/);
+    expect(workerLogs.join("")).not.toContain(webhookSecret);
 
     // NestJS runs its shutdown hooks, then re-raises the signal: the exit is "by SIGTERM", after a
     // clean shutdown that the log records.

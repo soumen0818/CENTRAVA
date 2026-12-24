@@ -38,7 +38,7 @@
     "contracts:test": "scripts/contracts.sh test",
     "contracts:lint": "scripts/contracts.sh lint",
     "stellar:deploy-vault": "turbo run build --filter=@centrava/stellar --output-logs=errors-only && pnpm --filter @centrava/stellar deploy-vault",
-    "test:chain": "scripts/contracts.sh build && turbo run build --filter=@centrava/stellar --filter=@centrava/indexer --output-logs=errors-only && pnpm --filter @centrava/stellar test:chain && pnpm --filter @centrava/indexer test:chain",
+    "test:chain": "scripts/contracts.sh build && turbo run build --filter=@centrava/stellar --filter=@centrava/indexer --filter=@centrava/worker --output-logs=errors-only && pnpm --filter @centrava/stellar test:chain && pnpm --filter @centrava/indexer test:chain",
     "stellar:pack": "pnpm --filter @centrava/stellar pack:publish"
   },
   "devDependencies": {

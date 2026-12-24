@@ -232,6 +232,12 @@ Deleting an endpoint sets its status to `archived` instead of removing the row: 
 and attempts stay in the delivery log, and no new deliveries are created for it. An archived
 endpoint cannot be re-enabled; create a new one instead.
 
+**Tested end to end (P6-T08).** On a real local Stellar network, the built indexer and worker run
+as separate processes: customer payments to W addresses, an unmatched payment and a vault
+withdrawal each reach a test HTTP server as a signed webhook, verified by the Standard Webhooks
+reference library (`standardwebhooks`), once per event (CI job "Chain integration (local
+network)").
+
 ## 6. SSRF protection (mandatory)
 
 User-supplied URLs let an attacker try to make *our* servers call internal services. Controls:
