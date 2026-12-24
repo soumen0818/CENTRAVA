@@ -296,8 +296,10 @@ describe("reconciliation", () => {
     const runs = [runRow(A), runRow(A)] as const;
     const matched = itemRow(A, runs[0].id);
     // The chain shows 50 less than the ledger expects.
-    const missing = itemRow(A, runs[1].id, { onchainBalance: rawAmount(70n) });
+    const exception = exceptionRow(A, { type: "reconciliation_discrepancy", dedupeKey: `test:${newUuid()}` });
+    const missing = itemRow(A, runs[1].id, { onchainBalance: rawAmount(70n), exceptionId: exception.id });
     await system.systemTx(async (tx) => {
+      await tx.insert(exceptions).values(exception);
       await tx.insert(reconciliationRuns).values([...runs]);
       await tx.insert(reconciliationItems).values([matched, missing]);
     });
@@ -311,8 +313,10 @@ describe("reconciliation", () => {
     const run = runRow(A);
     const other = runRow(A);
     const holds = assetCheckRow(A, run.id);
-    const broken = assetCheckRow(A, other.id, { suspenseTotal: rawAmount(-41n) });
+    const exception = exceptionRow(A, { type: "reconciliation_discrepancy", dedupeKey: `test:${newUuid()}` });
+    const broken = assetCheckRow(A, other.id, { suspenseTotal: rawAmount(-41n), exceptionId: exception.id });
     await system.systemTx(async (tx) => {
+      await tx.insert(exceptions).values(exception);
       await tx.insert(reconciliationRuns).values([run, other]);
       await tx.insert(reconciliationAssetChecks).values([holds, broken]);
     });
@@ -345,6 +349,39 @@ describe("reconciliation", () => {
       ),
       DENIED,
       /permission denied/,
+    );
+  });
+
+  it("a result that differs names its exception, and one that matches has none", async () => {
+    const run = runRow(A);
+    const [exception, foreign] = [exceptionRow(A), exceptionRow(B)];
+    await system.systemTx(async (tx) => {
+      await tx.insert(reconciliationRuns).values(run);
+      await tx.insert(exceptions).values([exception, foreign]);
+    });
+    const differs = { onchainBalance: rawAmount(70n) };
+    const broken = { suspenseTotal: rawAmount(-41n) };
+    for (const [row, constraint] of [
+      [itemRow(A, run.id, differs), /reconciliation_items_exception_check/],
+      [itemRow(A, run.id, { exceptionId: exception.id }), /reconciliation_items_exception_check/],
+    ] as const) {
+      await expectPgError(
+        system.systemTx((tx) => tx.insert(reconciliationItems).values(row)),
+        CHECK,
+        constraint,
+      );
+    }
+    await expectPgError(
+      system.systemTx((tx) => tx.insert(reconciliationAssetChecks).values(assetCheckRow(A, run.id, broken))),
+      CHECK,
+      /reconciliation_asset_checks_exception_check/,
+    );
+    await expectPgError(
+      system.systemTx((tx) =>
+        tx.insert(reconciliationItems).values(itemRow(A, run.id, { ...differs, exceptionId: foreign.id })),
+      ),
+      FOREIGN_KEY,
+      /reconciliation_items_exception_fk/,
     );
   });
 
@@ -390,6 +427,18 @@ describe("reconciliation", () => {
     ["finished while running", { finishedAt: new Date() }, /finished_check/],
     ["matched without a snapshot ledger", { status: "matched", finishedAt: new Date() }, /finished_check/],
     ["a person without an ID", { requestedByType: "user" }, /requested_by_check/],
+    ["failed without a reason", { status: "failed", finishedAt: new Date() }, /status_reason_check/],
+    ["a reason while running", { statusReason: "indexer_behind" }, /status_reason_check/],
+    [
+      "an unknown reason",
+      { status: "failed", finishedAt: new Date(), statusReason: "because" as never },
+      /status_reason_check/,
+    ],
+    [
+      "a lease after the end",
+      { status: "failed", finishedAt: new Date(), statusReason: "internal_error", leaseExpiresAt: new Date() },
+      /lease_check/,
+    ],
   ])("runs reject %s", async (_name, overrides, constraint) => {
     await expectPgError(
       system.systemTx((tx) => tx.insert(reconciliationRuns).values(runRow(A, overrides))),
@@ -403,7 +452,9 @@ describe("reconciliation", () => {
     await system.systemTx((tx) => tx.insert(reconciliationRuns).values(run));
     await expectPgError(
       system.systemTx((tx) =>
-        tx.insert(reconciliationItems).values(itemRow(A, run.id, { onchainBalance: rawAmount(-1n) })),
+        tx
+          .insert(reconciliationItems)
+          .values(itemRow(A, run.id, { onchainBalance: rawAmount(-1n), ledgerVaultBalance: rawAmount(-1n) })),
       ),
       CHECK,
       /onchain_check/,

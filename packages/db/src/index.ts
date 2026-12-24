@@ -238,6 +238,21 @@ export {
   requestReplay,
   runPendingReplays,
 } from "./processor/replay.js";
+export {
+  type ClaimedRun,
+  claimReconciliationRun,
+  completeReconciliationRun,
+  endReconciliationRun,
+  insertReconciliationRun,
+  loadReconciliationTargets,
+  type ReconciliationCompletion,
+  type ReconciliationReading,
+  type ReconciliationScope,
+  type ReconciliationStatusReason,
+  type ReconciliationTarget,
+  releaseReconciliationRun,
+  renewReconciliationRun,
+} from "./reconciliation.js";
 export * as schema from "./schema/index.js";
 export { DEMO_ORGANIZATION, SeedError, type SeedResult, seedDemo } from "./seed.js";
 export {

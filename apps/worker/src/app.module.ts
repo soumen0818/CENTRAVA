@@ -7,6 +7,7 @@ import { HousekeepingModule } from "./housekeeping/housekeeping.module.js";
 import { ShutdownRegistry } from "./lifecycle/shutdown-registry.js";
 import { MetricsController } from "./metrics/metrics.controller.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
+import { ReconciliationModule } from "./reconciliation/reconciliation.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
 
 export interface AppModuleOptions {
@@ -14,6 +15,8 @@ export interface AppModuleOptions {
   readonly webhooks?: boolean;
   /** Run the scheduled housekeeping jobs (pg-boss; needs the database). */
   readonly housekeeping?: boolean;
+  /** Execute reconciliation runs (needs the database; reads balances from the RPC). */
+  readonly reconciliation?: boolean;
 }
 
 @Module({})
@@ -29,6 +32,7 @@ export class AppModule {
         }),
         ...(options.webhooks === true ? [WebhooksModule.register(env, registry)] : []),
         ...(options.housekeeping === true ? [HousekeepingModule.register(env, registry)] : []),
+        ...(options.reconciliation === true ? [ReconciliationModule.register(env, registry)] : []),
       ],
       controllers: [HealthController, MetricsController],
       providers: [

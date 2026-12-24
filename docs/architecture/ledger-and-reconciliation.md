@@ -139,28 +139,63 @@ in P2-T07).
 
 ### 6.2 Algorithm (snapshot consistency)
 
+Built in P8-T02: `apps/worker/src/reconciliation` runs the steps, `packages/db/src/reconciliation.ts`
+does the database work and `reconcile()` in `packages/ledger` decides.
+
 ```
-1. read on-chain balance B via SAC.balance(D) simulation → returns latestLedger L
-2. wait until indexer processed_ledger(network) ≥ L     (timeout → run status 'incomplete')
-3. ledger side: Lv = balance(vault_holdings(D,A), ≤ L), plus components for R2/R3
-4. persist reconciliation_items: {D, A, L, onchain=B, ledger=Lv, diff=B−Lv, status}
-   and, per asset, the account totals for R2 and the R3 flags
-5. diff ≠ 0 or R2 fails → status 'discrepancy' + exception(reconciliation_discrepancy, linked item)
-6. mark deposits/outflows with ledger_seq ≤ L in a 'matched' item as reconciled (set-based update)
+1. for each (D, A) in scope: read B via SAC.balance(D) simulation → B is true for exactly ledger L(D,A)
+      any balance unreadable → run 'failed' (balance_unreadable); never a balance of 0
+2. wait until, for every D, the indexer has stored everything up to L (its watch is caught up and its
+   stream's cursor_ledger ≥ L) and no event of the network up to the highest L is still pending
+      not within 2 minutes → 'incomplete' (indexer_behind); halted before L → at once (indexer_halted)
+3. in ONE database transaction (REPEATABLE READ: every number comes from the same moment):
+   a. check step 2 again, inside the transaction
+   b. ledger side: Lv = balance(vault_holdings(D,A), ≤ L(D,A)); account totals per asset for R2, R3
+   c. diff ≠ 0, or R2 fails → exception(reconciliation_discrepancy, critical)
+   d. store reconciliation_items {D, A, L, onchain=B, ledger=Lv, diff=B−Lv, exception} and, per
+      asset, reconciliation_asset_checks (the totals and the R3 flags)
+   e. mark deposits and outflows (set-based), finish the run, store the reconciliation.completed event
 ```
 
 Tolerance is **zero**: integer units must match exactly.
+
+- **Each balance has its own ledger.** Several balances cannot be read at one ledger, so each item is
+  compared at the ledger of its own reading. The run's `snapshot_ledger` is the highest of them, and
+  R2 is checked there.
+- **What is compared:** the assets a destination accepts, and assets it no longer accepts but has ledger
+  accounts for (the tokens may still be there). Nothing in scope → `failed` (`nothing_to_reconcile`).
+- **Marks.** A matched item marks every deposit and outflow of that destination and asset with
+  `ledger_seq ≤ L` as `reconciled`. A discrepancy marks only those still `unreconciled`: what an
+  earlier run matched stays reconciled, so the `discrepancy` records are the ones to look at first. A
+  later match turns them into `reconciled`. When R2 fails for an asset, nothing of it is marked
+  `reconciled`.
+- **Exceptions.** One open exception per destination and asset, and one per asset for R2: a repeated
+  run updates its numbers instead of opening another. It is not resolved automatically when a later
+  run matches; a person closes it with a note. The database refuses a result that differs without its
+  exception.
 
 ### 6.3 Runs
 
 - `reconciliation_runs`: id, org, environment, scope (destinations, assets), requested_by
   (user or `system`), snapshot_ledger, status (`running`, `matched`, `discrepancy`,
-  `incomplete`, `failed`), started/finished timestamps.
+  `incomplete`, `failed`), status_reason, started/finished timestamps.
+- A run without a result says why in `status_reason`: `indexer_behind`, `indexer_halted`
+  (incomplete); `balance_unreadable`, `nothing_to_reconcile`, `internal_error` (failed). It compared
+  nothing, and must never be shown as "matched" or as a discrepancy.
+- **The run row is the job.** A worker claims a `running` run with `SKIP LOCKED` and a 60-second lease
+  that it keeps renewing. If the worker dies, another takes over when the lease expires. `attempts`
+  counts the claims and is the fence: only the latest claim can change the run. After five attempts
+  the run ends as `failed` (`internal_error`).
 - Manual trigger in MVP (FR-REC-1). Scheduled hourly in Beta (FR-REC-5).
 - Runs and items are immutable once finished. Investigation happens on the linked exception.
 
 ### 6.4 Known limitations to communicate in the UI
 
+- **Tokens a vault held before it was registered** are not in the ledger, because Centrava records from
+  `watch_from_ledger` on and has no opening-balance entry. Such a vault shows a constant difference
+  (chain > ledger). Register a new, empty vault, as the guides do; the exception's details name the
+  ledger that recording started at (`recordedFromLedger`). An audited opening-balance entry is an open
+  decision.
 - XLM held by a **G-account** destination is also reduced by transaction fees (CAP-67 `fee`
   events). For M/memo strategies (Beta), fee events from the destination account MUST be indexed
   and posted (`fees_paid`), or R1 fails for native XLM. Vault contracts do not pay fees, so the

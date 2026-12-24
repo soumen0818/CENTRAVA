@@ -905,3 +905,25 @@ It costs nothing and needs no key, so it fits our rule of never holding keys.
 **A failed question is not a zero:** if the node cannot answer, we report an error. Showing 0 would look
 like the money is gone.
 **In our code:** `packages/stellar/src/chain/rpc-balance-reader.ts`.
+
+### The reconciliation job
+**What:** a background job that compares each vault's real balance with our ledger and writes down the
+result.
+**Analogy:** an accountant who counts the cash drawer. They wait until every receipt of the day is in
+the book, then compare the drawer with the book. If they differ, they do not change the book. They
+write a report with the exact difference.
+**Why it waits:** the balance may already include a payment that our indexer has not read yet. Comparing
+too early would raise a false alarm.
+**"I could not check" is its own answer:** if the network does not answer or the indexer is behind, the
+run ends as `incomplete` or `failed` with a reason. It never says "matched" without having compared.
+**What it catches:** a posting for money that never arrived, or a withdrawal that the node forgot to tell
+us about. Each side looks healthy alone; only the comparison shows the problem.
+
+### Lease and fence (when a worker dies halfway)
+**What:** a worker that takes a job gets a *lease*: "mine for 60 seconds", renewed while it works. If it
+dies, the lease runs out and another worker takes the job.
+**Analogy:** a library book with a due date. If you do not renew it, someone else may borrow it.
+**Why a fence too:** a worker can be frozen, not dead, and wake up after its job was given away. Each claim
+gets a higher number, and the database accepts a result only from the highest one, so the late worker
+cannot write anything.
+**In our code:** `packages/db/src/reconciliation.ts` (`attempts` is the fence).

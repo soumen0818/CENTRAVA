@@ -99,7 +99,25 @@ export const exceptionEvents = pgTable(
   ],
 );
 
-/** One reconciliation: on-chain balances against the ledger at one ledger. Frozen once finished. */
+/** Why a run ended without a result. */
+export const RECONCILIATION_STATUS_REASONS = [
+  /** incomplete: the indexer did not reach the snapshot ledger in time. */
+  "indexer_behind",
+  /** incomplete: the indexer is halted before the snapshot ledger; an operator must act. */
+  "indexer_halted",
+  /** failed: a balance could not be read from the network. */
+  "balance_unreadable",
+  /** failed: the scope names no destination and asset. */
+  "nothing_to_reconcile",
+  /** failed: it stopped unexpectedly, several times. */
+  "internal_error",
+] as const;
+export type ReconciliationStatusReason = (typeof RECONCILIATION_STATUS_REASONS)[number];
+
+/**
+ * One reconciliation: on-chain balances against the ledger. Frozen once finished. A running row is
+ * also the worker's job: claimed with a lease, so a run whose worker died is taken over.
+ */
 export const reconciliationRuns = pgTable(
   "reconciliation_runs",
   {
@@ -109,8 +127,14 @@ export const reconciliationRuns = pgTable(
     requestedBy: uuid("requested_by"),
     /** Destination and asset IDs the run covers. */
     scope: jsonObject("scope"),
+    /** The highest ledger a balance was read at; each item has its own. */
     snapshotLedger: integer("snapshot_ledger"),
     status: reconciliationRunStatus("status").notNull().default("running"),
+    statusReason: text("status_reason").$type<ReconciliationStatusReason>(),
+    /** How often a worker claimed it. Also the fence: only the latest claim may finish the run. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Until when the claim holds; null when nobody works on it. */
+    leaseExpiresAt: timestamptz("lease_expires_at"),
     startedAt: timestamptz("started_at").notNull().defaultNow(),
     finishedAt: timestamptz("finished_at"),
   },
@@ -129,6 +153,19 @@ export const reconciliationRuns = pgTable(
       sql`(${t.status} = 'running') = (${t.finishedAt} IS NULL)
         AND (${t.status} IN ('running', 'failed', 'incomplete') OR ${t.snapshotLedger} IS NOT NULL)`,
     ),
+    check(
+      "reconciliation_runs_status_reason_check",
+      sql`(${t.status} IN ('incomplete', 'failed')) = (${t.statusReason} IS NOT NULL)
+        AND (${t.statusReason} IS NULL OR ${t.statusReason} IN (${sql.raw(
+          RECONCILIATION_STATUS_REASONS.map((reason) => `'${reason}'`).join(", "),
+        )}))`,
+    ),
+    check(
+      "reconciliation_runs_lease_check",
+      sql`${t.attempts} >= 0 AND (${t.leaseExpiresAt} IS NULL OR ${t.status} = 'running')`,
+    ),
+    // The worker's queue.
+    index("reconciliation_runs_queue_idx").on(t.environment, t.id).where(sql`${t.status} = 'running'`),
   ],
 );
 
@@ -162,6 +199,8 @@ export const reconciliationItems = pgTable(
           THEN 'matched'::public.reconciliation_item_status
           ELSE 'discrepancy'::public.reconciliation_item_status END`,
       ),
+    /** The exception that tells people about a discrepancy; null exactly when the item matches. */
+    exceptionId: uuid("exception_id"),
   },
   (t) => [
     foreignKey({
@@ -184,6 +223,16 @@ export const reconciliationItems = pgTable(
     index("reconciliation_items_tenant_idx").on(t.orgId, t.environment, t.id),
     check("reconciliation_items_snapshot_check", sql`${t.snapshotLedger} >= 1`),
     check("reconciliation_items_onchain_check", sql`${t.onchainBalance} >= 0`),
+    foreignKey({
+      name: "reconciliation_items_exception_fk",
+      columns: [t.orgId, t.environment, t.exceptionId],
+      foreignColumns: [exceptions.orgId, exceptions.environment, exceptions.id],
+    }),
+    // A discrepancy cannot be stored without its exception (FR-REC-3).
+    check(
+      "reconciliation_items_exception_check",
+      sql`(${t.exceptionId} IS NULL) = (${t.onchainBalance} = ${t.ledgerVaultBalance})`,
+    ),
   ],
 );
 
@@ -222,6 +271,8 @@ export const reconciliationAssetChecks = pgTable(
       ),
     /** customer_debit_balance, suspense_aged, unclassified_outflow_aged (R3; they do not change the status). */
     sanityFlags: text("sanity_flags").array().notNull().default(sql`'{}'::text[]`),
+    /** The exception for a broken identity; null exactly when it holds. */
+    exceptionId: uuid("exception_id"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -234,5 +285,11 @@ export const reconciliationAssetChecks = pgTable(
     unique("reconciliation_asset_checks_scope_unique").on(t.runId, t.assetId),
     index("reconciliation_asset_checks_tenant_idx").on(t.orgId, t.environment, t.id),
     check("reconciliation_asset_checks_snapshot_check", sql`${t.snapshotLedger} >= 1`),
+    foreignKey({
+      name: "reconciliation_asset_checks_exception_fk",
+      columns: [t.orgId, t.environment, t.exceptionId],
+      foreignColumns: [exceptions.orgId, exceptions.environment, exceptions.id],
+    }),
+    check("reconciliation_asset_checks_exception_check", sql`(${t.exceptionId} IS NULL) = ${t.identityOk}`),
   ],
 );

@@ -63,11 +63,16 @@ domain change (TX2 or API) ──same transaction──▶ outbox_events (evt_�
 | `deposit.attributed` | unmatched deposit manually attributed (suspense → customer) | Beta |
 | `outflow.detected` | outbound transfer from a destination | ✅ |
 | `outflow.classified` | outflow classified by the business | Beta |
-| `reconciliation.completed` | run finished (`matched` / `discrepancy` / `incomplete`) | ✅ |
+| `reconciliation.completed` | run finished (`matched` / `discrepancy` / `incomplete` / `failed`) | ✅ |
 | `exception.opened` | a new exception (any type) | ✅ |
 | `exception.resolved` | exception resolved or dismissed | ✅ |
 | `destination.status_changed` | indexer halted or resumed for a destination's network | Beta |
 | `webhook.ping` | test sent from an endpoint (`POST /v1/webhook-endpoints/{id}/test`); delivered to that endpoint only, whatever its `event_types`; not in the event log | ✅ |
+
+`reconciliation.completed` carries the run without its items, because a run can cover many
+destinations and a payload is at most 64 KB: `id`, `status`, `status_reason`, `snapshot_ledger`,
+`summary` (`items`, `matched`, `discrepancies`) and the timestamps. `incomplete` and `failed` mean that
+nothing was compared; `status_reason` says why. Each discrepancy also has its `exception.opened`.
 
 `exception.opened` and `exception.resolved` carry the Exception object of `GET /v1/exceptions/{id}`
 (without the `expand[]=trail` expansion). The processor emits `exception.opened` in the

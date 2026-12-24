@@ -13851,7 +13851,8 @@
                       "deposit",
                       "outflow",
                       "chain_event",
-                      "webhook_endpoint"
+                      "webhook_endpoint",
+                      "destination"
                     ]
                   },
                   "id": {

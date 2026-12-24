@@ -8,7 +8,8 @@
 //   unknown W address and the plain C address are unmatched → the operator withdraws → an outflow
 //   with its ledger entry within 10 s → the ledger equals the vault's on-chain balance → every event
 //   reaches the endpoint, and its signature verifies with the Standard Webhooks reference library
-//   (`standardwebhooks`) → SIGTERM stops both processes cleanly.
+//   (`standardwebhooks`) → the worker's reconciliation matches the vault, and after a fake posting is
+//   injected into the ledger it reports exactly that difference (P8-T02) → SIGTERM stops both processes cleanly.
 //
 // Needs the local network (`pnpm dev:infra`), Docker, stellar-cli and the release Wasm. Run with
 // `pnpm test:chain` (CI job "Chain integration (local network)"). Play money only.
@@ -19,7 +20,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { toPublicId, type Uuid } from "@centrava/core";
+import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { STELLAR_PASSPHRASES } from "@centrava/core/env";
 import { createSecretBox, generateWebhookSecret } from "@centrava/core/webhooks";
 import { runMigrations, seedDemo } from "@centrava/db";
@@ -546,6 +547,75 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     expect(deliveries.rows).toEqual([{ status: "succeeded", attempts: 1, n: 7 }]);
   });
 
+  it("reconciles the vault, and finds a fake posting with the exact difference (P8-T02)", async () => {
+    const reconcile = async () => {
+      const id = newUuid();
+      await admin.query(
+        "insert into reconciliation_runs (id, org_id, environment, requested_by_type) values ($1, $2, 'testnet', 'system')",
+        [id, orgId],
+      );
+      const { value } = await waitFor(
+        "the reconciliation run",
+        () =>
+          one<{ status: string; reason: string | null; onchain: string; ledger: string; diff: string }>(
+            `select r.status, r.status_reason as reason, i.onchain_balance::text as onchain,
+                    i.ledger_vault_balance::text as ledger, i.diff::text as diff
+               from reconciliation_runs r left join reconciliation_items i on i.run_id = r.id
+              where r.id = $1 and r.status <> 'running'`,
+            [id],
+          ),
+        30_000,
+      );
+      return value;
+    };
+    const held = (await balance("vault_holdings", { destinationId })).toString();
+    expect(await reconcile()).toEqual({ status: "matched", reason: null, onchain: held, ledger: held, diff: "0" });
+    const unreconciled = await one<{ n: number }>(
+      `select count(*)::int as n from (select reconciliation_status from deposits where org_id = $1
+         union all select reconciliation_status from outflows where org_id = $1) m where reconciliation_status <> 'reconciled'`,
+      [orgId],
+    );
+    expect(unreconciled?.n).toBe(0);
+
+    // A balanced entry for money that never arrived: the ledger alone looks healthy.
+    const entryId = newUuid();
+    await admin.query("begin");
+    await admin.query(
+      `insert into journal_entries (id, org_id, environment, type, source_type, source_id, ledger_seq, posting_count, actor_type)
+       select $1, $2, 'testnet', 'deposit_credit', 'deposit', $3, max(ledger_seq), 2, 'system'
+         from journal_entries where org_id = $2`,
+      [entryId, orgId, newUuid()],
+    );
+    for (const [type, amount] of [
+      ["vault_holdings", "777"],
+      ["suspense", "-777"],
+    ]) {
+      await admin.query(
+        `insert into ledger_postings (id, org_id, environment, journal_entry_id, account_id, asset_id, amount, ledger_seq)
+         select $1, e.org_id, e.environment, e.id, a.id, a.asset_id, $2::numeric, e.ledger_seq
+           from journal_entries e join ledger_accounts a on a.org_id = e.org_id and a.type = $3
+          where e.id = $4`,
+        [newUuid(), amount, type, entryId],
+      );
+    }
+    await admin.query("commit");
+    expect(await reconcile()).toEqual({
+      status: "discrepancy",
+      reason: null,
+      onchain: held,
+      ledger: (BigInt(held) + 777n).toString(),
+      diff: "-777",
+    });
+    const exception = await one<{ severity: string; difference: string }>(
+      `select severity, details ->> 'difference' as difference from exceptions
+        where org_id = $1 and type = 'reconciliation_discrepancy' and status = 'open'`,
+      [orgId],
+    );
+    expect(exception).toEqual({ severity: "critical", difference: "-777" });
+    // Two finished runs and one new exception reach the business as webhooks as well.
+    await waitFor("their webhooks", async () => (received.length >= 10 ? true : undefined), 30_000);
+  });
+
   it("reports it in metrics and readiness, and shuts down cleanly on SIGTERM", async () => {
     const metrics = await (await fetch(`${indexerUrl}/metrics`)).text();
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="attributed"[^}]*\} 2\b/);
@@ -556,7 +626,9 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     // The worker counted its deliveries and stops cleanly; first, so that its short-lived
     // transaction locks cannot show up in the advisory-lock check below.
     const workerMetrics = await (await fetch(`${workerUrl}/metrics`)).text();
-    expect(workerMetrics).toMatch(/centrava_webhook_delivery_attempts_total\{[^}]*result="succeeded"[^}]*\} 7\b/);
+    expect(workerMetrics).toMatch(/centrava_webhook_delivery_attempts_total\{[^}]*result="succeeded"[^}]*\} 10\b/);
+    expect(workerMetrics).toMatch(/centrava_reconciliation_runs_total\{[^}]*result="matched"[^}]*\} 1\b/);
+    expect(workerMetrics).toMatch(/centrava_reconciliation_discrepancies_total\{[^}]*\} 1\b/);
     const workerExited = new Promise<string>((done) =>
       worker.once("exit", (code, signal) => done(signal ?? `code ${code}`)),
     );

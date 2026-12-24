@@ -63,7 +63,7 @@ export const ExceptionSchema = z
       .meta({ examples: ["Deposit of 5 USDC to Main vault could not be attributed (unknown_routing_id)"] }),
     subject: z
       .object({
-        type: z.enum(["deposit", "outflow", "chain_event", "webhook_endpoint"]),
+        type: z.enum(["deposit", "outflow", "chain_event", "webhook_endpoint", "destination"]),
         id: z.string().meta({ examples: ["dep_01jfzq3v8se6fa5gq2k1v0m3xd"] }),
       })
       .nullable()

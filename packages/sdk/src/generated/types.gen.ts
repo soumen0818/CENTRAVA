@@ -893,7 +893,7 @@ export type Exception = {
      * What the exception is about; null for problems with no single record.
      */
     subject: {
-        type: 'deposit' | 'outflow' | 'chain_event' | 'webhook_endpoint';
+        type: 'deposit' | 'outflow' | 'chain_event' | 'webhook_endpoint' | 'destination';
         id: string;
     } | null;
     /**

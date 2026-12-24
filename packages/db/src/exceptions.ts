@@ -108,6 +108,7 @@ export const EXCEPTION_SUBJECT_PREFIXES = {
   outflow: "out",
   chain_event: "cev",
   webhook_endpoint: "we",
+  destination: "dst",
 } as const;
 export type ExceptionSubjectType = keyof typeof EXCEPTION_SUBJECT_PREFIXES;
 

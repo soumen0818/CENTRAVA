@@ -67,6 +67,8 @@ export { journalEntries, ledgerAccounts, ledgerPostings } from "./ledger.js";
 export {
   exceptionEvents,
   exceptions,
+  RECONCILIATION_STATUS_REASONS,
+  type ReconciliationStatusReason,
   reconciliationAssetChecks,
   reconciliationItems,
   reconciliationRuns,

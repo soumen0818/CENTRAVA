@@ -43,7 +43,8 @@ We do **not** publish these as an SLA (spec §16.4).
 | ProcessorFailures | `sum(increase(centrava_processor_events_total{result="failed"}[10m])) > 0` | ticket (page if > 10) |
 | ReplayDivergence | `sum(increase(centrava_processor_replay_divergences_total[1h])) > 0` | ticket |
 | RpcSlow | p95 of `centrava_rpc_request_duration_seconds` > 5 s for 10 min | ticket |
-| ReconciliationDiscrepancy | any run with `discrepancy` | page |
+| ReconciliationDiscrepancy | `sum(increase(centrava_reconciliation_runs_total{result="discrepancy"}[10m])) > 0` (RB-04) | page |
+| ReconciliationNotChecking | `sum(increase(centrava_reconciliation_runs_total{result=~"incomplete\|failed"}[1h])) > 0` (nothing was compared; RB-04) or `sum(increase(centrava_reconciliation_errors_total[10m])) > 0` | ticket |
 | WebhookFanOutStuck | `max(centrava_webhook_fanout_oldest_age_seconds) > 60` for 5 min (no worker is fanning out: deliveries are not being created; RB-09) | page |
 | WebhookFanOutFailures | `sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0` (RB-09) | ticket |
 | WebhookFailureRate | `sum(rate(centrava_webhook_delivery_attempts_total{result!="succeeded"}[15m])) / sum(rate(centrava_webhook_delivery_attempts_total[15m])) > 0.5` for 15 min (all organizations together: one broken receiver alone rarely trips it; RB-10) | ticket |
@@ -84,7 +85,18 @@ orgs → archive previous-epoch data (never delete) → re-register destinations
 vaults).
 
 ### RB-04 Reconciliation discrepancy
-1. Open the item: which side differs (R1 chain vs ledger, or R2 identity)?
+A run that is `incomplete` or `failed` found no discrepancy: it compared nothing. Its `status_reason`
+says why: `indexer_behind` or `indexer_halted` (see IndexerLagHigh, RB-01), `balance_unreadable` (the
+worker's log line "reconciliation failed" has the RPC error), `nothing_to_reconcile` (empty scope),
+`internal_error` (the worker's log). Fix the cause and run it again.
+
+For a discrepancy:
+
+1. Open the exception: its details say which check failed (`chain_balance` is R1, `accounting_identity`
+   is R2), the two amounts, the difference and the ledger. The deposits and outflows marked
+   `discrepancy` are those no earlier run matched.
+   A difference that never changes and equals what the vault held before it was registered is the known
+   limitation in ledger-and-reconciliation §6.4.
 2. R1 with chain > ledger: likely missed inbound. Search chain events for the destination since
    the last matched run; check `failed` / `ignored` chain events; check retention gaps.
 3. R1 with chain < ledger: likely missed outflow, clawback, or a fake credit. Check

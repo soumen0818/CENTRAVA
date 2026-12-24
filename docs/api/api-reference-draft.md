@@ -199,7 +199,9 @@ postings up to and including that ledger count. Both lists are unpaginated.
 ### Reconciliation run
 ```json
 {
-  "id": "rec_…", "object": "reconciliation_run", "status": "discrepancy", "snapshot_ledger": 1234600,
+  "id": "rec_…", "object": "reconciliation_run", "environment": "testnet",
+  "status": "discrepancy", "status_reason": null, "snapshot_ledger": 1234600,
+  "summary": { "items": 1, "matched": 0, "discrepancies": 1 },
   "items": [ { "destination": "dst_…", "asset": { … }, "onchain_balance": "1200000000",
                "ledger_vault_balance": "1250000000", "diff": "-50000000",
                "components": { "customer_liability_total": "…", "suspense_total": "…", "unclassified_outflow_total": "…" },
@@ -207,6 +209,8 @@ postings up to and including that ledger count. Both lists are unpaginated.
   "started_at": "…", "finished_at": "…"
 }
 ```
+`status_reason` is set exactly for `incomplete` and `failed` runs. `reconciliation.completed` carries the
+same object without `items`.
 
 ### Exception
 ```json
@@ -220,7 +224,8 @@ postings up to and including that ledger count. Both lists are unpaginated.
       "actor": { "type": "user", "id": "usr_…" }, "created_at": "…" } ] }
 ```
 Statuses: `open` → `investigating` → `resolved` or `dismissed` (any order between the first two;
-the last two are final). `subject` is a `deposit`, an `outflow`, a `chain_event` or `null`.
+the last two are final). `subject` is a `deposit`, an `outflow`, a `chain_event`, a
+`webhook_endpoint`, a `destination` or `null`.
 `trail` appears only with `expand[]=trail`; it is the same object as `data.object` of
 `exception.opened` and `exception.resolved`, without the trail. `PATCH` is not idempotent (it
 takes no `Idempotency-Key`): repeating a status change is harmless, repeating a note adds it twice.
