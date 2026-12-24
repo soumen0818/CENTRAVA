@@ -1,7 +1,7 @@
 "use client";
 
 import { type Destination, listAssets, listDestinations, listExceptions } from "@centrava/sdk/api";
-import { keepPreviousData, type QueryKey, type UseQueryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, type QueryKey, type UseQueryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unwrap } from "../../lib/api-problem";
 import { useShell } from "../shell/shell-context";
 
@@ -22,6 +22,14 @@ export function useApiQuery<T>(
     ...rest,
     ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
+}
+
+/** Asks again for everything under these keys, after a change. */
+export function useRefresh() {
+  const { organization, environment } = useShell();
+  const queryClient = useQueryClient();
+  return (...names: string[]) =>
+    Promise.all(names.map((name) => queryClient.invalidateQueries({ queryKey: [organization.id, environment, name] })));
 }
 
 /** Destinations by ID, to show their names. An unknown one (over 100, or no permission) shows its ID. */

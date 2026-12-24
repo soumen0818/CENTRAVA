@@ -20,10 +20,15 @@ interface Props {
   /** A registered vault that accepts no asset yet; null when there is no vault. */
   readonly destination: Destination | null;
   readonly onChange: () => Promise<unknown>;
+  /** The vault is registered and accepts the chosen assets. */
+  readonly onSaved?: (id: string) => void;
 }
 
-export function DestinationStep({ destination, onChange }: Props) {
+export function DestinationStep({ destination: registered, onChange, onSaved }: Props) {
   const { client, organization, environment } = useShell();
+  // Kept if adding an asset fails, so trying again does not register the vault twice.
+  const [created, setCreated] = useState<Destination | null>(null);
+  const destination = registered ?? created;
   const [invalid, setInvalid] = useState<string | null>(null);
   const catalogue = useQuery({
     queryKey: ["assets", organization.id, environment],
@@ -32,11 +37,16 @@ export function DestinationStep({ destination, onChange }: Props) {
 
   const save = useMutation({
     mutationFn: async (input: NewDestination) => {
-      const { id } =
-        destination ??
-        (await unwrap(createDestination({ client, body: { address: input.address, label: input.label } })));
+      let target = destination;
+      if (target === null) {
+        target = await unwrap(createDestination({ client, body: { address: input.address, label: input.label } }));
+        setCreated(target);
+      }
+      const { id } = target;
       for (const asset of input.assets) await unwrap(allowDestinationAsset({ client, path: { id, asset } }));
+      return id;
     },
+    onSuccess: (id) => onSaved?.(id),
     // Also after a failure: the vault may be registered even if adding an asset failed.
     onSettled: () => onChange(),
   });
@@ -73,7 +83,7 @@ export function DestinationStep({ destination, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      {destination === null ? (
+      {destination === null && first.network !== "stellar:mainnet" ? (
         <details className="rounded-card border border-subtle px-4 py-3">
           <summary className="cursor-pointer text-label font-medium">I do not have a vault yet</summary>
           <div className="mt-3 flex flex-col gap-3 text-secondary">
@@ -88,7 +98,7 @@ export function DestinationStep({ destination, onChange }: Props) {
             <p>The vault is unaudited and for testnet only.</p>
           </div>
         </details>
-      ) : (
+      ) : destination === null ? null : (
         <p className="text-secondary">
           <strong className="text-primary">{destination.label}</strong> is registered (
           <AddressDisplay address={destination.address} />

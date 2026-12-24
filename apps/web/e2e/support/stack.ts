@@ -1,5 +1,5 @@
 // Starts everything the dashboard needs, as deployed: a throwaway PostgreSQL, a vault on the local
-// Stellar network, and the built API, indexer and dashboard as their own processes.
+// Stellar network, and the built API, indexer, worker and dashboard as their own processes.
 //
 // Needs `pnpm dev:infra` (only its Stellar network is used), Docker, stellar-cli and the vault Wasm;
 // `pnpm test:e2e` builds the rest. Every secret is random and gone afterwards. Play money only.
@@ -13,7 +13,7 @@ import { promisify } from "node:util";
 import { STELLAR_PASSPHRASES } from "@centrava/core/env";
 import { runMigrations, seedDemo } from "@centrava/db";
 import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
-import { API_METRICS_PORT, API_URL, INDEXER_URL, WEB_URL } from "./ports.js";
+import { API_METRICS_PORT, API_URL, INDEXER_URL, WEB_URL, WORKER_URL } from "./ports.js";
 
 const run = promisify(execFile);
 const repoRoot = resolve(import.meta.dirname, "../../../..");
@@ -23,10 +23,12 @@ const secret = () => randomBytes(32).toString("hex");
 const portOf = (url: string) => new URL(url).port;
 
 /**
- * Two vaults, because an address belongs to one organization only: one for the onboarding test, and
- * one the operations tests may also withdraw from (`e2e-admin` is its operator).
+ * One vault per test organization, because an address belongs to one organization only. The
+ * operations tests may also withdraw from theirs (`e2e-admin` is its operator).
  */
-async function deployVaults(stellarHome: string): Promise<[onboarding: string, operations: string]> {
+async function deployVaults(
+  stellarHome: string,
+): Promise<{ onboarding: string; operations: string; developers: string }> {
   const options = { timeout: 300_000, env: { ...process.env, XDG_CONFIG_HOME: stellarHome } };
   await run("stellar", ["keys", "generate", "e2e-admin", "--network", "local", "--fund"], options);
   // A fresh network has no token contract for XLM. Anyone may deploy it, once.
@@ -50,7 +52,9 @@ async function deployVaults(stellarHome: string): Promise<[onboarding: string, o
   };
   const admin = (await run("stellar", ["keys", "address", "e2e-admin"], options)).stdout.trim();
   // One after the other: both use the same account's sequence number.
-  return [await deploy(), await deploy("--operator", admin)];
+  const onboarding = await deploy();
+  const operations = await deploy("--operator", admin);
+  return { onboarding, operations, developers: await deploy() };
 }
 
 async function ready(name: string, url: string, child: ChildProcess, logFile: string): Promise<void> {
@@ -104,11 +108,16 @@ export default async function startStack(): Promise<() => Promise<void>> {
   };
 
   try {
-    const [vault, operationsVault] = await deployVaults(home);
+    const vaults = await deployVaults(home);
     database = await startTestDatabase();
     await runMigrations(database.urls.owner);
     await seedDemo(database.urls.owner); // the asset catalogue
 
+    const webhooks = {
+      WEBHOOK_SECRET_KEK: secret(),
+      // The tests receive webhooks on 127.0.0.1. Production refuses this setting.
+      ALLOW_HTTP_WEBHOOKS: "true",
+    };
     const stellar = {
       STELLAR_NETWORK: "local",
       STELLAR_RPC_URLS: RPC_URL,
@@ -120,6 +129,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
       ["dist/main.js"],
       {
         ...stellar,
+        ...webhooks,
         // Development only because emails then go to the log, where the tests read their links.
         NODE_ENV: "development",
         LOG_LEVEL: "info",
@@ -132,7 +142,6 @@ export default async function startStack(): Promise<() => Promise<void>> {
         BETTER_AUTH_URL: API_URL,
         BETTER_AUTH_SECRET: secret(),
         API_KEY_PEPPER_V1: secret(),
-        WEBHOOK_SECRET_KEK: secret(),
         PASSWORD_BREACH_CHECK: "off",
       },
       `${API_URL}/readyz`,
@@ -151,16 +160,32 @@ export default async function startStack(): Promise<() => Promise<void>> {
       `${INDEXER_URL}/readyz`,
     );
     await start(
+      "worker",
+      "apps/worker",
+      ["dist/main.js"],
+      {
+        ...stellar,
+        ...webhooks,
+        NODE_ENV: "development",
+        LOG_LEVEL: "info",
+        WORKER_PORT: portOf(WORKER_URL),
+        DATABASE_URL_SYSTEM: database.urls.system,
+      },
+      `${WORKER_URL}/readyz`,
+    );
+    await start(
       "web",
       "apps/web",
       ["node_modules/next/dist/bin/next", "start", "--port", portOf(WEB_URL)],
-      { NODE_ENV: "production", API_URL },
+      { NODE_ENV: "production", API_URL, API_PUBLIC_URL: API_URL },
       `${WEB_URL}/healthz`,
     );
 
     // Playwright passes the environment on to the test process.
-    process.env["E2E_VAULT"] = vault;
-    process.env["E2E_OPERATIONS_VAULT"] = operationsVault;
+    process.env["E2E_VAULT"] = vaults.onboarding;
+    process.env["E2E_OPERATIONS_VAULT"] = vaults.operations;
+    process.env["E2E_DEVELOPERS_VAULT"] = vaults.developers;
+    process.env["E2E_DATABASE_URL"] = database.urls.owner;
     process.env["E2E_API_LOG"] = apiLog;
     process.env["E2E_STELLAR_HOME"] = home;
     return stop;

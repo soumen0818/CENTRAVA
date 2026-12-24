@@ -9,7 +9,7 @@ import { cn } from "../lib/cn.js";
 
 const overlay = "fixed inset-0 z-50 bg-[rgb(11_18_32/0.55)]";
 const content =
-  "fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-modal border border-subtle bg-surface p-6 text-primary shadow-modal";
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-modal border border-subtle bg-surface p-6 text-primary shadow-modal";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -19,19 +19,26 @@ export function DialogContent({
   className,
   children,
   closeLabel = "Close",
+  closable = true,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  closeLabel?: string;
+  /** False hides the X, while closing would lose something (a secret shown once). */
+  closable?: boolean;
+}) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
       <DialogPrimitive.Content data-slot="dialog-content" className={cn(content, className)} {...props}>
         {children}
-        <DialogPrimitive.Close
-          className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-control text-secondary hover:bg-elevated hover:text-primary"
-          aria-label={closeLabel}
-        >
-          <X className="size-4" aria-hidden="true" />
-        </DialogPrimitive.Close>
+        {closable ? (
+          <DialogPrimitive.Close
+            className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-control text-secondary hover:bg-elevated hover:text-primary"
+            aria-label={closeLabel}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </DialogPrimitive.Close>
+        ) : null}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

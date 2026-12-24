@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
-import { PERMISSIONS } from "@centrava/schemas";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ShellProvider } from "../shell/shell-context";
+import {
+  AT,
+  INDEXER,
+  id,
+  list,
+  problem,
+  type Routes,
+  type SentRequest,
+  serve as serveApi,
+  show,
+} from "../../test/shell";
 import { CustomerPage } from "./customers";
 import { DepositPage, DepositsPage } from "./deposits";
 import { OverviewPage } from "./overview";
@@ -24,17 +33,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const id = (prefix: string, digit = "0") => `${prefix}_${digit.repeat(26)}`;
-const ORG = { id: id("org"), slug: "acme", name: "Acme" };
 const XLM = { id: id("ast"), symbol: "XLM", contract_id: `C${"A".repeat(55)}`, decimals: 7 };
-const AT = "2026-12-15T10:21:05.000Z";
-const list = (data: unknown[], next: string | null = null) => ({
-  object: "list",
-  data,
-  has_more: next !== null,
-  next_cursor: next,
-});
-
 const deposit = {
   id: id("dep"),
   object: "deposit",
@@ -63,66 +62,15 @@ const deposit = {
   created_at: AT,
 };
 
-const problem = (status: number, code: string, detail: string) =>
-  Response.json({ code, detail, status, request_id: "req_test" }, { status });
-
-const INDEXER = {
-  object: "indexer_status",
-  network: "stellar:testnet",
-  status: "ok",
-  halt_reason: null,
-  latest_ledger: 1_300,
-  processed_ledger: 1_300,
-  lag_ledgers: 0,
-  pending_events: 0,
-  updated_at: AT,
+let requests: SentRequest[];
+const serve = (routes: Routes) => {
+  requests = serveApi(routes);
 };
+const called = (path: string) => requests.filter((request) => request.path === path);
 
-type Routes = Record<string, unknown>;
-let requests: URL[];
-
-/** An API that answers from `routes` (path → body or Response); every other list is empty. */
-function serve(routes: Routes) {
-  requests = [];
-  const answers: Routes = { "/indexer/status": INDEXER, ...routes };
-  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
-    const url = new URL(new Request(input, init).url);
-    requests.push(url);
-    const body = answers[url.pathname.replace("/api/v1", "")] ?? list([]);
-    return body instanceof Response ? body.clone() : Response.json(body);
-  });
-}
-
-const called = (path: string) => requests.filter((url) => url.pathname === `/api/v1${path}`);
-
-function show(page: ReactNode, permissions: string[] = [...PERMISSIONS]) {
-  return render(
-    <ShellProvider
-      organization={ORG}
-      organizations={[ORG]}
-      environment="testnet"
-      mainnetEnabled={false}
-      permissions={permissions}
-      user={{ email: "owner@example.test", name: "Owner" }}
-    >
-      {page}
-    </ShellProvider>,
-  );
-}
-
-// Node's Request needs absolute URLs; the page's relative ones resolve against the document.
-const RealRequest = globalThis.Request;
 beforeEach(() => {
   navigation.search = "";
   navigation.push.mockReset();
-  vi.stubGlobal(
-    "Request",
-    class extends RealRequest {
-      constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === "string" ? new URL(input, "http://localhost:3000") : input, init);
-      }
-    },
-  );
 });
 afterEach(() => vi.unstubAllGlobals());
 

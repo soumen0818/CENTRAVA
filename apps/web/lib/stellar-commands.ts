@@ -10,12 +10,23 @@ function cliNetwork(network: Network): "local" | "testnet" {
   return network === "stellar:local" ? "local" : "testnet";
 }
 
+/**
+ * Makes sure the identity exists and has play money. Both lines can be run again: the guides share
+ * these identities, and `keys generate` alone refuses a name that is already there.
+ */
+function fundedIdentity(identity: string, network: string): string[] {
+  return [
+    `stellar keys address ${identity} >/dev/null 2>&1 || stellar keys generate ${identity}`,
+    `stellar keys fund ${identity} --network ${network}`,
+  ];
+}
+
 export function deployVaultCommands(network: Network): string {
   const name = cliNetwork(network);
   return [
     "git clone https://github.com/soumen0818/CENTRAVA.git && cd CENTRAVA",
     "pnpm install && pnpm build && pnpm contracts:build",
-    `stellar keys generate vault-admin --network ${name} --fund`,
+    ...fundedIdentity("vault-admin", name),
     `pnpm stellar:deploy-vault --network ${name} --source vault-admin --allow-asset native`,
   ].join("\n");
 }
@@ -32,7 +43,7 @@ export function testPaymentCommands({ network, assetContract, decimals, to }: Te
   const name = cliNetwork(network);
   const oneUnit = (10n ** BigInt(decimals)).toString();
   return [
-    `stellar keys generate test-payer --network ${name} --fund`,
+    ...fundedIdentity("test-payer", name),
     `stellar contract invoke --id ${assetContract} --source-account test-payer --network ${name} -- transfer --from test-payer --to ${to} --amount ${oneUnit}`,
   ].join("\n");
 }

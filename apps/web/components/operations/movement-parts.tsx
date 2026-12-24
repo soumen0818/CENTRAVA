@@ -221,6 +221,7 @@ export function useDeliveries(subject: Subject) {
 
 export function Deliveries({ query }: { query: ReturnType<typeof useDeliveries> }) {
   const allowed = useShell().permissions.has("webhooks:read");
+  const path = usePath();
   if (!allowed) {
     return <p className="text-secondary">Only owners, admins and developers can see webhook deliveries.</p>;
   }
@@ -230,7 +231,15 @@ export function Deliveries({ query }: { query: ReturnType<typeof useDeliveries> 
     return <p className="text-secondary">Nothing was sent: no webhook endpoint listens for this event.</p>;
   }
   const columns: [DataColumn<WebhookDelivery>, ...DataColumn<WebhookDelivery>[]] = [
-    { id: "event", header: "Event", cell: (d) => <span className="font-mono text-code">{d.event_type}</span> },
+    {
+      id: "event",
+      header: "Event",
+      cell: (d) => (
+        <RecordLink href={path(`developers/webhooks/${d.endpoint}?delivery=${d.id}`)}>
+          <span className="font-mono text-code">{d.event_type}</span>
+        </RecordLink>
+      ),
+    },
     { id: "status", header: "Status", cell: (d) => <StatusBadge kind="webhookDelivery" status={d.status} /> },
     { id: "attempts", header: "Attempts", align: "end", cell: (d) => d.attempt_count },
     {

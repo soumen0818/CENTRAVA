@@ -179,6 +179,9 @@ explanation in a tooltip.
 | webhook delivery `failed_retrying` | Retrying | `RefreshCw` | warning | Retried automatically for about 27 hours. |
 | webhook delivery `failed` | Failed | `CircleX` | danger | Refused by the receiver (4xx other than 408/429, or a redirect), or a manual retry failed. |
 | webhook delivery `dead` | Failed permanently | `OctagonX` | danger | Failed 8 times over about 27 hours. |
+| webhook endpoint `enabled` / `disabled` / `auto_disabled` / `archived` | Enabled / Paused / Stopped / Deleted | `CircleCheck` / `CirclePause` / `OctagonExclamationPoint` / `CircleMinus` | success / neutral / danger / neutral | receives events · paused by the team · stopped by Centrava (410, or 5 days of failures) · final, log kept |
+| API key `active` / `revoked` / `expired` | Active / Revoked / Expired | `CircleCheck` / `CircleX` / `Timer` | success / neutral / neutral | works · stopped by the team · reached its expiry date |
+| destination `active` / `allocation_paused` / `archived` | Active / Paused / Archived | `CircleCheck` / `CirclePause` / `CircleMinus` | success / warning / neutral | new addresses allowed · none, existing ones work · final; payments still recorded |
 | indexer `ok` / `behind` / `halted` | Healthy / Delayed / Stopped | `Activity` / `Timer` / `OctagonExclamationPoint` | success / warning / danger | real time · late but nothing lost · stopped for safety, an operator must act |
 | indexer `paused` / `idle` / `unknown` | Paused / Idle / Unknown | `CirclePause` / `CircleMinus` / `CircleQuestionMark` | neutral / neutral / warning | paused by an operator · no destination watched yet · position could not be read |
 
@@ -204,7 +207,11 @@ confirming a switch that would discard form input.
 free), `DataTable`, `StatCard`, `EventTimeline`, `TimeDisplay` (relative in lists; local time and
 UTC in detail views) and `QrCode` (always dark on white, because many scanners cannot read inverted
 codes). The filter bar, evidence panel and ledger postings are in
-`apps/web/components/operations/`. The others arrive with the pages that need them.
+`apps/web/components/operations/`.
+
+**Implemented in P7-T06** (`apps/web/components/developers/`): the endpoint form, delivery log and
+`SecretDialog` (a form whose answer is a secret shown once). `DialogContent` takes `closable={false}`
+for that, and scrolls when it is taller than the screen. The others arrive with the pages that need them.
 
 Decisions worth knowing:
 - `AmountDisplay` formats with integer string arithmetic (via `@centrava/core`), groups thousands,

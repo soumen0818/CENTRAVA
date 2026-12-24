@@ -1,6 +1,7 @@
 // List filters live in the page's URL (ux §4), so a filtered view can be shared, bookmarked and
 // reached with the back button. This is the one place that reads them, checks them and turns them
 // into API query parameters.
+import { EVENT_TYPES } from "./developer-options";
 
 const id = (prefix: string) => new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`);
 const oneOf = (...values: string[]) => new RegExp(`^(?:${values.join("|")})$`);
@@ -16,6 +17,8 @@ const isLedger = (value: string) => /^[1-9]\d{0,9}$/.test(value) && Number(value
 
 const CHECKS = {
   status: (value: string) => oneOf("credited", "unmatched", "failed").test(value),
+  delivery_status: (value: string) => oneOf("pending", "succeeded", "failed_retrying", "failed", "dead").test(value),
+  type: (value: string) => Object.hasOwn(EVENT_TYPES, value),
   kind: (value: string) => oneOf("transfer", "burn", "clawback").test(value),
   customer: (value: string) => id("cus").test(value),
   deposit_address: (value: string) => id("addr").test(value),
@@ -64,9 +67,10 @@ export function filterSearch(values: Readonly<Record<string, string | undefined>
 const DAY_MS = 86_400_000;
 
 /** API parameters: inclusive days and ledgers become the API's half-open ranges. */
-export function toApiFilters({ from, to, ledger_from, ledger_to, ...rest }: FilterValues) {
+export function toApiFilters({ from, to, ledger_from, ledger_to, delivery_status, ...rest }: FilterValues) {
   return {
     ...rest,
+    ...(delivery_status ? { status: delivery_status } : {}),
     ...(from ? { "created[gte]": `${from}T00:00:00.000Z` } : {}),
     ...(to ? { "created[lt]": new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS).toISOString() } : {}),
     ...(ledger_from ? { "ledger[gte]": ledger_from } : {}),

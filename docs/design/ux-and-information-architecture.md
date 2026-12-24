@@ -104,15 +104,16 @@ A setup card stays on Overview until the first deposit is credited.
 ### 3.2 Developer integration (spec §14.2)
 
 Quick start page = a numbered guide with live state ticks:
-1. Create a testnet API key → `SecretReveal`
-2. Install the SDK (`pnpm add @centrava/sdk`)
-3. Create a customer (snippet with the user's real IDs pre-filled)
-4. Create a deposit address
+1. Create an API key → `SecretReveal`
+2. Make the first request (`GET /v1/whoami`), with the key read into the shell without showing it
+3. Create a customer
+4. Create a deposit address (the command has the real IDs filled in)
 5. Send a test deposit
 6. Add a webhook endpoint → send test event → see delivery
-7. Verify signatures (snippet) → done
+7. Verify signatures (snippet)
 
-Each step shows ✓ automatically when the API sees it happen.
+Each step shows ✓ automatically when the API sees it happen, except the last: only the developer's own
+code can know that. The commands use cURL; the SDK takes their place when it is published (P9).
 
 ### 3.3 Operations: investigate an unmatched deposit
 
@@ -170,10 +171,21 @@ Outflows and Outflow detail. Differences from the table above, on purpose:
   would need a request per row, so they are on the customer's page. Search is by the exact ID.
 - **Balances** shows the ledger's figures only. On-chain balances, liabilities per destination and
   the last reconciliation arrive with P8; the page says so.
-- **Exceptions** (P8) and **Destinations** (P7-T06) are linked but still show a placeholder.
+- **Exceptions** (P8) are linked but still show a placeholder.
 - Date filters are whole UTC days, both ends included.
 - An unknown or malformed filter in a URL is ignored *and reported*, so a list never looks complete
   when it is not.
+
+**Built in P7-T06:** Quick start, Destinations, API keys, Webhooks and Event log, with details:
+
+- A secret is shown in a dialog that cannot be closed until the person confirms they stored it. It is
+  kept only in that dialog, never in the page's data cache.
+- Creating a key needs a sign-in from the last 10 minutes. If it is older, the dialog asks for the
+  password (and second factor) and continues with what was typed.
+- One delivery opens over its page through `?delivery=wd_…`, so it can be linked to. "Resend to
+  endpoint" is a retry of that delivery: same event, same `webhook-id`.
+- "Only these events" with none chosen is refused: to the API, an empty list means every event.
+- **Destinations** has no deposit count (a request per row); it links to the filtered deposits.
 
 ## 5. Content and copy guidelines
 

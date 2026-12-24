@@ -1,9 +1,12 @@
 import {
+  ApiKeySchema,
   DEPOSIT_STATUSES,
   DepositSchema,
+  DestinationSchema,
   EXCEPTION_STATUSES,
   IndexerStatusSchema,
   WEBHOOK_DELIVERY_STATUSES,
+  WEBHOOK_ENDPOINT_STATUSES,
 } from "@centrava/schemas";
 import { STATUS_VOCABULARY } from "@centrava/ui";
 import { describe, expect, it } from "vitest";
@@ -17,6 +20,9 @@ describe("status vocabulary matches the API", () => {
     ["reconciliation", DepositSchema.shape.reconciliation_status.options],
     ["exception", EXCEPTION_STATUSES],
     ["webhookDelivery", WEBHOOK_DELIVERY_STATUSES],
+    ["webhookEndpoint", WEBHOOK_ENDPOINT_STATUSES],
+    ["apiKey", ApiKeySchema.shape.status.options],
+    ["destination", DestinationSchema.shape.status.options],
     ["indexer", IndexerStatusSchema.shape.status.options],
   ] as const)("%s", (kind, apiValues) => {
     expect(Object.keys(STATUS_VOCABULARY[kind]).sort()).toEqual([...apiValues].sort());

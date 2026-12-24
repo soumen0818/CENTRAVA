@@ -33,6 +33,12 @@ const ID_PAGES: Record<string, { label: string; path: (id: string) => string }> 
   addr: { label: "deposits to this address", path: (id) => `deposits?deposit_address=${id}` },
 };
 
+/** The page of a record inside an organization and environment, or null when there is none. */
+export function recordPath(id: string): string | null {
+  const prefix = PUBLIC_ID.exec(id)?.[1];
+  return prefix === undefined ? null : (ID_PAGES[prefix]?.path(id) ?? null);
+}
+
 export function resolveJump(raw: string, org: string, environment: EnvironmentName): Jump | null {
   const query = raw.trim();
   const id = PUBLIC_ID.exec(query);

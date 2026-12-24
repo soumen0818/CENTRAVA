@@ -126,6 +126,53 @@ export const STATUS_VOCABULARY = {
       description: "Failed 8 times over about 27 hours. Not retried automatically; you can retry by hand.",
     },
   },
+  webhookEndpoint: {
+    enabled: { label: "Enabled", icon: "CircleCheck", tone: "success", description: "Receives events." },
+    disabled: {
+      label: "Paused",
+      icon: "CirclePause",
+      tone: "neutral",
+      description: "Paused by your team. Events that happen meanwhile are not sent to it later.",
+    },
+    auto_disabled: {
+      label: "Stopped",
+      icon: "OctagonExclamationPoint",
+      tone: "danger",
+      description:
+        "Stopped by Centrava: the endpoint answered 410 Gone, or every delivery failed for 5 days. Enable it once it is fixed.",
+    },
+    archived: {
+      label: "Deleted",
+      icon: "CircleMinus",
+      tone: "neutral",
+      description: "Receives nothing more. Its delivery log is kept.",
+    },
+  },
+  apiKey: {
+    active: { label: "Active", icon: "CircleCheck", tone: "success", description: "Works now." },
+    revoked: { label: "Revoked", icon: "CircleX", tone: "neutral", description: "Stopped by your team. Final." },
+    expired: { label: "Expired", icon: "Timer", tone: "neutral", description: "Reached its expiry date. Final." },
+  },
+  destination: {
+    active: {
+      label: "Active",
+      icon: "CircleCheck",
+      tone: "success",
+      description: "New deposit addresses can be made.",
+    },
+    allocation_paused: {
+      label: "Paused",
+      icon: "CirclePause",
+      tone: "warning",
+      description: "No new deposit addresses. Existing ones keep working, and payments are still recorded.",
+    },
+    archived: {
+      label: "Archived",
+      icon: "CircleMinus",
+      tone: "neutral",
+      description: "Final. Nothing can be changed, but payments are still recorded.",
+    },
+  },
   indexer: {
     ok: { label: "Healthy", icon: "Activity", tone: "success", description: "Reading the network in real time." },
     behind: {

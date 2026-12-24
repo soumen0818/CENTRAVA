@@ -1,7 +1,6 @@
 "use client";
 
 import { AddressDisplay, Button, ErrorState, Skeleton } from "@centrava/ui/react";
-import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { shellPath } from "../../lib/navigation";
@@ -10,44 +9,10 @@ import { useShell } from "../shell/shell-context";
 import { CustomerStep } from "./customer-step";
 import { DepositStatus, PaymentInstructions } from "./deposit-step";
 import { DestinationStep } from "./destination-step";
+import { Step } from "./step";
 import { useFirstDeposit, useSetup } from "./use-setup";
 
 const ORDER: readonly SetupStep[] = ["destination", "customer", "deposit"];
-
-function Step({
-  number,
-  title,
-  state,
-  children,
-}: {
-  number: number;
-  title: string;
-  state: "done" | "current" | "next";
-  children?: ReactNode;
-}) {
-  return (
-    <li
-      aria-current={state === "current" ? "step" : undefined}
-      className="flex gap-4 rounded-card border border-subtle bg-surface p-5"
-    >
-      <span
-        aria-hidden="true"
-        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-label font-semibold ${
-          state === "done" ? "bg-success-tint text-success" : "bg-elevated text-secondary"
-        }`}
-      >
-        {state === "done" ? <Check className="size-4" /> : number}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <h2 className={`text-section ${state === "next" ? "text-secondary" : ""}`}>
-          {title}
-          {state === "done" ? <span className="sr-only"> (done)</span> : null}
-        </h2>
-        {children}
-      </div>
-    </li>
-  );
-}
 
 /** From an empty organization to the first credited deposit (ux §3.1). */
 export function SetupGuide() {

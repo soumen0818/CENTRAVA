@@ -28,6 +28,13 @@ describe("list filters in the URL", () => {
       "ledger[lt]": "21",
     });
     expect(toApiFilters({ status: "unmatched" })).toEqual({ status: "unmatched" });
+    expect(toApiFilters({ delivery_status: "dead" })).toEqual({ status: "dead" });
+  });
+
+  it("knows event types, and nothing an object merely inherits", () => {
+    const read = (type: string) => readFilters(new URLSearchParams({ type }), ["type"]);
+    expect(read("deposit.credited").values).toEqual({ type: "deposit.credited" });
+    expect(read("toString").invalid).toEqual(["type"]);
   });
 
   it("writes only what is set", () => {

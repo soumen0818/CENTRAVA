@@ -15,5 +15,5 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   reporter: "list",
-  use: { ...devices["Desktop Chrome"], baseURL: WEB_URL, screenshot: "only-on-failure" },
+  use: { ...devices["Desktop Chrome"], baseURL: WEB_URL, actionTimeout: 30_000, screenshot: "only-on-failure" },
 });

@@ -1,6 +1,7 @@
 // What a person does with the sign-up and sign-in pages, and with their inbox.
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { closePool, createPool } from "@centrava/db/testing";
 import { expect, type Page } from "@playwright/test";
 
 export interface Person {
@@ -13,7 +14,15 @@ export function newPerson(): Person {
 }
 
 /** Set by support/stack.ts. */
-export function fromStack(name: "E2E_VAULT" | "E2E_OPERATIONS_VAULT" | "E2E_API_LOG" | "E2E_STELLAR_HOME"): string {
+export function fromStack(
+  name:
+    | "E2E_VAULT"
+    | "E2E_OPERATIONS_VAULT"
+    | "E2E_DEVELOPERS_VAULT"
+    | "E2E_DATABASE_URL"
+    | "E2E_API_LOG"
+    | "E2E_STELLAR_HOME",
+): string {
   const value = process.env[name];
   if (value === undefined) throw new Error(`${name} is not set: run through playwright.config.ts`);
   return value;
@@ -64,6 +73,31 @@ export async function signIn(page: Page, person: Person): Promise<void> {
   await page.getByLabel("Email").fill(person.email);
   await page.getByLabel("Password", { exact: true }).fill(person.password);
   await submit(page, "Sign in", () => page.waitForURL((url) => url.pathname !== "/sign-in"));
+}
+
+/**
+ * Makes the person's sign-ins look an hour old. The throwaway database only: there is no API for it,
+ * and a trigger keeps `created_at` on every update, so the rows are replaced instead.
+ */
+export async function ageSignIns(person: Person): Promise<void> {
+  const pool = createPool({ url: fromStack("E2E_DATABASE_URL"), applicationName: "web-e2e", max: 1 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `CREATE TEMP TABLE aged ON COMMIT DROP AS
+       SELECT * FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
+      [person.email],
+    );
+    await client.query("UPDATE aged SET created_at = created_at - interval '1 hour'");
+    await client.query("DELETE FROM sessions WHERE id IN (SELECT id FROM aged)");
+    const { rowCount } = await client.query("INSERT INTO sessions SELECT * FROM aged");
+    expect(rowCount).toBeGreaterThan(0);
+    await client.query("COMMIT");
+  } finally {
+    client.release();
+    await closePool(pool);
+  }
 }
 
 /** From `/` with no organization: creates one and lands on its setup guide. */

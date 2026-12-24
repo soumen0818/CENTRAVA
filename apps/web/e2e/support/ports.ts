@@ -2,4 +2,5 @@
 export const WEB_URL = "http://localhost:3100";
 export const API_URL = "http://localhost:4300";
 export const INDEXER_URL = "http://localhost:4310";
+export const WORKER_URL = "http://localhost:4320";
 export const API_METRICS_PORT = "9564";

@@ -14,6 +14,18 @@ describe("commands people run themselves", () => {
     );
   });
 
+  it("can be run again: an identity is made only when it is missing", () => {
+    const network = "stellar:testnet";
+    for (const [name, commands] of [
+      ["test-payer", testPaymentCommands({ ...payment, network })],
+      ["vault-admin", deployVaultCommands(network)],
+    ] as const) {
+      expect(commands).toContain(
+        `stellar keys address ${name} >/dev/null 2>&1 || stellar keys generate ${name}\nstellar keys fund ${name} --network testnet\n`,
+      );
+    }
+  });
+
   it("are never made for mainnet", () => {
     expect(() => testPaymentCommands({ ...payment, network: "stellar:mainnet" })).toThrow();
     expect(() => deployVaultCommands("stellar:mainnet")).toThrow();

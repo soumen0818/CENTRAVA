@@ -142,7 +142,7 @@ function Totals({ period }: { period: Period }) {
                 ? "Unknown"
                 : undefined
           }
-          detail={covers}
+          detail={<RecordLink href={path("developers/webhooks")}>{`${covers}: webhooks`}</RecordLink>}
         />
       ) : null}
     </div>

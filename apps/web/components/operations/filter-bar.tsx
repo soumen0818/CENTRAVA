@@ -31,6 +31,8 @@ export interface FilterBarProps {
 
 const NAMES: Record<FilterName, string> = {
   status: "status",
+  delivery_status: "status",
+  type: "event type",
   kind: "kind",
   customer: "customer",
   deposit_address: "deposit address",

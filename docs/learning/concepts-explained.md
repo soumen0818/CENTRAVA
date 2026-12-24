@@ -839,3 +839,23 @@ skip any.
 **Why:** adding them needs an exchange rate, which changes every second and is somebody's opinion.
 The database adds whole numbers of the smallest unit, so each total is exact.
 **In our code:** `GET /v1/deposit-totals`.
+
+### A secret shown once
+**What:** a new API key or webhook secret appears one time. After you press "Done", nobody can show it
+again, not even us.
+**Analogy:** a hotel safe code you choose at the desk: the hotel can reset it, but cannot tell it to you.
+**Why:** if the dashboard could show it later, so could anyone who got into your account. Losing it is
+no disaster: make a new one and revoke the old one.
+**In our code:** `apps/web/components/developers/secret-dialog.tsx`. The secret lives only in that
+dialog's memory, and the dialog refuses to close before you confirm you stored it.
+
+### Signing in again for sensitive actions
+**What:** creating an API key asks for your password if you signed in more than 10 minutes ago.
+**Why:** if someone finds your laptop open, or steals an old session cookie, they still cannot make a
+key that keeps working after you sign out.
+
+### Rotating a secret without missing a message
+**What:** for up to 24 hours after a rotation, each webhook carries two signatures: one made with the
+old secret, one with the new.
+**Why:** your server can switch at any moment in that time, and every message still checks out. If the
+old secret leaked, choose "Now" and it stops at once.
