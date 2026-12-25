@@ -28,7 +28,7 @@ const portOf = (url: string) => new URL(url).port;
  */
 async function deployVaults(
   stellarHome: string,
-): Promise<{ onboarding: string; operations: string; funded: string; developers: string }> {
+): Promise<{ onboarding: string; operations: string; funded: string; developers: string; shop: string }> {
   const options = { timeout: 300_000, env: { ...process.env, XDG_CONFIG_HOME: stellarHome } };
   await run("stellar", ["keys", "generate", "e2e-admin", "--network", "local", "--fund"], options);
   // A fresh network has no token contract for XLM. Anyone may deploy it, once.
@@ -65,7 +65,7 @@ async function deployVaults(
     ],
     options,
   );
-  return { onboarding, operations, funded, developers: await deploy() };
+  return { onboarding, operations, funded, developers: await deploy(), shop: await deploy() };
 }
 
 async function ready(name: string, url: string, child: ChildProcess, logFile: string): Promise<void> {
@@ -197,6 +197,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
     process.env["E2E_OPERATIONS_VAULT"] = vaults.operations;
     process.env["E2E_FUNDED_VAULT"] = vaults.funded;
     process.env["E2E_DEVELOPERS_VAULT"] = vaults.developers;
+    process.env["E2E_SHOP_VAULT"] = vaults.shop;
     process.env["E2E_DATABASE_URL"] = database.urls.owner;
     process.env["E2E_API_LOG"] = apiLog;
     process.env["E2E_STELLAR_HOME"] = home;

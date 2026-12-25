@@ -11,13 +11,14 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-const APACHE_PACKAGES = new Set(["packages/core", "packages/sdk", "packages/stellar"]);
+const APACHE_PACKAGES = new Set(["packages/core", "packages/sdk", "packages/stellar", "examples/merchant-node"]);
 const LICENSE_FILES: Record<string, string> = {
   LICENSE: "GNU AFFERO GENERAL PUBLIC LICENSE",
   "packages/core/LICENSE": "Apache License",
   "packages/sdk/LICENSE": "Apache License",
   "packages/stellar/LICENSE": "Apache License",
   "contracts/LICENSE": "Apache License",
+  "examples/merchant-node/LICENSE": "Apache License",
   "docs/LICENSE": "Attribution 4.0 International",
 };
 
@@ -58,7 +59,7 @@ const problems: string[] = [];
 
 function workspacePackages(): string[] {
   const dirs = ["."];
-  for (const group of ["apps", "packages", "spikes"]) {
+  for (const group of ["apps", "packages", "examples", "spikes"]) {
     for (const name of readdirSync(join(root, group))) {
       if (existsSync(join(root, group, name, "package.json"))) dirs.push(`${group}/${name}`);
     }

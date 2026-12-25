@@ -164,6 +164,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
 | Pack the publishable `@centrava/stellar` | `pnpm stellar:pack` (tsdown build, `pnpm pack`, then checks the tarball by installing it into an empty project; publishes nothing) |
 | Check the `@centrava/sdk` package | `pnpm sdk:pack` (packs it, installs it into an empty project, runs and type-checks it; publishes nothing) |
+| Run the example shop | `pnpm example:merchant` on http://127.0.0.1:3200, after the setup in [its README](../../examples/merchant-node/README.md) |
 | Check the documentation site's links | `pnpm build && pnpm docs:links`: every link and `#section` of the built site must exist |
 | Chain integration test | `pnpm test:chain` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain: builds the vault, deploys it on the local network, pays W addresses, fetches and decodes the events; then the indexer end-to-end test: a throwaway Postgres in Docker, the built indexer as a real process, W payments credited and a withdrawal recorded; about 1 minute) |
 | Integration tests (database, API auth flow) | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |

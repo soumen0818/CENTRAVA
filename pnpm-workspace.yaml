@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - examples/*
 
 # Supply-chain safety (docs/security/threat-model.md, verification log O12):
 # do not install package versions published less than 1 day ago (value in minutes).

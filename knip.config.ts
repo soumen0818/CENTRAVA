@@ -51,6 +51,11 @@ const config: KnipConfig = {
       entry: ["scripts/*.ts"],
       ignoreDependencies: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
     },
+    "examples/*": {
+      // public/ is served to the browser, not imported.
+      entry: ["public/*.js"],
+      project: ["src/**/*.ts", "public/*.js"],
+    },
     "packages/config": {
       entry: ["vitest/*.js"],
     },

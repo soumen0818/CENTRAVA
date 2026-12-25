@@ -1019,3 +1019,18 @@ commands out of the quick start and runs them, from sign-up to a credited deposi
 **Why:** an API key opens your business's data. If people get used to pasting it into web pages, one day they paste
 it into a false one. The pages show a command to run in your own terminal instead.
 **In our code:** `playground: { enabled: false }` in `apps/docs/components/api-operation.tsx`.
+
+### Saving a webhook and its work together
+**What:** a webhook can arrive twice, and our program can crash halfway. The example shop saves two things in one
+database transaction: the event's ID, and the work it causes (a new payment). Either both are saved or neither.
+**Why it is safe:** if it arrives twice, the ID is already there and nothing happens. If the program crashes in the
+middle, nothing was saved, Centrava gets no "OK" and sends it again.
+**Analogy:** a shopkeeper who writes the receipt number and the sale on the same line, in one stroke. A second copy
+of the receipt is recognised at once.
+**In our code:** `receive()` in `examples/merchant-node/src/store.ts`.
+
+### Webhooks are news, the ledger is the truth
+**What:** the shop does not add up webhooks to know a balance. It asks Centrava's ledger. The webhook only says
+"something happened, look".
+**Why:** a message can be late or lost. A total built from messages would then be wrong, and nobody would notice.
+**In our code:** `GET /users/:id` in `examples/merchant-node/src/app.ts`.

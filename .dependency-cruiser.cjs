@@ -111,6 +111,19 @@ module.exports = {
       to: { path: packagesExcept("ui", "schemas", "core", "sdk") },
     },
     {
+      name: "examples-only-sdk",
+      severity: "error",
+      comment: "Examples are what a customer would write: the published SDK and nothing internal.",
+      from: { path: "^examples/" },
+      to: { path: ["^apps/", "^packages/(?!sdk/)"] },
+    },
+    {
+      name: "nothing-imports-examples",
+      severity: "error",
+      from: { path: "^(apps|packages)/" },
+      to: { path: "^examples/" },
+    },
+    {
       name: "no-dev-deps-in-production-code",
       severity: "error",
       comment: "Production code may not import devDependencies (they are not installed in images).",

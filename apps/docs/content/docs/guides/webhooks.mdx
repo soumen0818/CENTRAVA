@@ -16,7 +16,7 @@ asking.
 
 <Callout title="On your own machine">
   Set `ALLOW_HTTP_WEBHOOKS=true` in `.env` and restart. Then `http://` and local addresses work; write
-  `http://127.0.0.1:3000/…`, not `localhost`. This is refused in production.
+  `http://127.0.0.1:3200/…`, not `localhost`. This is refused in production.
 </Callout>
 
 ## What you receive
@@ -62,6 +62,8 @@ asking.
    Centrava counts it as failed.
 
 Before something that cannot be undone, such as paying out, [read the deposit again](/api-reference/deposits/get-deposit).
+
+The [example shop](https://github.com/soumen0818/CENTRAVA/tree/main/examples/merchant-node) follows all four, in a small Express app that you can run and copy.
 
 ## If your server is down
 

@@ -20,6 +20,7 @@ export function fromStack(
     | "E2E_OPERATIONS_VAULT"
     | "E2E_FUNDED_VAULT"
     | "E2E_DEVELOPERS_VAULT"
+    | "E2E_SHOP_VAULT"
     | "E2E_DATABASE_URL"
     | "E2E_API_LOG"
     | "E2E_STELLAR_HOME",

@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+  color: CanvasText;
+  background: Canvas;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.testnet {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  color: #1c1300;
+  background: #ffd257;
+}
+code {
+  overflow-wrap: anywhere;
+}
+input,
+button {
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  text-align: left;
+  vertical-align: top;
+}

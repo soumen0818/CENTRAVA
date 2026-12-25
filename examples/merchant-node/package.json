@@ -1,0 +1,27 @@
+{
+  "name": "@centrava/example-merchant-node",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "A small shop that takes Stellar deposits with Centrava: addresses, signed webhooks and balances.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@centrava/sdk": "workspace:*",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "26.6.12",
+    "standardwebhooks": "1.4.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
