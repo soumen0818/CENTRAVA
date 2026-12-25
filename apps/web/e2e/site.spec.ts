@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible, expectPagesAccessible } from "./support/accessibility.js";
 import { createOrganization, newPerson, signIn, signUp } from "./support/people.js";
 
-const PAGES = ["/", "/product", "/developers", "/security", "/about"];
+const PAGES = ["/", "/product", "/developers", "/security", "/about", "/terms", "/privacy"];
 
 test("the website is open to everyone, fits every width and meets WCAG 2.2 AA in both themes", async ({ page }) => {
   // Without the drawing-in animation: axe would measure half-transparent text.
@@ -20,7 +20,7 @@ test("every link and picture on the website leads somewhere", async ({ page, req
     }
   }
   for (const link of links) {
-    if (link.startsWith("https://")) continue; // other sites are not asked from a test
+    if (/^(https:|mailto:)/.test(link)) continue; // other sites are not asked from a test
     const [path = "", id] = link.split("#");
     if (path !== "") expect.soft((await request.get(path)).status(), link).toBe(200);
     if (id !== undefined && path !== "") {
@@ -28,6 +28,42 @@ test("every link and picture on the website leads somewhere", async ({ page, req
       await expect.soft(page.locator(`#${id}`), link).toHaveCount(1);
     }
   }
+});
+
+test("the documentation is a part of the website: /docs, with its search, and back", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.goto("/");
+  await page.getByRole("banner").getByRole("link", { name: "Documentation" }).click();
+  await expect(page).toHaveURL(/\/docs$/);
+  await expect(page.getByRole("heading", { name: "Introduction", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Quick start" }).first().click();
+  await expect(page).toHaveURL(/\/docs\/quick-start$/);
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Search").fill("unmatched");
+  await page.getByRole("dialog").getByText("Handling unmatched deposits").first().click();
+  await expect(page).toHaveURL(/\/docs\/guides\/unmatched-deposits/);
+  await page.getByRole("link", { name: "Back to the website" }).first().click();
+  await expect(page).toHaveURL(/3100\/$/);
+  expect(problems).toEqual([]);
+});
+
+test("nobody gets an account without accepting the terms", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Test Person");
+  await page.getByLabel("Work email").fill(newPerson().email);
+  await page.getByLabel("Password", { exact: true }).fill("a long enough password");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("checkbox", { name: /Terms of Service/ })).toBeFocused();
+  await expect(page.getByText("Check your email")).toBeHidden();
+  const terms = page.context().waitForEvent("page");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Terms of Service/ })
+    .click();
+  await expect((await terms).getByRole("heading", { name: "Terms of Service", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("Your name")).toHaveValue("Test Person");
 });
 
 test("on a phone, the menu opens, names the page and closes after a choice", async ({ page }) => {

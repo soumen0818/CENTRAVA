@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { EmailMessage, EmailSender } from "../../src/auth/email/email-sender.js";
 import { createTestApp } from "../../src/test-support/app.js";
 import { testApiEnv } from "../../src/test-support/env.js";
+import { TERMS } from "./support/dashboard.js";
 import { totp } from "./support/totp.js";
 
 const APP_URL = "http://localhost:3000";
@@ -110,7 +111,7 @@ function cookiesOf(response: request.Response): string {
 }
 
 async function signUp(address: string): Promise<void> {
-  const response = await post("/sign-up/email", { email: address, password: PASSWORD, name: "Test User" });
+  const response = await post("/sign-up/email", { email: address, password: PASSWORD, name: "Test User", ...TERMS });
   expect(response.status).toBe(200);
   expect(cookiesOf(response)).toBe("");
 }
@@ -192,14 +193,67 @@ describe("sign-up → verify → sign-in → create organization", () => {
   });
 
   it("rejects passwords shorter than 12 characters", async () => {
-    const response = await post("/sign-up/email", { email: uniqueEmail(), password: "short-pass1", name: "x" });
+    const response = await post("/sign-up/email", {
+      email: uniqueEmail(),
+      password: "short-pass1",
+      name: "x",
+      ...TERMS,
+    });
     expect(response.status).toBe(400);
+  });
+
+  it("creates no account without accepting the terms in force, and answers the same for a known address", async () => {
+    const { address: known } = await verifiedUser();
+    const unknown = uniqueEmail();
+    // Two requests: more would meet the limit on sign-ups.
+    for (const [address, terms] of [
+      [unknown, {}],
+      [known, { acceptedTermsVersion: "2020-01-01" }],
+    ] as const) {
+      const response = await post("/sign-up/email", { email: address, password: PASSWORD, name: "x", ...terms });
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe("TERMS_NOT_ACCEPTED");
+    }
+    expect((await admin.query("select 1 from users where email = $1", [unknown])).rowCount).toBe(0);
+  });
+
+  it("keeps the accepted version and the time, out of reach of requests and of the auth role", async () => {
+    const forged = await post("/sign-up/email", {
+      email: uniqueEmail(),
+      password: PASSWORD,
+      name: "x",
+      ...TERMS,
+      termsAcceptedAt: "2020-01-01T00:00:00Z",
+    });
+    expect(forged.status).toBe(400);
+
+    const { address, cookie } = await verifiedUser();
+    const stored = () =>
+      admin
+        .query("select terms_version, terms_accepted_at from users where email = $1", [address])
+        .then((r) => r.rows[0]);
+    const before = await stored();
+    expect(before.terms_version).toBe(TERMS["acceptedTermsVersion"]);
+    expect(Date.now() - before.terms_accepted_at.getTime()).toBeLessThan(60_000);
+    const session = await get("/get-session", cookie);
+    expect(JSON.stringify(session.body)).not.toMatch(/terms/i);
+    expect((await post("/update-user", { termsVersion: "none" }, cookie)).status).toBe(400);
+    expect(await stored()).toEqual(before);
+    const { rows } = await admin.query(
+      "select has_column_privilege('centrava_auth', 'users', c, 'UPDATE') as allowed from unnest(array['terms_version', 'terms_accepted_at']) c",
+    );
+    expect(rows).toEqual([{ allowed: false }, { allowed: false }]);
   });
 
   it("does not reveal whether an address is already registered", async () => {
     const { address } = await verifiedUser();
-    const again = await post("/sign-up/email", { email: address, password: PASSWORD, name: "Someone Else" });
-    const fresh = await post("/sign-up/email", { email: uniqueEmail(), password: PASSWORD, name: "Someone Else" });
+    const again = await post("/sign-up/email", { email: address, password: PASSWORD, name: "Someone Else", ...TERMS });
+    const fresh = await post("/sign-up/email", {
+      email: uniqueEmail(),
+      password: PASSWORD,
+      name: "Someone Else",
+      ...TERMS,
+    });
     expect(again.status).toBe(fresh.status);
   });
 

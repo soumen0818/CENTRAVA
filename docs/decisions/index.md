@@ -28,6 +28,8 @@ Format: lightweight [MADR](https://adr.github.io/madr/). Learn more in
 | [0019](0019-sdk-package-build.md) | Publish @centrava/sdk as plain ES modules built with tsc | Accepted |
 | [0020](0020-website-in-the-dashboard-app.md) | The public website is part of the dashboard app | Accepted |
 | [0021](0021-test-deposits-from-a-throwaway-payer.md) | Test deposits are paid by a throwaway account the API makes | Accepted |
+| [0022](0022-documentation-under-the-website.md) | The documentation is shown at `/docs` of the website | Accepted |
+| [0023](0023-terms-acceptance-at-sign-up.md) | Accepting the terms is part of the sign-up | Accepted |
 
 ## Template
 

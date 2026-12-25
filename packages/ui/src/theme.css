@@ -226,3 +226,44 @@
     transition-duration: 0s;
   }
 }
+
+/*
+ * Scroll bars in our colours: a slim rounded handle without a track or arrows, darker while in use. Safari
+ * and Chrome take the detailed rules; Firefox only knows the two short ones, which would switch the detailed
+ * ones off in Chrome.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--border-strong);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--accent);
+}
+
+/* With Windows' high contrast the system's own colours decide. */
+@media (forced-colors: active) {
+  ::-webkit-scrollbar-thumb {
+    background-color: ButtonText;
+  }
+}

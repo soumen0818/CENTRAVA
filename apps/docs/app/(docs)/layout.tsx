@@ -15,6 +15,17 @@ export default function Layout({ children }: { children: ReactNode }) {
           </span>
         ),
       }}
+      links={[
+        {
+          type: "custom",
+          // A plain link: the website is another app, outside this one's base path.
+          children: (
+            <a href="/" className="px-2 py-1.5 text-sm text-fd-muted-foreground hover:text-fd-foreground">
+              Back to the website
+            </a>
+          ),
+        },
+      ]}
       githubUrl="https://github.com/soumen0818/CENTRAVA"
     >
       {children}

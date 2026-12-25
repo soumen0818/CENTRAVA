@@ -1,6 +1,7 @@
 // Test helpers that act like the dashboard: sign up, verify and sign in through Better Auth, and
 // call the API with the session cookie.
 import { newUuid } from "@centrava/core";
+import { ACCEPTED_TERMS_FIELD, LEGAL_VERSION } from "@centrava/schemas";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type pg from "pg";
 import request from "supertest";
@@ -9,6 +10,8 @@ import type { EmailMessage, EmailSender } from "../../../src/auth/email/email-se
 
 export const APP_URL = "http://localhost:3000";
 export const PASSWORD = "correct horse battery staple";
+/** The part of a sign-up that accepts the terms. */
+export const TERMS = { [ACCEPTED_TERMS_FIELD]: LEGAL_VERSION };
 
 export interface TestUser {
   id: string;
@@ -66,7 +69,9 @@ export class Dashboard {
   /** Signs up, verifies and signs in a new user (Better Auth allows 3 sign-ups per 10 s). */
   async newUser(): Promise<TestUser> {
     const email = `user-${newUuid()}@example.test`;
-    expect((await this.authPatiently("/sign-up/email", { email, password: PASSWORD, name: "Test" })).status).toBe(200);
+    expect(
+      (await this.authPatiently("/sign-up/email", { email, password: PASSWORD, name: "Test", ...TERMS })).status,
+    ).toBe(200);
     const link = this.outbox.lastLinkTo(email);
     expect([200, 302]).toContain((await request(this.app.getHttpServer()).get(link.pathname + link.search)).status);
     const signIn = await this.authPatiently("/sign-in/email", { email, password: PASSWORD });

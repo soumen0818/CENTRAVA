@@ -1,8 +1,15 @@
 import { Logo } from "@centrava/ui/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SUPPORT_EMAIL } from "../../lib/contact";
 import { MatchingBoard } from "../site/matching-board";
 import { EnvironmentBanner } from "./environment-banner";
+
+const LINKS = [
+  { href: "/terms", label: "Terms of Service" },
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: `mailto:${SUPPORT_EMAIL}`, label: "Contact support" },
+];
 
 const FACTS = [
   {
@@ -25,6 +32,17 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             <Logo className="text-[1.5rem]" />
           </Link>
           <main className="flex flex-col gap-6">{children}</main>
+          <footer className="mt-10 border-t border-subtle pt-5">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-label font-normal text-secondary">
+              {LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <a href={href} className="inline-block py-1 underline-offset-4 hover:text-primary hover:underline">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </footer>
         </div>
         <aside
           aria-label="About Centrava"

@@ -101,7 +101,7 @@ constraints (`organizations` already existed, with Better Auth's column set, V32
 
 | Table | Key columns (ours in **bold**) |
 |---|---|
-| `users` | id, name, email (unique), email_verified, image, two_factor_enabled, created_at, updated_at |
+| `users` | id, name, email (unique), email_verified, image, two_factor_enabled, terms_version, terms_accepted_at (both set at sign-up and never changed, ADR-0023; null for older accounts), created_at, updated_at |
 | `sessions` | id, user_id, token (unique), expires_at, ip_address, user_agent, active_organization_id, created_at, updated_at. **Trigger `sessions_cap_lifetime`**: `created_at` never changes and `expires_at` is capped at `created_at + 30 days` |
 | `accounts` | id, user_id, account_id, provider_id, password (scrypt hash), OAuth token columns (unused: no social sign-in) |
 | `verifications` | id, identifier, value, expires_at: email verification and password reset tokens (1 hour) |

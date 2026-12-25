@@ -26,15 +26,34 @@ describe("the sign-in redirect", () => {
   });
 });
 
+describe("the documentation", () => {
+  it("is answered by its own server, which does not learn who is signed in", () => {
+    const response = proxy(
+      new NextRequest("http://localhost:3000/docs/api/search?query=vault", {
+        headers: { cookie: "centrava.session_token=x", authorization: "Bearer x", accept: "text/html" },
+      }),
+    );
+    expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:3001/docs/api/search?query=vault");
+    const forwarded = response.headers.get("x-middleware-override-headers")?.split(",");
+    expect(forwarded).toContain("accept");
+    expect(forwarded).not.toContain("cookie");
+    expect(forwarded).not.toContain("authorization");
+  });
+});
+
 describe("which pages need a session", () => {
   // Next anchors matchers at both ends.
-  const guarded = new RegExp(`^${config.matcher[0]}$`);
+  const guarded = new RegExp(`^${config.matcher.at(-1)}$`);
   it.each([
     "/",
     "/product",
     "/developers",
     "/security",
     "/about",
+    "/terms",
+    "/privacy",
+    "/docs",
+    "/docs/quick-start",
     "/sign-in",
     "/sign-up",
     "/forgot-password",
@@ -48,6 +67,7 @@ describe("which pages need a session", () => {
     "/invitations/inv_1",
     "/acme/testnet/overview",
     "/about-us/testnet/overview",
+    "/docs-team/testnet/overview",
     "/product-co/testnet/overview",
     "/sign-in-labs/testnet/overview",
   ])("%s is guarded", (path) => expect(guarded.test(path)).toBe(true));

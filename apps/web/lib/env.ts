@@ -1,6 +1,8 @@
 // Server-side configuration of the dashboard. The web app holds no secrets (ADR-0015): only where
 // the API is. Read at request time, so one Docker image works in every deployment.
 
+import { DOCS_PATH } from "./navigation";
+
 export const REPOSITORY_URL = "https://github.com/soumen0818/CENTRAVA";
 
 const DEV_API_URL = "http://localhost:4000";
@@ -25,13 +27,16 @@ export function publicApiUrl(env: Record<string, string | undefined> = process.e
   return env["NODE_ENV"] === "production" ? null : apiUrl(env);
 }
 
-/** A page of the documentation site, or the same documents on GitHub where no site is configured. */
-export function docsUrl(path = "", env: Record<string, string | undefined> = process.env): string {
+/** Where the documentation server is, for forwarding `/docs` to it (proxy.ts). Null: there is none. */
+export function docsServerUrl(env: Record<string, string | undefined> = process.env): string | null {
   const value = env["DOCS_URL"];
-  if (value) return `${baseUrl("DOCS_URL", value)}${path}`;
-  return env["NODE_ENV"] === "production"
-    ? `${REPOSITORY_URL}/tree/main/apps/docs/content/docs`
-    : `http://localhost:3001${path}`;
+  if (value) return baseUrl("DOCS_URL", value);
+  return env["NODE_ENV"] === "production" ? null : "http://localhost:3001";
+}
+
+/** A page of the documentation, or the same documents on GitHub where there is no documentation server. */
+export function docsUrl(path = "", env: Record<string, string | undefined> = process.env): string {
+  return docsServerUrl(env) === null ? `${REPOSITORY_URL}/tree/main/apps/docs/content/docs` : `${DOCS_PATH}${path}`;
 }
 
 /** The dashboard's own public address, for links that need a full URL. Null when it is not configured. */

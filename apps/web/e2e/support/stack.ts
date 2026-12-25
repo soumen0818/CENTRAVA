@@ -13,7 +13,7 @@ import { promisify } from "node:util";
 import { STELLAR_PASSPHRASES } from "@centrava/core/env";
 import { runMigrations, seedDemo } from "@centrava/db";
 import { startTestDatabase, type TestDatabase } from "@centrava/db/testing";
-import { API_METRICS_PORT, API_URL, INDEXER_URL, WEB_URL, WORKER_URL } from "./ports.js";
+import { API_METRICS_PORT, API_URL, DOCS_URL, INDEXER_URL, WEB_URL, WORKER_URL } from "./ports.js";
 
 const run = promisify(execFile);
 const repoRoot = resolve(import.meta.dirname, "../../../..");
@@ -185,10 +185,17 @@ export default async function startStack(): Promise<() => Promise<void>> {
       `${WORKER_URL}/readyz`,
     );
     await start(
+      "docs",
+      "apps/docs",
+      ["node_modules/next/dist/bin/next", "start", "--port", portOf(DOCS_URL)],
+      { NODE_ENV: "production" },
+      `${DOCS_URL}/healthz`,
+    );
+    await start(
       "web",
       "apps/web",
       ["node_modules/next/dist/bin/next", "start", "--port", portOf(WEB_URL)],
-      { NODE_ENV: "production", API_URL, API_PUBLIC_URL: API_URL },
+      { NODE_ENV: "production", API_URL, API_PUBLIC_URL: API_URL, DOCS_URL },
       `${WEB_URL}/healthz`,
     );
 

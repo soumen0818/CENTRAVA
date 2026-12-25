@@ -1,11 +1,22 @@
 "use client";
 
+import { ACCEPTED_TERMS_FIELD, LEGAL_VERSION } from "@centrava/schemas/legal";
 import { Alert, AlertDescription, AlertTitle, Button, Input, Label } from "@centrava/ui/react";
 import { MailCheck } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { NewPasswordField } from "../../../components/auth/new-password-field";
 import { authErrorMessage, authPost, verifiedCallbackUrl } from "../../../lib/auth-client";
 import { FormError } from "../auth-parts";
+
+/** Opens beside the form, so what was typed is not lost. */
+function NewTabLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" className="text-info underline underline-offset-4 hover:no-underline">
+      {children}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
 
 export function SignUpForm({ next }: { next: string }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -24,6 +35,8 @@ export function SignUpForm({ next }: { next: string }) {
       email,
       password: String(form.get("password") ?? ""),
       callbackURL: verifiedCallbackUrl(window.location.origin, next),
+      // The box is required, so the browser sends the form only when it is ticked. The API checks it again.
+      ...(form.get("terms") === "accepted" ? { [ACCEPTED_TERMS_FIELD]: LEGAL_VERSION } : {}),
     });
     setBusy(false);
     if (result.ok) setSentTo(email);
@@ -80,6 +93,20 @@ export function SignUpForm({ next }: { next: string }) {
         <Input id="email" name="email" type="email" autoComplete="email" required />
       </div>
       <NewPasswordField label="Password" />
+      <div className="flex items-start gap-2.5">
+        <input
+          type="checkbox"
+          id="terms"
+          name="terms"
+          value="accepted"
+          required
+          className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
+        />
+        <label htmlFor="terms" className="text-body">
+          I accept the <NewTabLink href="/terms">Terms of Service</NewTabLink> and have read the{" "}
+          <NewTabLink href="/privacy">Privacy Policy</NewTabLink>.
+        </label>
+      </div>
       <Button type="submit" disabled={busy}>
         {busy ? "Creating your account…" : "Create account"}
       </Button>

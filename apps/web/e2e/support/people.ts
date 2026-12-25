@@ -56,6 +56,7 @@ export async function signUp(page: Page, person: Person): Promise<void> {
   await page.getByLabel("Your name").fill("Test Person");
   await page.getByLabel("Work email").fill(person.email);
   await page.getByLabel("Password", { exact: true }).fill(person.password);
+  await page.getByRole("checkbox", { name: /Terms of Service/ }).check();
   await submit(page, "Create account", () => page.getByText("Check your email").waitFor());
   await page.goto(await emailedLink(person.email, "/verify-email"));
   await expect(page.getByText("Your email address is verified")).toBeVisible();

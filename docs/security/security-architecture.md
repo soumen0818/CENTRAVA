@@ -15,6 +15,10 @@ verified behaviour behind each choice is in the verification log (V59).
   address must be verified before the first session, and before creating an organization.
   Verification and password-reset links are valid for 1 hour. Sign-up answers the same way
   whether or not the address is already registered.
+- **Accepting the terms is part of sign-up** (ADR-0023). The request must carry
+  `acceptedTermsVersion`, equal to the current `LEGAL_VERSION`; otherwise the API answers 400
+  `TERMS_NOT_ACCEPTED` before anything is stored. The user row keeps the version and the time, which
+  no later request can change. (`apps/api/src/auth/terms-acceptance.ts`)
 - **Breached passwords are refused** (NIST SP 800-63B) at sign-up, password change and reset
   (`PASSWORD_COMPROMISED`), using the Have I Been Pwned range API with k-anonymity: only the first
   5 characters of the password's SHA-1 hash are sent, with response padding requested; the match

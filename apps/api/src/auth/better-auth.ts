@@ -19,6 +19,7 @@ import { invitationHooks } from "./invitation-hooks.js";
 import { checkOrganizationSlug } from "./organization-slug-hook.js";
 import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
+import { TERMS_FIELDS, termsAcceptance } from "./terms-acceptance.js";
 
 export const AUTH_BASE_PATH = "/v1/auth";
 
@@ -89,6 +90,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         twoFactor: schema.twoFactors,
       },
     }),
+    user: { additionalFields: TERMS_FIELDS },
     emailAndPassword: {
       enabled: true,
       // No session (and no organization) before the email address is verified.
@@ -170,6 +172,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         backupCodeOptions: { storeBackupCodes: "encrypted" },
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
       }),
+      termsAcceptance(),
       ...(passwordBreachChecker === undefined ? [] : [passwordBreachCheck(passwordBreachChecker)]),
     ],
   });

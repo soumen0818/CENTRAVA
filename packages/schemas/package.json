@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./legal": {
+      "types": "./dist/access/legal.d.ts",
+      "default": "./dist/access/legal.js"
+    },
     "./organization-slug": {
       "types": "./dist/access/organization-slug.d.ts",
       "default": "./dist/access/organization-slug.js"

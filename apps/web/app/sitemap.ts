@@ -7,5 +7,7 @@ export const dynamic = "force-dynamic";
 export default function sitemap(): MetadataRoute.Sitemap {
   const url = siteUrl();
   if (url === null) return [];
-  return ["", "/product", "/developers", "/security", "/about"].map((path) => ({ url: `${url}${path}` }));
+  return ["", "/product", "/developers", "/security", "/about", "/terms", "/privacy"].map((path) => ({
+    url: `${url}${path}`,
+  }));
 }

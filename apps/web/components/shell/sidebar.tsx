@@ -33,7 +33,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <OrgSwitcher />
         <EnvironmentSwitcher />
       </div>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2 [scrollbar-width:thin]">
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2">
         {visibleNav(permissions).map((group) => (
           <div key={group.label ?? "top"} className="mb-4">
             {group.label ? <h2 className="px-2 pb-1 text-caption text-secondary">{group.label}</h2> : null}

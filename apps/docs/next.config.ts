@@ -8,7 +8,17 @@ const nextConfig: NextConfig = {
   // Trace files from the monorepo root so workspace packages end up in the standalone bundle.
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   poweredByHeader: false,
+  // Visitors read the documentation at /docs of the website, which forwards to this server (ADR-0022).
+  basePath: "/docs",
+  // For whoever opens this server directly, and for the container's health check.
+  redirects: async () =>
+    [
+      { source: "/", destination: "/docs" },
+      { source: "/healthz", destination: "/docs/healthz" },
+    ].map((redirect) => ({ ...redirect, basePath: false as const, permanent: false })),
   reactStrictMode: true,
+  // The round "N" badge in development covers the link to GitHub.
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"] },

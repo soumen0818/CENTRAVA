@@ -58,6 +58,10 @@ Build from the repository root (the build needs the whole workspace). `PORT` onl
 container health check probes; the app itself reads `API_PORT`, `INDEXER_PORT`, `WORKER_PORT` or
 `PORT` (Next).
 
+`web` shows the documentation at `/docs` by forwarding to the `docs` container, so give it that
+container's address when it starts, for example `DOCS_URL=http://docs:3001` (ADR-0022). Without it,
+the links go to the documentation on GitHub.
+
 How the images are hardened:
 
 - **Multi-stage:** build tools, dev dependencies and source code never reach the final image.

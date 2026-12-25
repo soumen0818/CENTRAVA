@@ -1,7 +1,7 @@
 import { cn } from "@centrava/ui/react";
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { SiteLink } from "./site-link";
 
 // The website's own sizes. The dashboard's text is small because people work in it all day; here people read.
 
@@ -89,7 +89,7 @@ export function SiteButton({
   children: ReactNode;
 }) {
   return (
-    <Link
+    <SiteLink
       href={href}
       className={cn(
         "inline-flex h-11 items-center justify-center rounded-control px-5 text-[0.9375rem] font-medium transition-colors duration-150 ease-standard",
@@ -97,28 +97,28 @@ export function SiteButton({
       )}
     >
       {children}
-    </Link>
+    </SiteLink>
   );
 }
 
 /** A link on its own line, to more about the same thing. */
 export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
+    <SiteLink
       href={href}
       className="inline-flex items-center gap-1.5 self-start text-[0.9375rem] font-medium text-info underline-offset-4 hover:underline"
     >
       {children}
       <ArrowRight aria-hidden="true" className="size-4" />
-    </Link>
+    </SiteLink>
   );
 }
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-info underline underline-offset-4 hover:no-underline">
+    <SiteLink href={href} className="text-info underline underline-offset-4 hover:no-underline">
       {children}
-    </Link>
+    </SiteLink>
   );
 }
 

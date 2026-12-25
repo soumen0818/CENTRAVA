@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DASHBOARD_PATH } from "../../lib/navigation";
+import { SiteLink } from "./site-link";
 
 const PAGES = [
   { href: "/product", label: "Product" },
@@ -101,13 +102,13 @@ export function SiteHeader({ signedIn, docsHref }: SiteHeaderProps) {
             <ul className="flex flex-col">
               {[...PAGES, { href: docsHref, label: "Documentation" }].map(({ href, label }) => (
                 <li key={label}>
-                  <Link
+                  <SiteLink
                     href={href}
                     aria-current={pathname === href ? "page" : undefined}
                     className="flex h-11 items-center rounded-control px-2 text-[1rem] hover:bg-elevated aria-[current=page]:bg-accent-tint aria-[current=page]:font-medium"
                   >
                     {label}
-                  </Link>
+                  </SiteLink>
                 </li>
               ))}
             </ul>

@@ -69,7 +69,9 @@ test("a password typed before the page's scripts have loaded never ends up in th
   ] as const) {
     await page.goto(path);
     for (const field of await page.locator("input[required]").all()) {
-      await field.fill((await field.getAttribute("type")) === "email" ? "person@example.test" : "test only password");
+      const type = await field.getAttribute("type");
+      if (type === "checkbox") await field.check();
+      else await field.fill(type === "email" ? "person@example.test" : "test only password");
     }
     const [request] = await Promise.all([
       page.waitForRequest((candidate) => candidate.isNavigationRequest()),

@@ -12,6 +12,9 @@ const site = fileURLToPath(new URL("../.next/server/app/", import.meta.url));
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const REPOSITORY_URL = /^https:\/\/github\.com\/soumen0818\/CENTRAVA\/(?:blob|tree)\/main\/([^#?]*)(?:#(.*))?$/;
 
+// The site is served below this path; "/" is the website, which is another app.
+const BASE = "/docs";
+
 const decode = (text: string) =>
   text.replace(/&(amp|quot|lt|gt|#x27|#39);/g, (_, name: string) => {
     const characters: Record<string, string> = { amp: "&", quot: '"', lt: "<", gt: ">", "#x27": "'", "#39": "'" };
@@ -24,7 +27,7 @@ for (const file of await readdir(site, { recursive: true })) {
   const html = (await readFile(join(site, file), "utf8")).replace(/<script\b[\s\S]*?<\/script>/g, "");
   const values = (pattern: RegExp) => new Set([...html.matchAll(pattern)].map(([, value]) => decode(value ?? "")));
   const path = `/${file.slice(0, -".html".length)}`;
-  pages.set(path === "/index" ? "/" : path, {
+  pages.set(path === "/index" ? BASE : `${BASE}${path}`, {
     ids: values(/\sid="([^"]*)"/g),
     links: values(/<a\b[^>]*?\shref="([^"]*)"/g),
   });
@@ -51,8 +54,9 @@ async function problem(from: string, link: string): Promise<string | undefined> 
     else return "a relative or unsafe address";
     return undefined;
   }
+  if (link === "/") return undefined;
   const url = new URL(link, `http://site${from}`);
-  const target = pages.get(url.pathname === "/" ? "/" : url.pathname.replace(/\/$/, ""));
+  const target = pages.get(url.pathname.replace(/\/$/, ""));
   if (!target) return "no such page";
   return url.hash && !target.ids.has(decodeURIComponent(url.hash.slice(1))) ? "no such section" : undefined;
 }

@@ -28,7 +28,7 @@ The web server holds no secrets and never talks to the database.
 |---|---|
 | `API_URL` | The API's internal URL. Required in production; `http://localhost:4000` in development. Read at request time, so one image fits every deployment. |
 | `API_PUBLIC_URL` | Where your customers' servers reach the API, shown in the quick start's commands. Optional: without it, production shows a placeholder to fill in (never the internal `API_URL`), and development shows `API_URL`. |
-| `DOCS_URL` | Where the documentation site is, for the website's links. Without it, production links to the same documents on GitHub, and development to `http://localhost:3001`. |
+| `DOCS_URL` | Where the documentation server (`apps/docs`) is, as this server reaches it. Visitors read it at `/docs` (ADR-0022). Without it, production links to the same documents on GitHub, and development uses `http://localhost:3001`. |
 | `APP_URL` | This server's own public address, for the sitemap and the pictures of shared links. Optional. |
 
 In production, run it behind an edge proxy that sets `X-Forwarded-For`, and name this server in the

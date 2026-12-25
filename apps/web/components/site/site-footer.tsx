@@ -1,6 +1,7 @@
 import { Logo } from "@centrava/ui/react";
-import Link from "next/link";
+import { SUPPORT_EMAIL } from "../../lib/contact";
 import { docsUrl, REPOSITORY_URL } from "../../lib/env";
+import { SiteLink } from "./site-link";
 
 const file = (path: string) => `${REPOSITORY_URL}/blob/main/${path}`;
 
@@ -35,6 +36,7 @@ const GROUPS = [
       { href: file("docs/plan/implementation-plan.md"), label: "Roadmap" },
       { href: file("CONTRIBUTING.md"), label: "Contribute" },
       { href: `${REPOSITORY_URL}/issues`, label: "Report a problem" },
+      { href: `mailto:${SUPPORT_EMAIL}`, label: "Contact" },
     ],
   },
 ];
@@ -45,9 +47,9 @@ export function SiteFooter() {
       <div className="mx-auto max-w-[76rem] px-5 py-14 sm:px-8">
         <div className="grid gap-12 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="flex max-w-xs flex-col items-start gap-4">
-            <Link href="/" aria-label="Centrava home page" className="rounded-control">
+            <SiteLink href="/" aria-label="Centrava home page" className="rounded-control">
               <Logo className="text-[1.25rem]" />
-            </Link>
+            </SiteLink>
             <p className="text-secondary">The infrastructure behind every transaction. Starting with Stellar.</p>
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
@@ -57,12 +59,12 @@ export function SiteFooter() {
                 <ul className="mt-3 flex flex-col">
                   {links.map(({ href, label }) => (
                     <li key={label}>
-                      <Link
+                      <SiteLink
                         href={href}
                         className="inline-block py-1.5 text-body text-secondary underline-offset-4 hover:text-primary hover:underline"
                       >
                         {label}
-                      </Link>
+                      </SiteLink>
                     </li>
                   ))}
                 </ul>
@@ -73,12 +75,20 @@ export function SiteFooter() {
         <div className="mt-14 flex flex-col gap-2 border-t border-subtle pt-6 text-label font-normal text-secondary sm:flex-row sm:justify-between sm:gap-8">
           <p>
             Open source under{" "}
-            <Link href={file("LICENSE")} className="underline underline-offset-4 hover:text-primary">
+            <SiteLink href={file("LICENSE")} className="underline underline-offset-4 hover:text-primary">
               AGPL-3.0
-            </Link>
+            </SiteLink>
             . The SDK and the vault contract are Apache-2.0.
           </p>
           <p>In early development. Not independently audited.</p>
+          <p className="flex gap-5">
+            <SiteLink href="/terms" className="underline-offset-4 hover:text-primary hover:underline">
+              Terms
+            </SiteLink>
+            <SiteLink href="/privacy" className="underline-offset-4 hover:text-primary hover:underline">
+              Privacy
+            </SiteLink>
+          </p>
         </div>
       </div>
     </footer>

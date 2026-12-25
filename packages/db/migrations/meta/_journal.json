@@ -267,6 +267,13 @@
       "when": 1798141864102,
       "tag": "0037_exception-deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798188708617,
+      "tag": "0038_terms-acceptance",
+      "breakpoints": true
     }
   ]
 }

@@ -51,6 +51,8 @@ const MESSAGES: Record<string, string> = {
   PASSWORD_TOO_LONG: "Use at most 128 characters.",
   ORGANIZATION_ALREADY_EXISTS: "This URL name is taken. Choose another one.",
   ORGANIZATION_SLUG_ALREADY_TAKEN: "This URL name is taken. Choose another one.",
+  TERMS_NOT_ACCEPTED:
+    "Accept the Terms of Service and the Privacy Policy. If you did, reload this page: they have changed.",
   INVITATION_NOT_FOUND: "This invitation has expired, was cancelled or was already used.",
 };
 

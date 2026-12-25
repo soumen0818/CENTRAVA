@@ -54,6 +54,8 @@
 
 ```
 (site)/ · product · developers · security · about      (the public website, ADR-0020)
+(site)/terms · privacy   (linked from every auth page and accepted at sign-up, ADR-0023)
+/docs/…                  (the documentation, served by apps/docs through apps/web, ADR-0022)
 dashboard                (to the first organization, or to creating one)
 (auth)/sign-in (with the two-factor step) · sign-up · forgot-password · reset-password
 (onboarding)/onboarding/organization · invitations/[id]

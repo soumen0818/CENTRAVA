@@ -31,6 +31,7 @@
   --color-fd-primary-foreground: #ffffff; /* surface */
   --color-fd-ring: #0b5a63; /* focus-ring */
   --accent: #0b5a63; /* accent */
+  --scrollbar: #748788; /* border-strong */
   --testnet: #855300; /* warning-text */
   --testnet-tint: #fcf1dc; /* warning-tint */
 }
@@ -53,6 +54,7 @@
   --color-fd-primary-foreground: #0a1416; /* canvas */
   --color-fd-ring: #3fa7b0; /* focus-ring */
   --accent: #3fa7b0; /* accent */
+  --scrollbar: #637e80; /* border-strong */
   --testnet: #f0b95b; /* warning-text */
   --testnet-tint: #33260f; /* warning-tint */
 }
@@ -81,4 +83,45 @@
   --color-fd-muted: #182a2e; /* elevated */
   --color-fd-secondary: #182a2e; /* elevated */
   --color-fd-muted-foreground: #93a8a9; /* text-secondary */
+}
+
+/*
+ * Scroll bars in our colours: a slim rounded handle without a track or arrows, darker while in use. Safari
+ * and Chrome take the detailed rules; Firefox only knows the two short ones, which would switch the detailed
+ * ones off in Chrome.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--scrollbar);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--accent);
+}
+
+/* With Windows' high contrast the system's own colours decide. */
+@media (forced-colors: active) {
+  ::-webkit-scrollbar-thumb {
+    background-color: ButtonText;
+  }
 }

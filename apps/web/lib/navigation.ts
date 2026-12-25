@@ -133,6 +133,9 @@ export function switchEnvironmentPath(pathname: string, target: EnvironmentName)
   return shellPath(decodeURIComponent(org), target, item?.path ?? "overview");
 }
 
+/** The documentation on this site. Another Next.js app answers there: link with `SiteLink`, not `Link`. */
+export const DOCS_PATH = "/docs";
+
 /** The dashboard's front door: the first organization, or creating one. `/` is the public website. */
 export const DASHBOARD_PATH = "/dashboard";
 

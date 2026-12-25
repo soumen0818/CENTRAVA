@@ -18,17 +18,24 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 const roleList = sql.raw(MEMBER_ROLES.map((role) => `'${role}'`).join(", "));
 
-export const users = pgTable("users", {
-  id: primaryId(),
-  name: text("name").notNull(),
-  /** Stored lower-case by Better Auth. */
-  email: text("email").notNull().unique("users_email_unique"),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: primaryId(),
+    name: text("name").notNull(),
+    /** Stored lower-case by Better Auth. */
+    email: text("email").notNull().unique("users_email_unique"),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /** The version of the terms accepted at sign-up, and when. Null: an account from before migration 0038. */
+    termsVersion: text("terms_version"),
+    termsAcceptedAt: timestamptz("terms_accepted_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [check("users_terms_check", sql`(${table.termsVersion} IS NULL) = (${table.termsAcceptedAt} IS NULL)`)],
+);
 
 /**
  * Dashboard sessions. `expires_at` slides forward while the session is used (7 days idle) but a

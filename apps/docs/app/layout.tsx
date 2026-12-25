@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         {/* The single-letter theme shortcut is off (WCAG 2.1.4). */}
-        <RootProvider theme={{ hotKey: false }}>
+        <RootProvider theme={{ hotKey: false }} search={{ options: { api: "/docs/api/search" } }}>
           {/* No id, so it cannot be closed: testnet must stay unmistakable. */}
           <Banner role="note" height="2.5rem" className="testnet-band">
             <strong className="me-1.5">Testnet only.</strong> Early development, not audited.

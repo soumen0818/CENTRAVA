@@ -1,7 +1,8 @@
 # @centrava/docs
 
 The public documentation site: concepts, guides, the API reference and the error catalogue. Built with
-Next.js and [Fumadocs](https://fumadocs.dev). In development: http://localhost:3001.
+Next.js and [Fumadocs](https://fumadocs.dev). Visitors read it at `/docs` of the website:
+in development http://localhost:3000/docs. The website forwards to this server on port 3001 (ADR-0022).
 
 | Path | What it is |
 |---|---|
@@ -16,7 +17,7 @@ Next.js and [Fumadocs](https://fumadocs.dev). In development: http://localhost:3
 - Write for someone who does not know Centrava, in short and plain sentences. Internal design documents stay in
   [`docs/`](../../docs/).
 - Describe only what works today, and say plainly what does not. No claims about audits or production use.
-- Link to pages with their address (`/concepts/ledger`), and to the repository with its full GitHub address.
+- Link to pages with their address, without `/docs` (`/concepts/ledger`; the prefix is added), and to the repository with its full GitHub address.
 - The commands in `quick-start.mdx` are run by a browser test (`apps/web/e2e/docs-quick-start.spec.ts`), which finds them
   by section heading. If you rename a section, change the test too.
 

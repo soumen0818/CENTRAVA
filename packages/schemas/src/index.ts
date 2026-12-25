@@ -1,6 +1,7 @@
 // @centrava/schemas: the API contract. Zod schemas for every route, the error catalogue and the
 // OpenAPI document generated from them (ADR-0011).
 
+export { ACCEPTED_TERMS_FIELD, LEGAL_VERSION } from "./access/legal.js";
 export {
   isValidOrganizationSlug,
   ORGANIZATION_SLUG_PATTERN,

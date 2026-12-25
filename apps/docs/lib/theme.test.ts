@@ -16,8 +16,8 @@ function values(selector: string): [name: string, value: string, token: string][
 
 describe("the site's colours are the design tokens", () => {
   it.each<[string, ThemeName, number]>([
-    [":root", "light", 19],
-    [".dark", "dark", 19],
+    [":root", "light", 20],
+    [".dark", "dark", 20],
     [".dark #nd-sidebar", "dark", 3],
   ])("%s", (selector, theme, count) => {
     const found = values(selector);

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BreachCheckResult, PasswordBreachChecker } from "../../src/auth/password-breach.js";
 import { createTestApp } from "../../src/test-support/app.js";
 import { testApiEnv } from "../../src/test-support/env.js";
-import { APP_URL, cookiesOf, Dashboard, Outbox, PASSWORD, type TestUser } from "./support/dashboard.js";
+import { APP_URL, cookiesOf, Dashboard, Outbox, PASSWORD, TERMS, type TestUser } from "./support/dashboard.js";
 
 const BREACHED = "password1234567";
 const OUTAGE = "hibp cannot be reached";
@@ -59,9 +59,16 @@ function expectCompromised(response: { status: number; body: { code?: string } }
 describe("breached passwords", () => {
   it("are refused at sign-up, the same way whether or not the email already has an account", async () => {
     expectCompromised(
-      await dashboard.auth("/sign-up/email", { email: "new-user@example.test", password: BREACHED, name: "N" }),
+      await dashboard.auth("/sign-up/email", {
+        email: "new-user@example.test",
+        password: BREACHED,
+        name: "N",
+        ...TERMS,
+      }),
     );
-    expectCompromised(await dashboard.auth("/sign-up/email", { email: user.email, password: BREACHED, name: "N" }));
+    expectCompromised(
+      await dashboard.auth("/sign-up/email", { email: user.email, password: BREACHED, name: "N", ...TERMS }),
+    );
     const { rowCount } = await admin.query("select 1 from users where email = 'new-user@example.test'");
     expect(rowCount).toBe(0);
   });
