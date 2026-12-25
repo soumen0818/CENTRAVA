@@ -1,8 +1,9 @@
 // The dashboard's server-side calls to the API, made while rendering a page. They forward only the
-// browser's cookie header, so the API sees the same signed-in member the browser is.
+// browser's cookies and its address, so the API sees the same signed-in member, and counts its limits
+// for that visitor and not for this server, which would be one limit for everybody.
 import "server-only";
 import { type AuthContext, createClient, getAuthContext, getOrganization, type Organization } from "@centrava/sdk/api";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { ApiProblem, unwrap } from "./api-problem";
 import { apiUrl } from "./env";
@@ -22,18 +23,21 @@ export interface MemberOrganization {
   readonly slug: string;
 }
 
-async function cookieHeader(): Promise<string> {
-  return (await cookies())
+async function visitorHeaders(): Promise<Record<string, string>> {
+  const cookie = (await cookies())
     .getAll()
     .map(({ name, value }) => `${name}=${value}`)
     .join("; ");
+  // The API believes it only from the proxies in its TRUST_PROXY.
+  const address = (await headers()).get("x-forwarded-for");
+  return { cookie, ...(address === null ? {} : { "x-forwarded-for": address }) };
 }
 
 async function authGet<T>(path: string): Promise<T> {
-  // Cookies first: reading them tells Next to render per request, never at build time.
-  const cookie = await cookieHeader();
+  // Headers first: reading them tells Next to render per request, never at build time.
+  const visitor = await visitorHeaders();
   const response = await fetch(`${apiUrl()}/v1/auth${path}`, {
-    headers: { cookie, accept: "application/json" },
+    headers: { ...visitor, accept: "application/json" },
     cache: "no-store",
   });
   if (!response.ok) {
@@ -82,10 +86,10 @@ export function getInvitation(id: string): Promise<InvitationDetails> {
   return authGet<InvitationDetails>(`/organization/get-invitation?id=${encodeURIComponent(id)}`);
 }
 
-function apiClient(organization: string, environment: EnvironmentName, cookie: string) {
+function apiClient(organization: string, environment: EnvironmentName, visitor: Record<string, string>) {
   return createClient({
     baseUrl: apiUrl(),
-    headers: { cookie, "Centrava-Environment": environment, "Centrava-Organization": organization },
+    headers: { ...visitor, "Centrava-Environment": environment, "Centrava-Organization": organization },
     cache: "no-store",
   });
 }
@@ -97,7 +101,7 @@ export interface ShellAccess {
 
 /** Who the member is in this organization and environment (`/v1/whoami` + `/v1/organization`). */
 export async function loadShellAccess(organization: string, environment: EnvironmentName): Promise<ShellAccess> {
-  const client = apiClient(organization, environment, await cookieHeader());
+  const client = apiClient(organization, environment, await visitorHeaders());
   const [context, org] = await Promise.all([unwrap(getAuthContext({ client })), unwrap(getOrganization({ client }))]);
   return { context, organization: org };
 }

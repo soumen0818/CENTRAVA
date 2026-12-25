@@ -1,5 +1,6 @@
 // Rate-limit counters for Better Auth's own limits (sign-in and sign-up: 3 per 10 s per client
-// address; password reset and verification email: 3 per minute; everything else: 100 per minute).
+// address; password reset and verification email: 3 per minute; everything else: 100 per minute, except the reads
+// named in better-auth.ts).
 //
 // Better Auth's built-in "memory" storage is one map shared by the whole process. This store
 // belongs to one Better Auth instance instead (tests start several), keeps the same fixed-window

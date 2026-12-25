@@ -52,7 +52,7 @@ verified behaviour behind each choice is in the verification log (V59).
   Better Auth applies the same 10-minute rule to its own sensitive endpoints.
 - Brute-force protection: Better Auth's rate limits per client address (sign-in and sign-up 3 per
   10 s; password reset and verification emails 3 per minute; other auth endpoints 100 per
-  minute), counted per API process. The client address is taken from the connection (Express
+  minute; reading the own session and organizations, which every dashboard page does, 1,000), counted per API process. The client address is taken from the connection (Express
   `req.ip`; behind proxies, only those listed in `TRUST_PROXY`). Our own token buckets come on top
   (P5-T06, api-guidelines §9): per API key, per member, per address on public routes, and per
   address for failed authentication (refused before any credential lookup once used up).

@@ -230,6 +230,17 @@ describe("sessions", () => {
     expect(rows[0]?.ip_address).not.toMatch(/203\.0\.113\./);
   });
 
+  it("lets a team behind one address keep reading its sessions, while other endpoints stay at 100", async () => {
+    const statuses = async (path: string) => {
+      const all: number[] = [];
+      for (let i = 0; i < 130; i++) all.push((await get(path)).status);
+      return all;
+    };
+    expect((await statuses("/get-session")).filter((status) => status === 429)).toEqual([]);
+    expect(await statuses("/organization/list")).not.toContain(429);
+    expect((await statuses("/organization/list-user-invitations")).filter((status) => status === 429)).toHaveLength(30);
+  });
+
   it("sets an httpOnly, SameSite=Lax session cookie", async () => {
     const address = uniqueEmail();
     await signUp(address);

@@ -128,6 +128,12 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
       enabled: true,
       window: 60,
       max: 100,
+      // Read on every dashboard page. An office shares one address, so 100 would stop a busy team. They
+      // answer only to a session's 256-bit token, which no number of tries can guess.
+      customRules: {
+        "/get-session": { window: 60, max: 1_000 },
+        "/organization/list": { window: 60, max: 1_000 },
+      },
       customStorage: createRateLimitStore(),
     },
     advanced: {
