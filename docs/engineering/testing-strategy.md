@@ -207,7 +207,7 @@ deposits with everything the processor writes for them, next to a second busines
 |---|---|---|
 | Ledger close → deposit credited: a ledger every 5 s with 25 payments, the real poll intervals (`apps/indexer/test/performance`) | p95 < 10 s (NFR-3) | p50 1.2 s, **p95 2.1 s** |
 | A burst of 2,000 waiting events | ≥ 40 per second | **153 per second** (before the fix: about 15) |
-| 63 API reads, every list with its filters, 8 requests at once (`apps/api/test/performance`) | p95 < 250 ms each | **p95 55 ms** over all; the slowest 172 ms |
+| 63 API reads, every list with its filters, 8 requests at once (`apps/api/test/performance`) | p95 < 250 ms each (500 in the nightly run: GitHub's machines are 2 to 3 times slower) | **p95 55 ms** over all; the slowest 172 ms |
 
 The simulated RPC shows a ledger the moment it closes. The public testnet RPC showed 15 ledgers in a
 row at most 1.4 s after their close time (V95), so on the testnet expect a p95 of about 3.5 s. That
@@ -226,7 +226,7 @@ What it found, now fixed:
 
 Known costs that still grow with the history, all inside the limit at this size: a balance adds up
 all postings of the vault (20 ms for 100,000), deposit totals read every deposit of the period
-(75 ms for 50,000), and a list limited to **old** dates walks back from the newest row (15 to 60 ms
+(about 35 ms for 50,000), and a list limited to **old** dates walks back from the newest row (15 to 60 ms
 for 100,000). Stored balance snapshots are the next step if a business reaches millions of deposits.
 
 ## 3. Test data and fixtures

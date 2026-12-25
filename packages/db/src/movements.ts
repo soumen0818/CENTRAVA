@@ -230,22 +230,24 @@ export async function sumDeposits(
     interval?: "hour" | "day" | undefined;
   },
 ): Promise<DepositTotal[]> {
-  // Milliseconds since 1970: no time zone of the session or driver can shift it.
-  const bucket =
-    filters.interval === undefined
-      ? sql<string | null>`null::text`
-      : sql<string>`(extract(epoch from date_trunc(${sql.raw(`'${filters.interval}'`)}, ${deposits.createdAt}, 'UTC')) * 1000)::bigint::text`;
-  const rows = await tx
+  // PostgreSQL expects as many groups as rows and would sort on disk; with this it adds up in memory.
+  await tx.execute(sql`set local work_mem = '16MB'`);
+  // Added up first, on the few columns it needs; the asset's texts join the handful of results.
+  // Grouping 50,000 rows by a text and carrying the asset along sorted them on disk (P10-T02).
+  const sums = tx
     .select({
-      asset: ASSET,
+      assetId: deposits.assetId,
       postingStatus: deposits.postingStatus,
       attributionStatus: deposits.attributionStatus,
-      bucket: bucket.as("bucket"),
-      count: sql<string>`count(*)::text`,
-      amount: sql<string>`sum(${deposits.amount})::text`,
+      bucket: (filters.interval === undefined
+        ? sql`null::timestamptz`
+        : // An hour or a day in UTC always has the same length, so this equals date_trunc, for less work.
+          sql`date_bin(${sql.raw(`'1 ${filters.interval}'`)}, ${deposits.createdAt}, '2000-01-01T00:00:00Z')`
+      ).as("bucket"),
+      count: sql`count(*)`.as("count"),
+      amount: sql`sum(${deposits.amount})`.as("amount"),
     })
     .from(deposits)
-    .innerJoin(assets, eq(assets.id, deposits.assetId))
     .where(
       and(
         gte(deposits.createdAt, filters.createdGte),
@@ -253,7 +255,20 @@ export async function sumDeposits(
         filters.destinationId === undefined ? undefined : eq(deposits.destinationId, filters.destinationId),
       ),
     )
-    .groupBy(assets.id, deposits.postingStatus, deposits.attributionStatus, sql`"bucket"`)
+    .groupBy(deposits.assetId, deposits.postingStatus, deposits.attributionStatus, sql`"bucket"`)
+    .as("totals");
+  const rows = await tx
+    .select({
+      asset: ASSET,
+      postingStatus: sums.postingStatus,
+      attributionStatus: sums.attributionStatus,
+      // Milliseconds since 1970: no time zone of the session or driver can shift it.
+      bucket: sql<string | null>`(extract(epoch from ${sums.bucket}) * 1000)::bigint::text`,
+      count: sql<string>`${sums.count}::text`,
+      amount: sql<string>`${sums.amount}::text`,
+    })
+    .from(sums)
+    .innerJoin(assets, eq(assets.id, sums.assetId))
     .orderBy(assets.displaySymbol, assets.id);
   // Several stored states make one API status (attributed by routing or by hand: both credited).
   const totals = new Map<string, DepositTotal>();

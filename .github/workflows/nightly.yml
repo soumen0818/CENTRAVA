@@ -50,6 +50,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: 50,000 customers and 100,000 deposits, live traffic, a burst, every API read
+        env:
+          API_MAX_P95_MS: "500" # the laptop's limit is 250; these machines are 2 to 3 times slower
         run: pnpm test:performance
 
   deep:

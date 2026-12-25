@@ -625,8 +625,17 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
 
     // The worker counted its deliveries and stops cleanly; first, so that its short-lived
     // transaction locks cannot show up in the advisory-lock check below.
-    const workerMetrics = await (await fetch(`${workerUrl}/metrics`)).text();
-    expect(workerMetrics).toMatch(/centrava_webhook_delivery_attempts_total\{[^}]*result="succeeded"[^}]*\} 10\b/);
+    // A delivery is counted after its answer is stored, a moment after the receiver got it.
+    const { value: workerMetrics } = await waitFor(
+      "the tenth delivery to be counted",
+      async () => {
+        const text = await (await fetch(`${workerUrl}/metrics`)).text();
+        return /centrava_webhook_delivery_attempts_total\{[^}]*result="succeeded"[^}]*\} 10\b/.test(text)
+          ? text
+          : undefined;
+      },
+      10_000,
+    );
     expect(workerMetrics).toMatch(/centrava_reconciliation_runs_total\{[^}]*result="matched"[^}]*\} 1\b/);
     expect(workerMetrics).toMatch(/centrava_reconciliation_discrepancies_total\{[^}]*\} 1\b/);
     const workerExited = new Promise<string>((done) =>

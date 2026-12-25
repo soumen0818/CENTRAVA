@@ -20,8 +20,11 @@ const CUSTOMERS = 50_000;
 const DEPOSITS = 100_000;
 const REQUESTS = 40;
 const CONCURRENCY = 8;
-/** 95 of 100 requests answered within this time, with eight running at once. */
-const MAX_P95_MS = 250;
+/**
+ * 95 of 100 requests answered within this time, with eight running at once. The nightly run allows
+ * 500: GitHub's machines take two to three times as long as a laptop, and share their processors.
+ */
+const MAX_P95_MS = Number(process.env["API_MAX_P95_MS"] ?? 250);
 
 let database: TestDatabase;
 let admin: pg.Pool;
