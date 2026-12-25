@@ -221,6 +221,8 @@
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
     scroll-behavior: auto;
-    transition-duration: 0.01ms;
+    /* Zero, not "very short": every element would then have a transition, and a colour that is inherited
+       through several of them would arrive one frame per level after a theme change. */
+    transition-duration: 0s;
   }
 }
