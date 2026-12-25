@@ -411,7 +411,7 @@ There is no command to close a platform exception yet.
   exactly one deposit and one journal entry per unique event, and all balances sum correctly
   (implemented in P4-T09; details in testing-strategy §2.3).
 - Crash-injection tests: kill the process (or throw) at every step boundary in TX1/TX2; after
-  restart, the end state equals the no-crash end state (implemented in P4-T10: 202 boundaries,
+  restart, the end state equals the no-crash end state (implemented in P4-T10: 222 boundaries,
   two failure modes; testing-strategy §2.5).
 - Gap test: a fake `ChainSource` whose `oldestLedger` passes the cursor → stream halts, exception
   raised, no skip.

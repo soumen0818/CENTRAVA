@@ -132,6 +132,10 @@ export const outboxEvents = pgTable(
     unique("outbox_events_event_key_unique").on(t.eventKey),
     // Tenant list index (the event log), and target of tenant-safe foreign keys.
     unique("outbox_events_tenant_id_unique").on(t.orgId, t.environment, t.id),
+    // The rare event types, for the log's type filter; deposit.credited fills any page at once.
+    index("outbox_events_rare_type_idx")
+      .on(t.orgId, t.environment, t.type, t.id)
+      .where(sql`${t.type} <> 'deposit.credited'`),
     check("outbox_events_type_check", sql`${t.type} ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*$'`),
     check("outbox_events_event_key_check", sql`char_length(${t.eventKey}) BETWEEN 1 AND 255`),
     check("outbox_events_api_version_check", sql`${t.apiVersion} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
@@ -202,6 +206,10 @@ export const webhookDeliveries = pgTable(
     index("webhook_deliveries_endpoint_idx").on(t.endpointId, t.id),
     // Deliveries being sent now, counted per endpoint for its in-flight limit (P6-T05).
     index("webhook_deliveries_leased_idx").on(t.endpointId).where(sql`${t.lockedUntil} IS NOT NULL`),
+    // Deliveries that did not succeed, for the status filter: few among all that did.
+    index("webhook_deliveries_unsuccessful_idx")
+      .on(t.orgId, t.environment, t.id)
+      .where(sql`${t.status} <> 'succeeded'`),
     // The worker's queue.
     index("webhook_deliveries_due_idx").on(t.nextAttemptAt).where(sql`${t.status} IN ('pending', 'failed_retrying')`),
     check("webhook_deliveries_attempt_count_check", sql`${t.attemptCount} >= 0`),

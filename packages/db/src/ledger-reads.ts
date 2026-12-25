@@ -146,15 +146,19 @@ export async function findJournalEntry(tx: Tx, id: string): Promise<JournalEntry
   return (await loadJournalEntries(tx, [id])).get(id);
 }
 
-/** Sum of the joined postings that match `where`, optionally up to and including `asOfLedger`. */
+/**
+ * Sum of the postings of the accounts that match `where`, optionally up to and including
+ * `asOfLedger`. A subquery per account, so only those accounts' postings are read (from
+ * ledger_postings_balance_idx alone); joining the two tables made PostgreSQL read every posting of
+ * the business (P10-T02). Accounts without postings count as 0.
+ */
 const postingSum = (asOfLedger: number | undefined, where: SQL) =>
-  sql<string>`coalesce(sum(${ledgerPostings.amount}) FILTER (WHERE ${and(
-    asOfLedger === undefined ? undefined : lte(ledgerPostings.ledgerSeq, asOfLedger),
-    where,
-  )}), 0)::text`;
-
-/** Joins postings to accounts; the `as of` limit sits in the FILTER, so empty accounts still show. */
-const postingsJoin = eq(ledgerPostings.accountId, ledgerAccounts.id);
+  sql<string>`coalesce(sum((
+    SELECT sum(${ledgerPostings.amount}) FROM ${ledgerPostings} WHERE ${and(
+      eq(ledgerPostings.accountId, ledgerAccounts.id),
+      asOfLedger === undefined ? undefined : lte(ledgerPostings.ledgerSeq, asOfLedger),
+    )}
+  )) FILTER (WHERE ${where}), 0)::text`;
 
 export interface CustomerBalanceRecord {
   asset: MovementAsset;
@@ -172,7 +176,6 @@ export async function customerBalances(
     .select({ asset: ASSET, sum: postingSum(asOfLedger, sql`true`) })
     .from(ledgerAccounts)
     .innerJoin(assets, eq(assets.id, ledgerAccounts.assetId))
-    .leftJoin(ledgerPostings, postingsJoin)
     .where(and(eq(ledgerAccounts.type, "customer_liability"), eq(ledgerAccounts.customerId, customerId)))
     .groupBy(assets.id)
     .orderBy(asc(assets.id));
@@ -204,7 +207,6 @@ export async function destinationBalances(
     })
     .from(ledgerAccounts)
     .innerJoin(assets, eq(assets.id, ledgerAccounts.assetId))
-    .leftJoin(ledgerPostings, postingsJoin)
     .where(
       and(
         inArray(ledgerAccounts.type, ["vault_holdings", "suspense", "unclassified_outflow"]),

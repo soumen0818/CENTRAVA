@@ -13,7 +13,7 @@ import {
   NORMAL_BALANCE,
   type Posting,
 } from "@centrava/ledger";
-import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { journalEntries, ledgerAccounts, ledgerPostings } from "./schema/index.js";
 import type { TenantPrincipal, Tx } from "./tenant.js";
 
@@ -52,6 +52,43 @@ function keyOf(row: Pick<AccountRow, "type" | "destinationId" | "customerId">): 
   }
 }
 
+/** The stored accounts of these scopes: `accountScopeString` → ID. */
+async function findAccounts(
+  tx: Tx,
+  tenant: TenantPrincipal,
+  scopes: readonly string[],
+  wanted: ReadonlyMap<string, Posting>,
+): Promise<Map<string, Uuid>> {
+  const stored = await tx
+    .select({
+      id: ledgerAccounts.id,
+      assetId: ledgerAccounts.assetId,
+      type: ledgerAccounts.type,
+      destinationId: ledgerAccounts.destinationId,
+      customerId: ledgerAccounts.customerId,
+    })
+    .from(ledgerAccounts)
+    .where(
+      or(
+        ...scopes.map((scope) => {
+          const { account, assetId } = wanted.get(scope) as Posting;
+          const { destinationId, customerId } = scopeColumns(account);
+          return and(
+            eq(ledgerAccounts.orgId, tenant.orgId),
+            eq(ledgerAccounts.environment, tenant.environment),
+            eq(ledgerAccounts.assetId, assetId),
+            eq(ledgerAccounts.type, account.type),
+            destinationId === null
+              ? isNull(ledgerAccounts.destinationId)
+              : eq(ledgerAccounts.destinationId, destinationId),
+            customerId === null ? isNull(ledgerAccounts.customerId) : eq(ledgerAccounts.customerId, customerId),
+          );
+        }),
+      ),
+    );
+  return new Map(stored.map((row) => [accountScopeString(keyOf(row), row.assetId as Uuid), row.id as Uuid]));
+}
+
 /**
  * Returns the account IDs for the given postings, creating missing accounts. Rows are inserted in
  * a fixed (sorted) order so two transactions creating the same accounts wait for each other instead
@@ -67,42 +104,25 @@ async function ensureAccounts(
   for (const posting of postings) wanted.set(accountScopeString(posting.account, posting.assetId), posting);
   const scopes = [...wanted.keys()].sort();
 
-  const rows = scopes.map((scope) => {
-    const { account, assetId } = wanted.get(scope) as Posting;
-    return {
-      id: newUuid(),
-      ...tenant,
-      assetId,
-      type: account.type,
-      normalBalance: NORMAL_BALANCE[account.type],
-      ...scopeColumns(account),
-    };
-  });
-  await tx.insert(ledgerAccounts).values(rows).onConflictDoNothing();
-
-  const assetIds = [...new Set(rows.map((row) => row.assetId))];
-  const types = [...new Set(rows.map((row) => row.type))];
-  const stored = await tx
-    .select({
-      id: ledgerAccounts.id,
-      assetId: ledgerAccounts.assetId,
-      type: ledgerAccounts.type,
-      destinationId: ledgerAccounts.destinationId,
-      customerId: ledgerAccounts.customerId,
-    })
-    .from(ledgerAccounts)
-    .where(
-      and(
-        eq(ledgerAccounts.orgId, tenant.orgId),
-        eq(ledgerAccounts.environment, tenant.environment),
-        inArray(ledgerAccounts.assetId, assetIds),
-        inArray(ledgerAccounts.type, types),
-      ),
-    );
-  const ids = new Map<string, Uuid>();
-  for (const row of stored) {
-    const scope = accountScopeString(keyOf(row), row.assetId as Uuid);
-    if (wanted.has(scope)) ids.set(scope, row.id as Uuid);
+  // Nearly always every account exists already. Each one is looked up by its exact scope (the unique
+  // index): a business has one liability account per customer, so anything wider reads them all.
+  const ids = await findAccounts(tx, tenant, scopes, wanted);
+  const missing = scopes.filter((scope) => !ids.has(scope));
+  if (missing.length > 0) {
+    const rows = missing.map((scope) => {
+      const { account, assetId } = wanted.get(scope) as Posting;
+      return {
+        id: newUuid(),
+        ...tenant,
+        assetId,
+        type: account.type,
+        normalBalance: NORMAL_BALANCE[account.type],
+        ...scopeColumns(account),
+      };
+    });
+    await tx.insert(ledgerAccounts).values(rows).onConflictDoNothing();
+    // Read back: another transaction may have created one in the meantime, with its own ID.
+    for (const [scope, id] of await findAccounts(tx, tenant, missing, wanted)) ids.set(scope, id);
   }
   for (const scope of scopes) {
     if (!ids.has(scope)) throw new DomainError("invariant_violation", `ledger account ${scope} was not created`);
@@ -236,7 +256,14 @@ export async function balanceOf(
   const [row] = await tx
     .select({ total: sql<string>`coalesce(sum(${ledgerPostings.amount}), 0)::text` })
     .from(ledgerPostings)
-    .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, ledgerPostings.accountId))
+    .innerJoin(
+      ledgerAccounts,
+      and(
+        eq(ledgerPostings.orgId, ledgerAccounts.orgId),
+        eq(ledgerPostings.environment, ledgerAccounts.environment),
+        eq(ledgerPostings.accountId, ledgerAccounts.id),
+      ),
+    )
     .where(
       and(
         eq(ledgerAccounts.orgId, tenant.orgId),

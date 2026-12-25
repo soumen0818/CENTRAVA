@@ -10,8 +10,8 @@ import { report, Server, type World } from "./harness.js";
 
 const EVENTS = Number(process.env["BACKLOG_EVENTS"] ?? 100_000);
 const EVENTS_PER_LEDGER = 10;
-/** 100,000 events within an hour, on a small CI machine too. P10-T02 measures and raises the real speed. */
-const MIN_EVENTS_PER_SECOND = 28;
+/** 100,000 events in about half an hour. GitHub's small machines did 92 a second (V94). */
+const MIN_EVENTS_PER_SECOND = 50;
 /** How much the heap may grow while working. A few pages of 1,000 events fit easily; the backlog does not. */
 const MAX_HEAP_GROWTH_MB = 150;
 

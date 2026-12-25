@@ -63,6 +63,21 @@ Sources: [pricing](https://aws.amazon.com/amplify/pricing/),
 
 The simplest shape that fits everything is one small virtual machine with Docker Compose (P10-T06).
 
+**Free options for the whole application (looked at on 2026-12-25).** Free app platforms do not fit:
+on [Render](https://render.com/docs/free) a free web service sleeps after 15 minutes without a
+request, background workers are not free, and a free PostgreSQL is deleted after 30 days (plus 14 of
+grace); a free [Neon](https://neon.com/docs/introduction/plans) database has 100 compute hours a
+month, and our indexer asks every 2 seconds, so it would never rest. What fits is a free virtual machine:
+
+| | Oracle Cloud Always Free ([limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)) |
+|---|---|
+| Size | Arm (Ampere A1), 1,500 OCPU hours and 9,000 GB hours a month: 2 OCPUs and 12 GB all month; 200 GB disk; 10 TB outbound |
+| Runs | everything in the table above, with PostgreSQL 18 in a container |
+| Risks | an idle machine may be reclaimed (over 7 days CPU p95, network **and** memory all under 20%); "out of host capacity" when creating it; no support promise. Backups must leave the machine |
+
+**Recommendation for the testnet MVP:** one Oracle Always Free machine with Docker Compose. Public testnet
+RPC, so no Stellar node of our own. Our images must be built for `arm64`. Not decided until P10-T04.
+
 ## 4. CI/CD
 
 ```mermaid

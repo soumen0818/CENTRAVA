@@ -1,4 +1,4 @@
-# The long tests, every night (docs/engineering/testing-strategy.md §2.5, plan P10-T01). They break
+# The long tests, every night (docs/engineering/testing-strategy.md §2.5 and §2.6, plan P10). They break
 # the RPC, the database and the indexer on purpose and require exact books afterwards. GitHub emails
 # the owner when a scheduled run fails. Run it by hand from the Actions tab before a release.
 name: Nightly
@@ -39,6 +39,18 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Work off the backlog in time, with bounded memory
         run: pnpm test:reliability backlog
+
+  performance:
+    name: Deposit and API latency
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: 50,000 customers and 100,000 deposits, live traffic, a burst, every API read
+        run: pnpm test:performance
 
   deep:
     name: Crashes, random histories, webhooks, reconciliation

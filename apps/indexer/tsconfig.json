@@ -4,5 +4,12 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src", "test", "vitest.config.ts", "vitest.chain.config.ts", "vitest.reliability.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts",
+    "vitest.chain.config.ts",
+    "vitest.reliability.config.ts",
+    "vitest.performance.config.ts"
+  ]
 }

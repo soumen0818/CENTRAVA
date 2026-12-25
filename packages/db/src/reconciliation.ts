@@ -313,7 +313,8 @@ async function destinationSums(
         ON acc.org_id = ${tenant.orgId} AND acc.environment = ${tenant.environment}
        AND acc.destination_id = wanted.destination_id AND acc.asset_id = wanted.asset_id
        AND acc.type IN ('vault_holdings', 'suspense', 'unclassified_outflow')
-      JOIN ${ledgerPostings} p ON p.account_id = acc.id AND p.ledger_seq <= wanted.ledger
+      JOIN ${ledgerPostings} p
+        ON p.org_id = acc.org_id AND p.environment = acc.environment AND p.account_id = acc.id AND p.ledger_seq <= wanted.ledger
      GROUP BY acc.destination_id, acc.asset_id, acc.type`);
   const sums = new Map<string, DestinationSums>();
   for (const { destinationId, assetId } of readings) {
@@ -346,7 +347,8 @@ async function assetFacts(
       FROM (
         SELECT acc.type, sum(p.amount) AS balance
           FROM ${ledgerAccounts} acc
-          JOIN ${ledgerPostings} p ON p.account_id = acc.id AND p.ledger_seq <= ${snapshotLedger}
+          JOIN ${ledgerPostings} p
+        ON p.org_id = acc.org_id AND p.environment = acc.environment AND p.account_id = acc.id AND p.ledger_seq <= ${snapshotLedger}
          WHERE acc.org_id = ${tenant.orgId} AND acc.environment = ${tenant.environment}
            AND acc.asset_id = ${assetId}
          GROUP BY acc.id

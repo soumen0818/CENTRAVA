@@ -29,6 +29,9 @@ export function createPool(options: PoolOptions): pg.Pool {
     statement_timeout: options.statementTimeoutMs ?? DEFAULTS.statementTimeoutMs,
     idle_in_transaction_session_timeout: DEFAULTS.idleInTransactionTimeoutMs,
     connectionTimeoutMillis: DEFAULTS.connectionTimeoutMs,
+    // PostgreSQL compiles a query (JIT) when it expects a long one. Under row-level security it often
+    // expects far too much, and compiling took 170 ms for balances that need 20 ms (P10-T02).
+    options: "-c jit=off",
   });
   // Without a listener, an error on an idle connection would crash the process. pg errors never
   // contain the connection password.

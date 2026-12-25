@@ -251,7 +251,7 @@ until the bookmark reaches the newest ledger.
 **Analogy:** a bank transfer that either moves money out of A *and* into B, or does nothing.
 Never half.
 **Where:** TX1 (raw events + cursor) and TX2 (deposit + ledger entry + webhook event).
-**How we prove it (crash injection):** a test counts every step inside these transactions (202 of
+**How we prove it (crash injection):** a test counts every step inside these transactions (222 of
 them in our test workload). Then, for each step, it runs the work again on a fresh copy of the
 database, makes it fail exactly there, throws the process away and starts a new one, the way a
 server that crashed would restart. Every one of those runs must end with exactly the same books
@@ -1064,3 +1064,11 @@ gives a chart whose first bar is half a day, which looks like a bad day although
 **What we do:** a bar is always a whole UTC day (or hour), and the total above the chart covers the same days.
 **In our code:** `barStarts` in `apps/web/lib/deposit-chart.ts`; the API adds up with `interval=day` in PostgreSQL, so
 that thousands of deposits need not travel to the browser.
+
+### Why speed is measured on a full database
+**What:** a database index is like the index of a book: without it, PostgreSQL reads every page to find one line.
+**Why it hides:** with two customers, reading everything is instant, so slow code looks fast. We fill a test database
+with 50,000 customers and 100,000 deposits and measure there. That is how we found that each deposit loaded every
+customer of the business to find one: 15 payments per second instead of 153.
+**p95:** 95 of 100 requests are at least this fast. An average hides the few people who wait; p95 shows them.
+**In our code:** `pnpm test:performance`; `loadVolume` in `packages/db/src/testing/volume.ts`.

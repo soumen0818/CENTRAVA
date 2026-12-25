@@ -18,6 +18,7 @@
 | **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (all of it) |
 | **Testnet smoke** | scripted | deploy vault → transfer → webhook | planned with P10-T04; before release |
 | **Reliability** | fault-injection harness (`pnpm test:reliability`) | spec §17.5 scenarios (§2.5) | nightly |
+| **Performance** | `pnpm test:performance` | deposit and API latency on a large database (§2.6) | nightly |
 
 Coverage targets: `packages/ledger`, `packages/stellar` ≥ 95 % lines and branches; apps ≥ 80 %.
 Coverage is a signal, not the goal.
@@ -153,8 +154,8 @@ monitor, on a real PostgreSQL with `FakeChain` as the RPC.
   for each, and the right balance for every vault and customer. No event may have been charged a
   failed attempt for trouble that was not its own.
 - **Times and limits.** The backlog must be worked off within an hour with less than 150 MB of heap
-  growth. First full run (2026-12-25, a laptop busy with other tests): 25 minutes, 68 events per
-  second, 28 MB. Measuring and raising the speed is P10-T02.
+  growth, at 50 events per second or more. First full run in CI (2026-12-25): 18 minutes, 92
+  events per second, 23 MB.
 
 What it found, now fixed:
 
@@ -177,7 +178,7 @@ from a sequence (sequences ignore rollbacks), so every boundary has a stable num
 workload (three pages with re-read duplicates, processing between them, an operator replay while
 page 2 is still pending; ten events covering attributed and unmatched deposits, an outflow, an
 internal and a cross-organization transfer, a fake token, a decode error, a non-payment, a
-disabled address and a text memo) passes **202 boundaries** across TX1, TX2, replays and audit
+disabled address and a text memo) passes **222 boundaries** across TX1, TX2, replays and audit
 writes. For each boundary and two modes, a fresh copy of the template (`CREATE DATABASE …
 TEMPLATE`) runs the workload with a fault there, the process is thrown away, a new one runs the
 workload from the start (ingest resumes from the stored cursor, the replay is requested once),
@@ -189,12 +190,44 @@ replay requests and audit rows (generated IDs and timestamps left out).
 - **error** (SQLSTATE P0001): the processor counts an attempt and retries; everything except
   `attempts` and `last_error` must match.
 
-404 faulted runs in about 110 s. A replay's `affected_count` is left out on purpose: after a
+444 faulted runs in about 110 s. A replay's `affected_count` is left out on purpose: after a
 restart the processor drains first, so the replay resets more events, with the same outcome.
 `CRASH_DEBUG=<mode>:<boundary> CRASH_DEBUG_FILE=<path>` writes both final states of one run for
 diffing. Sabotages caught: TX1 committing the cursor before the events (32 failing runs), the
 replay request and its audit row in two transactions (6), and a dropped connection counted against
 the event.
+
+### 2.6 Performance (PRD NFR-3)
+`pnpm test:performance` (needs Docker, about 3 minutes; also every night). A small database hides
+slow code, so both checks run on the history of a busy business: 50,000 customers and 100,000 past
+deposits with everything the processor writes for them, next to a second business of the same size.
+`loadVolume` in `@centrava/db/testing` writes it as set-based SQL in seconds.
+
+| Check | Limit | Measured (laptop, 2026-12-25) |
+|---|---|---|
+| Ledger close → deposit credited: a ledger every 5 s with 25 payments, the real poll intervals (`apps/indexer/test/performance`) | p95 < 10 s (NFR-3) | p50 1.2 s, **p95 2.1 s** |
+| A burst of 2,000 waiting events | ≥ 40 per second | **153 per second** (before the fix: about 15) |
+| 63 API reads, every list with its filters, 8 requests at once (`apps/api/test/performance`) | p95 < 250 ms each | **p95 55 ms** over all; the slowest 172 ms |
+
+The simulated RPC shows a ledger the moment it closes. The public testnet RPC showed 15 ledgers in a
+row at most 1.4 s after their close time (V95), so on the testnet expect a p95 of about 3.5 s. That
+sum is an estimate, not an end-to-end measurement on the testnet.
+
+What it found, now fixed:
+
+1. For each deposit the processor loaded **every** customer account of the business to find one.
+   With two customers nobody notices; with 50,000 it booked 15 events per second.
+2. `/v1/balances` read every posting of the business. It now adds up the accounts it needs from an
+   index alone.
+3. PostgreSQL compiled that query (JIT), which took 170 ms for 20 ms of work. Connections of our
+   pools switch JIT off.
+4. Filters that match few or no rows (failed deposits, reversals, dead deliveries, rare events, the
+   entries of one deposit) read the whole table. Migration 0039 adds the indexes.
+
+Known costs that still grow with the history, all inside the limit at this size: a balance adds up
+all postings of the vault (20 ms for 100,000), deposit totals read every deposit of the period
+(75 ms for 50,000), and a list limited to **old** dates walks back from the newest row (15 to 60 ms
+for 100,000). Stored balance snapshots are the next step if a business reaches millions of deposits.
 
 ## 3. Test data and fixtures
 

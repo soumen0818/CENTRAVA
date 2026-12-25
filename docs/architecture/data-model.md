@@ -326,6 +326,7 @@ deposits
   UNIQUE (chain_event_id, destination_id)
   UNIQUE (org_id, environment, id), INDEX (org_id, environment, customer_id, id)
   INDEX (org_id, environment, id) WHERE attribution_status = 'unmatched'
+  INDEX (org_id, environment, id) WHERE posting_status = 'failed'  -- 0039
   INDEX (destination_id, asset_id, ledger_seq)  -- reconciliation
 
 outflows
@@ -339,7 +340,8 @@ outflows
 ```
 
 IDs are time-ordered (UUIDv7) and lists page by ID, so the list indexes end in `id`, not
-`created_at`. `deposits` and `outflows` also have an index on (org_id, environment, created_at)
+`created_at`. `ledger_accounts` and `outbox_events` have the same kind of partial index on
+(org_id, environment, type, id) for their rare types (0039). `deposits` and `outflows` also have an index on (org_id, environment, created_at)
 (migration 0033) for time ranges and the totals of a period.
 
 **Rules the database enforces** (foreign keys and checks, on top of the processor's own logic):
@@ -387,13 +389,15 @@ journal_entries                         -- immutable
   reverses_entry_id uuid null           -- set exactly for reversals; UNIQUE (reversed once)
   created_at
   UNIQUE (source_type, source_id) WHERE type IN (chain-derived types)
+  INDEX (source_id)                                                -- every entry of a deposit (0039)
+  INDEX (org_id, environment, id) WHERE type <> 'deposit_credit'  -- the type filter (0039)
 
 ledger_postings                         -- immutable
   id, journal_entry_id, account_id, asset_id
   amount numeric(39,0) CHECK (amount <> 0)  -- + debit, − credit; i128 range
   ledger_seq int                            -- copied from entry (foreign key), for range queries
   org_id, environment                       -- denormalised for RLS
-  INDEX (account_id, ledger_seq)
+  INDEX (org_id, environment, account_id, ledger_seq) INCLUDE (amount)  -- balances, from the index alone (0039)
 ```
 
 Triggers: `postings_balanced` and `entry_balanced` (deferred to commit) and `*_immutable` (see
@@ -563,6 +567,7 @@ webhook_deliveries
                                   -- worker never records pending, so the dispatcher gives it one try
   UNIQUE (event_id, endpoint_id)
   INDEX (next_attempt_at) WHERE status IN ('pending','failed_retrying')
+  INDEX (org_id, environment, id) WHERE status <> 'succeeded'  -- the status filter (0039)
   INDEX (endpoint_id) WHERE locked_until IS NOT NULL  -- in-flight count per endpoint
 
 webhook_attempts                  -- one row per HTTP attempt

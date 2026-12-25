@@ -6,6 +6,8 @@
 // indexer (polls, backoffs, cool-downs) is shortened by the same factor. So ten minutes of outage
 // take twelve seconds, and the proportions between ledgers and waits stay those of production.
 //
+// The performance suite (P10-T02) uses the same world at the real speed: SIMULATION_SPEED=1.
+//
 // The harness keeps its own record of every payment it makes. `settled` compares it with the database:
 // each payment recorded exactly once, nothing else, and every balance right to the last unit.
 import { newUuid } from "@centrava/core";
@@ -34,7 +36,7 @@ import type { ProcessorEvent } from "../../src/processor/processor-loop.js";
 import { databaseStreamStore, StreamManager } from "../../src/streams/stream-manager.js";
 
 export const NETWORK: NetworkId = "stellar:local";
-export const SPEED = 50;
+export const SPEED = Number(process.env["SIMULATION_SPEED"] ?? 50);
 /** Milliseconds of the test for this many seconds of the simulated world. */
 export const simulated = (seconds: number): number => (seconds * 1_000) / SPEED;
 export const LEDGER_MS = simulated(5);

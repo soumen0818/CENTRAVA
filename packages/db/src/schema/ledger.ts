@@ -56,6 +56,10 @@ export const ledgerAccounts = pgTable(
     unique("ledger_accounts_scope_unique")
       .on(t.orgId, t.environment, t.assetId, t.type, t.destinationId, t.customerId)
       .nullsNotDistinct(),
+    // The accounts of destinations, a handful among one liability account per customer.
+    index("ledger_accounts_not_customer_idx")
+      .on(t.orgId, t.environment, t.type, t.id)
+      .where(sql`${t.type} <> 'customer_liability'`),
     // Target of ledger_postings_account_fk.
     unique("ledger_accounts_tenant_id_asset_unique").on(t.orgId, t.environment, t.id, t.assetId),
     // Which scope and normal side each type has (ledger-and-reconciliation.md §2).
@@ -108,6 +112,10 @@ export const journalEntries = pgTable(
     }),
     // One source event has one original entry, however often it is replayed.
     uniqueIndex("journal_entries_source_unique").on(t.sourceType, t.sourceId).where(isChainDerived(t.type)),
+    // Every entry of one deposit or outflow, corrections included.
+    index("journal_entries_source_idx").on(t.sourceId),
+    // The rare entry types, for the ledger's type filter; deposit credits fill any page at once.
+    index("journal_entries_rare_type_idx").on(t.orgId, t.environment, t.id).where(sql`${t.type} <> 'deposit_credit'`),
     // An entry can be reversed once.
     unique("journal_entries_reverses_unique").on(t.reversesEntryId),
     // Tenant list index, and target of tenant-safe foreign keys (org and environment must match).
@@ -165,7 +173,10 @@ export const ledgerPostings = pgTable(
       columns: [t.orgId, t.environment, t.accountId, t.assetId],
       foreignColumns: [ledgerAccounts.orgId, ledgerAccounts.environment, ledgerAccounts.id, ledgerAccounts.assetId],
     }),
-    index("ledger_postings_balance_idx").on(t.accountId, t.ledgerSeq),
+    // Balances are read from this index alone. The tenant comes first so that its RLS policy is part
+    // of the search: as a filter it would be checked again for every posting, four times slower.
+    // (Drizzle cannot express it: the real index, in migration 0039, also has INCLUDE (amount).)
+    index("ledger_postings_balance_idx").on(t.orgId, t.environment, t.accountId, t.ledgerSeq),
     index("ledger_postings_entry_idx").on(t.journalEntryId),
     index("ledger_postings_tenant_idx").on(t.orgId, t.environment, t.id),
     check(

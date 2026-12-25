@@ -300,7 +300,9 @@ function toRawEvent(row: EventRow): RawStoredEvent {
 async function processClaimed(tx: Tx, row: EventRow, decoder: EventDecoder): Promise<ProcessResult> {
   const outcome = decoder.decode(toRawEvent(row));
 
-  const recorded = await loadRecorded(tx, row.id);
+  // `finish` sets the decoder version in the transaction that records the movements, and a replay
+  // keeps it. Without one the event was never finished, so nothing can have been recorded for it.
+  const recorded = row.decoderVersion === null ? [] : await loadRecorded(tx, row.id);
   if (outcome.status !== "ok" && recorded.length > 0) {
     // It produced movements before and no longer decodes to one: a person must look.
     const tally = emptyTally();

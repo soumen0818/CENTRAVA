@@ -274,6 +274,13 @@
       "when": 1798188708617,
       "tag": "0038_terms-acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798193994033,
+      "tag": "0039_read-indexes",
+      "breakpoints": true
     }
   ]
 }

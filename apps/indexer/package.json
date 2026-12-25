@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:reliability": "vitest run --config vitest.reliability.config.ts",
+    "test:performance": "vitest run --config vitest.performance.config.ts",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

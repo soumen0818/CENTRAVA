@@ -151,6 +151,7 @@ export const deposits = pgTable(
     index("deposits_customer_idx").on(t.orgId, t.environment, t.customerId, t.id),
     index("deposits_address_idx").on(t.depositAddressId),
     index("deposits_unmatched_idx").on(t.orgId, t.environment, t.id).where(sql`${t.attributionStatus} = 'unmatched'`),
+    index("deposits_failed_idx").on(t.orgId, t.environment, t.id).where(sql`${t.postingStatus} = 'failed'`),
     check("deposits_routing_check", sql`(${t.routingKind} = 'none') = (${t.routingValue} IS NULL)`),
     // A credited deposit names its customer and address; an unmatched one has a reason and nobody.
     // After manual attribution the original reason stays as history.
