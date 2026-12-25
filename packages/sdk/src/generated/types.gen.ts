@@ -672,7 +672,7 @@ export type Evidence = {
 };
 
 /**
- * One total per asset and status that has deposits in the period.
+ * One total per asset and status that has deposits in the period, or in each `interval` of it.
  */
 export type DepositTotalList = {
     object: 'list';
@@ -686,6 +686,10 @@ export type DepositTotal = {
     object: 'deposit_total';
     asset: AssetRef;
     status: 'credited' | 'unmatched' | 'failed';
+    /**
+     * Start of the hour or day (UTC) this total covers. Null without `interval`.
+     */
+    interval_start: string | null;
     /**
      * How many deposits.
      */
@@ -3692,6 +3696,10 @@ export type ListDepositTotalsData = {
          * Only deposits to this destination.
          */
         destination?: string;
+        /**
+         * Split the totals by hour or day (UTC), for example for a chart.
+         */
+        interval?: 'hour' | 'day';
     };
     url: '/v1/deposit-totals';
 };

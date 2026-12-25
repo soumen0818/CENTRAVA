@@ -276,6 +276,8 @@ T05. FR-EXC-1: P5-T11, P8-T04, T05.
 | P9-T03 ✅ | `examples/merchant-node`: Express app that creates customers and addresses, receives webhooks, verifies, dedupes and shows balances | T01 | runs against local stack; documented. **Done:** `pnpm example:merchant`, a small Express app with its own SQLite database that imports only the SDK (dependency-cruiser enforces it). An event is saved together with its work, so repeats and crashes are harmless; balances come from the ledger. Unit tests sign with an independent library; a browser test sets it up in the dashboard, pays with the README's own commands and sends a webhook twice |
 | P9-T04 | Testnet helper in dashboard ("Send test deposit") | P7 | sends a real testnet transfer to a chosen address |
 | P9-T05 | Fresh-developer test: someone (or the agent with a clean environment) follows only public docs to a credited deposit; time it; fix friction | T01–T04 | < 15 minutes, friction log resolved |
+| P9-T06 ✅ | Redesign, asked for by the founder before going on: colours ("Petrol"), Geist, a logo, and better UX in the dashboard and the documentation site | P7, P8, T02 | every page checked in a browser in both themes and on a phone; WCAG AA tests pass; brand and design documents updated. **Done:** new tokens and logo in `packages/ui`; overview with a chart (`interval` on `GET /v1/deposit-totals`), comparison and work list; compact filters; sign-in with a brand panel; way back from every record |
+| P9-T07 | Landing page in the same design: what Centrava does, for whom, and an honest status (testnet, not audited) | T06 | loads fast, works on phones, WCAG AA, no claims we cannot prove |
 
 ---
 

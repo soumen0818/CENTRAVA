@@ -7,7 +7,7 @@ export const alertVariants = cva(
   {
     variants: {
       tone: {
-        info: "border-subtle bg-surface text-primary [&>svg]:text-info",
+        info: "border-transparent bg-accent-tint text-primary [&>svg]:text-info",
         warning: "border-transparent bg-warning-tint text-primary [&>svg]:text-warning",
         danger: "border-transparent bg-danger-tint text-primary [&>svg]:text-danger",
         success: "border-transparent bg-success-tint text-primary [&>svg]:text-success",

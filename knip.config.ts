@@ -45,11 +45,11 @@ const config: KnipConfig = {
     "apps/web": {
       playwright: { config: ["e2e/playwright.config.ts"] },
       // Font files are referenced by path in app/fonts.ts (next/font/local), not imported.
-      ignoreDependencies: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
+      ignoreDependencies: ["@fontsource-variable/geist", "@fontsource-variable/geist-mono"],
     },
     "apps/docs": {
       entry: ["scripts/*.ts"],
-      ignoreDependencies: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
+      ignoreDependencies: ["@fontsource-variable/geist", "@fontsource-variable/geist-mono"],
     },
     "examples/*": {
       // public/ is served to the browser, not imported.

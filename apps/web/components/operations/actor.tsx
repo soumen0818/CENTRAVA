@@ -1,5 +1,6 @@
 "use client";
 
+import { middleTruncate } from "@centrava/ui";
 import { useMembers } from "../settings/members";
 import { useShell } from "../shell/shell-context";
 
@@ -16,7 +17,9 @@ export function Actor({ actor }: { actor: { type: "system" | "user" | "api_key";
   return (
     <>
       {actor.type === "user" ? "Former or unknown member " : "API key "}
-      <span className="font-mono text-code break-all">{actor.id}</span>
+      <span className="font-mono text-code" title={actor.id ?? undefined}>
+        {actor.id ? middleTruncate(actor.id, 8, 4) : null}
+      </span>
     </>
   );
 }

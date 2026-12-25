@@ -23,59 +23,71 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #f7f9fc;
+  --bg-canvas: #f5f7f6;
   --bg-sidebar: #ffffff;
   --bg-surface: #ffffff;
-  --bg-elevated: #f1f5f9;
-  --text-primary: #172c49;
-  --text-secondary: #5b6b80;
-  --border-subtle: #e2e8f0;
-  --border-strong: #7c8ba1;
-  --accent: #16a078;
-  --focus-ring: #16a078;
-  --success-text: #0e7a5b;
-  --success-tint: #e7f6f1;
-  --warning-text: #9a6206;
-  --warning-tint: #fdf3e3;
-  --danger-text: #b42d38;
-  --danger-tint: #fcebec;
-  --info-text: #2563eb;
-  --button-primary-bg: #172c49;
+  --bg-elevated: #ecf0ef;
+  --text-primary: #0e2225;
+  --text-secondary: #56686a;
+  --border-subtle: #dfe6e5;
+  --border-medium: #cbd6d5;
+  --border-strong: #748788;
+  --accent: #0b5a63;
+  --accent-tint: #e0eff0;
+  --chart-muted: #b5d6d9;
+  --focus-ring: #0b5a63;
+  --success-text: #25733a;
+  --success-tint: #e6f3e6;
+  --warning-text: #855300;
+  --warning-tint: #fcf1dc;
+  --danger-text: #b4232f;
+  --danger-tint: #fceaea;
+  --info-text: #0b5a63;
+  --brand-panel: #083a40;
+  --brand-panel-text: #f2f8f7;
+  --brand-panel-muted: #a9c6c9;
+  --button-primary-bg: #0b5a63;
   --button-primary-fg: #ffffff;
-  --button-success-bg: #0e7a5b;
+  --button-success-bg: #25733a;
   --button-success-fg: #ffffff;
-  --button-danger-bg: #b42d38;
+  --button-danger-bg: #b4232f;
   --button-danger-fg: #ffffff;
-  --elevation-popover: 0 4px 12px rgb(23 44 73 / 0.08), 0 1px 2px rgb(23 44 73 / 0.06);
-  --elevation-modal: 0 12px 32px rgb(23 44 73 / 0.12), 0 2px 6px rgb(23 44 73 / 0.08);
+  --elevation-popover: 0 4px 12px rgb(14 34 37 / 0.08), 0 1px 2px rgb(14 34 37 / 0.06);
+  --elevation-modal: 0 12px 32px rgb(14 34 37 / 0.12), 0 2px 6px rgb(14 34 37 / 0.08);
 }
 
 /* Semantic tokens: dark theme. Elevation comes from surface lightness, not shadows. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #0b1220;
-  --bg-sidebar: #111b2b;
-  --bg-surface: #172438;
-  --bg-elevated: #1d2b40;
-  --text-primary: #f1f5f9;
-  --text-secondary: #9cafc4;
-  --border-subtle: #29384d;
-  --border-strong: #62769a;
-  --accent: #3cc69b;
-  --focus-ring: #3cc69b;
-  --success-text: #3cc69b;
-  --success-tint: #12382f;
-  --warning-text: #f0b85a;
-  --warning-tint: #3a2e17;
-  --danger-text: #f07178;
-  --danger-tint: #3d1e24;
-  --info-text: #60a5fa;
-  --button-primary-bg: #f1f5f9;
-  --button-primary-fg: #0b1220;
-  --button-success-bg: #3cc69b;
-  --button-success-fg: #0b1220;
-  --button-danger-bg: #f07178;
-  --button-danger-fg: #0b1220;
+  --bg-canvas: #0a1416;
+  --bg-sidebar: #0a1416;
+  --bg-surface: #101d20;
+  --bg-elevated: #182a2e;
+  --text-primary: #eaf2f1;
+  --text-secondary: #93a8a9;
+  --border-subtle: #1e3033;
+  --border-medium: #2c4448;
+  --border-strong: #637e80;
+  --accent: #3fa7b0;
+  --accent-tint: #12343a;
+  --chart-muted: #1f4f56;
+  --focus-ring: #3fa7b0;
+  --success-text: #86d28a;
+  --success-tint: #17311c;
+  --warning-text: #f0b95b;
+  --warning-tint: #33260f;
+  --danger-text: #ff8a8f;
+  --danger-tint: #3b191c;
+  --info-text: #74cfd8;
+  --brand-panel: #0b2c31;
+  --brand-panel-text: #f2f8f7;
+  --brand-panel-muted: #a9c6c9;
+  --button-primary-bg: #146f7a;
+  --button-primary-fg: #ffffff;
+  --button-success-bg: #86d28a;
+  --button-success-fg: #0a1416;
+  --button-danger-bg: #ff8a8f;
+  --button-danger-fg: #0a1416;
   --elevation-popover: none;
   --elevation-modal: none;
 }
@@ -92,6 +104,7 @@
   --color-warning: var(--warning-text);
   --color-danger: var(--danger-text);
   --color-info: var(--info-text);
+  --color-chart-muted: var(--chart-muted);
 
   /* bg-canvas, bg-surface, bg-success-tint, bg-button-primary, … */
   --background-color-canvas: var(--bg-canvas);
@@ -101,6 +114,8 @@
   --background-color-success-tint: var(--success-tint);
   --background-color-warning-tint: var(--warning-tint);
   --background-color-danger-tint: var(--danger-tint);
+  --background-color-accent-tint: var(--accent-tint);
+  --background-color-brand-panel: var(--brand-panel);
   --background-color-button-primary: var(--button-primary-bg);
   --background-color-button-success: var(--button-success-bg);
   --background-color-button-danger: var(--button-danger-bg);
@@ -112,12 +127,15 @@
   --text-color-warning: var(--warning-text);
   --text-color-danger: var(--danger-text);
   --text-color-info: var(--info-text);
+  --text-color-brand-panel: var(--brand-panel-text);
+  --text-color-brand-panel-muted: var(--brand-panel-muted);
   --text-color-button-primary: var(--button-primary-fg);
   --text-color-button-success: var(--button-success-fg);
   --text-color-button-danger: var(--button-danger-fg);
 
-  /* border-subtle (decorative), border-strong (form controls) */
+  /* border-subtle (decorative), border-medium (secondary buttons), border-strong (form controls) */
   --border-color-subtle: var(--border-subtle);
+  --border-color-medium: var(--border-medium);
   --border-color-strong: var(--border-strong);
 
   /* ring-focus */
@@ -125,18 +143,21 @@
   --outline-color-focus: var(--focus-ring);
 
   /* Typography (design-system §4). Font files are self-hosted by next/font in the app. */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --text-display: 1.75rem;
   --text-display--line-height: 2.25rem;
   --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.03em;
   --text-title: 1.375rem;
   --text-title--line-height: 1.875rem;
   --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.02em;
   --text-section: 1rem;
   --text-section--line-height: 1.5rem;
   --text-section--font-weight: 600;
+  --text-section--letter-spacing: -0.01em;
   --text-body: 0.875rem;
   --text-body--line-height: 1.25rem;
   --text-label: 0.8125rem;
@@ -149,10 +170,10 @@
   --text-code--line-height: 1.25rem;
 
   /* Shape and elevation (design-system §5). */
-  --radius-badge: 6px;
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-modal: 14px;
+  --radius-badge: 4px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-modal: 10px;
   --radius-pill: 9999px;
   --shadow-popover: var(--elevation-popover);
   --shadow-modal: var(--elevation-modal);

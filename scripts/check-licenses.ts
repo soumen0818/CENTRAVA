@@ -50,7 +50,7 @@ const AGPL_COMPATIBLE = new Set([
 ]);
 
 // Fonts only: the SIL Open Font License lets fonts ship with software under any licence (the FSF
-// lists it as fine for fonts). Reviewed for the dashboard's self-hosted Inter and Geist Mono
+// lists it as fine for fonts). Reviewed for the dashboard's self-hosted Geist and Geist Mono
 // (P7-T01); each font file carries its copyright and licence in its own metadata.
 const FONT_LICENSES = new Set(["OFL-1.1"]);
 const FONT_PACKAGE = /^@fontsource(-variable)?\//;

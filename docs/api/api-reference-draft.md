@@ -35,7 +35,7 @@
 | `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | final; audited; built in P5-T09 |
 | `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: `status`, `customer`, `deposit_address`, `destination`, `asset`, `exception`, `transaction_hash`, `created[gte\|lt]`, `ledger[gte\|lt]`; `expand[]` |
 | `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer` (+`customers:read`), `journal_entry` (+`ledger:read`), `evidence` |
-| `GET` | `/v1/deposit-totals` | `deposits:read` | ✅ | number and exact sum per asset and status; `created[gte]` required, `created[lt]`, `destination` |
+| `GET` | `/v1/deposit-totals` | `deposits:read` | ✅ | number and exact sum per asset and status; `created[gte]` required, `created[lt]`, `destination`; `interval=hour\|day` splits them by UTC hour or day (at most 32 or 367 days), for charts |
 | `POST` | `/v1/deposits/{id}/attribute` | `deposits:attribute` | Beta | manual attribution; reason required |
 | `GET` | `/v1/outflows` · `/v1/outflows/{id}` | `outflows:read` | ✅ | filters: `destination`, `asset`, `kind`, `classification_status`, `transaction_hash`, ranges; `expand[]=journal_entry,evidence` |
 | `POST` | `/v1/outflows/{id}/classify` | `outflows:write` | Beta | |

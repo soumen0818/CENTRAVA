@@ -1,10 +1,11 @@
-import { EmptyState } from "@centrava/ui/react";
+import { EmptyState, Logo } from "@centrava/ui/react";
 import { SearchX } from "lucide-react";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-6">
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6">
+      <Logo className="self-center text-[1.25rem]" />
       <EmptyState
         icon={<SearchX />}
         title="Page not found"

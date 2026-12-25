@@ -22,15 +22,20 @@ export function EnvironmentSwitcher() {
   const { environment, mainnetEnabled } = useShell();
   const pathname = usePathname();
   const router = useRouter();
-  const tone = environment === "testnet" ? "bg-warning-tint text-warning" : "bg-success-tint text-success";
+  const dot = environment === "testnet" ? "bg-warning" : "bg-success";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={`flex w-full items-center justify-between gap-2 rounded-control px-2 py-1 text-label font-medium ${tone}`}
+        className="flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-label hover:bg-elevated"
         aria-label={`Environment: ${ENVIRONMENT_LABELS[environment]}. Switch environment`}
       >
-        <span>{ENVIRONMENT_LABELS[environment]}</span>
-        <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0" />
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="flex size-5 items-center justify-center">
+            <span className={`size-2 rounded-full ${dot}`} />
+          </span>
+          {ENVIRONMENT_LABELS[environment]}
+        </span>
+        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-secondary" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Environment</DropdownMenuLabel>

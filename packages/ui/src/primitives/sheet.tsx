@@ -23,7 +23,7 @@ export function SheetContent({
   const { opener, ...returnFocus } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(11_18_32/0.55)]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(4_17_19/0.55)]" />
       <DialogPrimitive.Content
         data-slot="sheet-content"
         className={cn(

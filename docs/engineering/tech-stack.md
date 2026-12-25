@@ -68,7 +68,7 @@
 | Framework | **Next.js** (App Router) | 16.5.1 | routing, layouts, server components for the shell, `next/font`, image optimisation |
 | UI library | **React** | 19.3.1 | |
 | Styling | **Tailwind CSS v4** (`@tailwindcss/turbopack` loader) | 4.3.5 | token-driven via `@theme` in `@centrava/ui/theme.css`; no runtime CSS-in-JS |
-| Fonts | Inter + Geist Mono via `next/font/local` (`@fontsource-variable/inter`, `@fontsource-variable/geist-mono`, OFL) | 5.3.2 / 5.3.1 | self-hosted variable fonts; no requests to Google at build or run time |
+| Fonts | Geist + Geist Mono via `next/font/local` (`@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, OFL) | 5.3.1 / 5.3.1 | self-hosted variable fonts; no requests to Google at build or run time |
 | Components | **shadcn/ui** patterns (adapted by hand into `packages/ui/src/primitives`, MIT) on Radix primitives (`radix-ui`) + `class-variance-authority`, `clsx`, `tailwind-merge` (taught our theme's class names) | radix-ui 1.9.1 · cva 0.7.1 · clsx 2.1.1 · tailwind-merge 3.7.3 | accessible primitives we own and restyle; no shadcn CLI (it would rewrite app config) |
 | Icons | Lucide (`lucide-react`) | 1.96.0 | spec §12.1; 1.x names (`TriangleExclamationPoint`, `CircleQuestionMark`) |
 | Component tests | Vitest + jsdom + Testing Library (`@testing-library/react`, `user-event`) | jsdom 31.3.0 · RTL 16.3.3 · user-event 14.6.15 | keyboard, focus and clipboard behaviour in `packages/ui` |
@@ -77,7 +77,7 @@
 | QR codes | `uqr` | 0.1.3 | MIT, no dependencies; gives the modules, we draw the SVG |
 | Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API; not installed yet: the sign-up and setup forms are small enough for plain React |
 | URL state | nuqs | 2.10.3 | type-safe filters in the URL (shareable views) |
-| Charts | Recharts | 3.11.3 | spec §12.1; not installed yet |
+| Charts | our own bar chart (`deposit-chart.tsx`) | | plain elements, no library: one bar chart needs none. Recharts (3.11.3, spec §12.1) if a chart ever needs more |
 | Docs site | **Fumadocs** (MIT) | core and ui 17.0.5, mdx 16.1.6, openapi 13.0.2 | Next.js-native docs with MDX, search on our own server and OpenAPI pages (V88) |
 | API client (web + SDK) | client generated from `openapi.json` (`@hey-api/openapi-ts` 0.99.0, fetch client bundled, in `@centrava/sdk/api`) | | single contract for web and SDK; zero runtime dependencies |
 

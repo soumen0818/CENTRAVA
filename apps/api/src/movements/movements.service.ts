@@ -4,6 +4,7 @@ import { parsePublicId } from "@centrava/core";
 import { type AppDatabase, findDeposit, findOutflow, listDeposits, listOutflows, sumDeposits } from "@centrava/db";
 import {
   DEFAULT_PAGE_SIZE,
+  DEPOSIT_TOTAL_MAX_DAYS,
   type getDeposit,
   type getOutflow,
   type listDeposits as listDepositsRoute,
@@ -79,11 +80,23 @@ export class MovementsService {
     principal: Principal,
     query: RouteInput<typeof listDepositTotals>["query"],
   ): Promise<RouteOutput<typeof listDepositTotals>> {
+    const { interval } = query;
+    if (interval !== undefined) {
+      const maxDays = DEPOSIT_TOTAL_MAX_DAYS[interval];
+      const end = query["created[lt]"] ?? new Date();
+      if (end.getTime() - query["created[gte]"].getTime() > maxDays * 86_400_000) {
+        const message = `With interval=${interval}, the period can span at most ${maxDays} days.`;
+        throw new ApiError("validation_failed", message, {
+          errors: [{ field: "query.created[gte]", code: "invalid_value", message }],
+        });
+      }
+    }
     const totals = await this.database.tenantTx(principal, (tx) =>
       sumDeposits(tx, {
         createdGte: query["created[gte]"],
         createdLt: query["created[lt]"],
         destinationId: optionalId("dst", query.destination),
+        interval,
       }),
     );
     return {
@@ -92,6 +105,7 @@ export class MovementsService {
         object: "deposit_total",
         asset: toAssetRef(total.asset),
         status: total.status,
+        interval_start: total.intervalStart?.toISOString() ?? null,
         count: total.count,
         ...money(total.amount, total.asset),
       })),

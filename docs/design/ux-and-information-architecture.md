@@ -145,7 +145,7 @@ behind), and **permission-limited** states.
 
 | Page | Content | Primary actions |
 |---|---|---|
-| **Overview** | KPI cards (credited volume per asset for period, deposit count, unmatched count, open exceptions, last reconciliation result); indexer and webhook health; recent activity feed; onboarding checklist | Run reconciliation, View exceptions |
+| **Overview** | credited amount for the period with a chart, deposit and unmatched count; the last reconciliation as a small sum (network, ledger, difference); "Needs someone": open exceptions and undelivered webhooks; recent activity; onboarding checklist | Run reconciliation, View exceptions |
 | **Deposits** | `DataTable`: time, customer, amount + asset, status, reconciliation badge, destination, tx hash. Filters: status, customer, asset, destination, date range, ledger range. Saved in URL. | Export CSV (Beta) |
 | **Deposit detail** | Header: amount + asset + status. `EventTimeline` (on-chain at ledger N → detected → attributed/unmatched → credited → webhook delivered → reconciled). Attribution panel (address, strategy, routing ID, customer). Evidence panel. Ledger entry (postings). Webhook deliveries. Reconciliation status. | Open exception, Copy JSON, View in explorer |
 | **Customers** | table: external ref, display name, addresses count, balances (top assets), last deposit | Create customer |
@@ -173,6 +173,18 @@ Outflows and Outflow detail. Differences from the table above, on purpose:
 - Date filters are whole UTC days, both ends included.
 - An unknown or malformed filter in a URL is ignored *and reported*, so a list never looks complete
   when it is not.
+
+**Redesign (P9-T06):**
+
+- **Overview** answers three questions in this order: how much came in, does the ledger match the network, and
+  what needs a person. It was six equal boxes, which answered none first.
+- "24 hours", "7 days" and "30 days" are whole UTC hours and days, including the current one. The total and the
+  chart cover the same time.
+- **Filters** are one row instead of a form of six large fields. On a phone they open with a button.
+- A record's page starts with a link back to its list.
+- On an exception, "Resolve" comes first, because it is what the page is for.
+- **The menu** starts with the logo. Organization and environment are one block; the testnet band above every page
+  is what makes testnet unmistakable, so the switcher no longer repeats the amber.
 
 **Built in P7-T06:** Quick start, Destinations, API keys, Webhooks and Event log, with details:
 

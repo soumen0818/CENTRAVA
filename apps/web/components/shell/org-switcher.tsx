@@ -25,8 +25,16 @@ export function OrgSwitcher() {
         className="flex w-full items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left hover:bg-elevated"
         aria-label={`Organization: ${organization.name}. Switch organization`}
       >
-        <span className="truncate text-label font-semibold">{organization.name}</span>
-        <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-secondary" />
+        <span className="flex min-w-0 items-center gap-2">
+          {/* The initial is drawn by CSS: as text it would count as part of the button's visible label. */}
+          <span
+            aria-hidden="true"
+            data-initial={organization.name.trim().charAt(0).toUpperCase()}
+            className="flex size-5 shrink-0 items-center justify-center rounded-badge bg-accent-tint text-caption font-semibold text-info before:content-[attr(data-initial)]"
+          />
+          <span className="truncate text-label font-semibold">{organization.name}</span>
+        </span>
+        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-secondary" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Organizations</DropdownMenuLabel>

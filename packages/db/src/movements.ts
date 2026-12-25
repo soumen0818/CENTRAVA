@@ -211,20 +211,36 @@ export async function listDeposits(
 export interface DepositTotal {
   asset: MovementAsset;
   status: DepositStatus;
+  /** Start of the hour or day (UTC), when split by one. */
+  intervalStart: Date | null;
   count: number;
   amount: bigint;
 }
 
-/** Number and exact sum (NUMERIC, never a float) of the tenant's deposits, per asset and status. */
+/**
+ * Number and exact sum (NUMERIC, never a float) of the tenant's deposits, per asset and status, and
+ * per hour or day in UTC when asked for (oldest first).
+ */
 export async function sumDeposits(
   tx: Tx,
-  filters: { createdGte: Date; createdLt?: Date | undefined; destinationId?: string | undefined },
+  filters: {
+    createdGte: Date;
+    createdLt?: Date | undefined;
+    destinationId?: string | undefined;
+    interval?: "hour" | "day" | undefined;
+  },
 ): Promise<DepositTotal[]> {
+  // Milliseconds since 1970: no time zone of the session or driver can shift it.
+  const bucket =
+    filters.interval === undefined
+      ? sql<string | null>`null::text`
+      : sql<string>`(extract(epoch from date_trunc(${sql.raw(`'${filters.interval}'`)}, ${deposits.createdAt}, 'UTC')) * 1000)::bigint::text`;
   const rows = await tx
     .select({
       asset: ASSET,
       postingStatus: deposits.postingStatus,
       attributionStatus: deposits.attributionStatus,
+      bucket: bucket.as("bucket"),
       count: sql<string>`count(*)::text`,
       amount: sql<string>`sum(${deposits.amount})::text`,
     })
@@ -237,20 +253,29 @@ export async function sumDeposits(
         filters.destinationId === undefined ? undefined : eq(deposits.destinationId, filters.destinationId),
       ),
     )
-    .groupBy(assets.id, deposits.postingStatus, deposits.attributionStatus)
+    .groupBy(assets.id, deposits.postingStatus, deposits.attributionStatus, sql`"bucket"`)
     .orderBy(assets.displaySymbol, assets.id);
   // Several stored states make one API status (attributed by routing or by hand: both credited).
   const totals = new Map<string, DepositTotal>();
   for (const row of rows) {
     const status = depositStatus(row);
-    const key = `${row.asset.id}:${status}`;
-    const total = totals.get(key) ?? { asset: row.asset, status, count: 0, amount: 0n };
+    const key = `${row.bucket}:${row.asset.id}:${status}`;
+    const total = totals.get(key) ?? {
+      asset: row.asset,
+      status,
+      intervalStart: row.bucket === null ? null : new Date(Number(row.bucket)),
+      count: 0,
+      amount: 0n,
+    };
     total.count += Number(row.count);
     total.amount += BigInt(row.amount);
     totals.set(key, total);
   }
-  return [...totals.values()].sort((a, b) =>
-    a.asset.id === b.asset.id ? DEPOSIT_STATUSES.indexOf(a.status) - DEPOSIT_STATUSES.indexOf(b.status) : 0,
+  // Stable: within an interval, assets keep the order of the query.
+  return [...totals.values()].sort(
+    (a, b) =>
+      (a.intervalStart?.getTime() ?? 0) - (b.intervalStart?.getTime() ?? 0) ||
+      (a.asset.id === b.asset.id ? DEPOSIT_STATUSES.indexOf(a.status) - DEPOSIT_STATUSES.indexOf(b.status) : 0),
   );
 }
 

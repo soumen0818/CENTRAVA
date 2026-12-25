@@ -8,7 +8,7 @@ import { RememberOpener, useReturnFocus } from "./return-focus.js";
 
 // Adapted from shadcn/ui (MIT). Radix traps focus and closes on Esc.
 
-const overlay = "fixed inset-0 z-50 bg-[rgb(11_18_32/0.55)]";
+const overlay = "fixed inset-0 z-50 bg-[rgb(4_17_19/0.55)]";
 const content =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-modal border border-subtle bg-surface p-6 text-primary shadow-modal";
 

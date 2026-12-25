@@ -4,12 +4,12 @@ import localFont from "next/font/local";
 // requests and builds need no network access. Variable fonts: one file covers every weight.
 // The CSS variables are consumed by @centrava/ui/theme.css (--font-sans, --font-mono).
 
-export const inter = localFont({
-  src: "../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+export const geist = localFont({
+  src: "../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
   weight: "100 900",
   style: "normal",
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-geist",
 });
 
 export const geistMono = localFont({

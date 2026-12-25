@@ -449,7 +449,7 @@ export const listDeposits = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Total deposits in a period
  *
- * The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds.
+ * The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds. With `interval`, one total per hour or day in UTC, oldest first; an hour or day without deposits is left out. The period may then span at most 32 days (`hour`) or 367 days (`day`).
  */
 export const listDepositTotals = <ThrowOnError extends boolean = false>(options: Options<ListDepositTotalsData, ThrowOnError>): RequestResult<ListDepositTotalsResponses, ListDepositTotalsErrors, ThrowOnError> => (options.client ?? client).get<ListDepositTotalsResponses, ListDepositTotalsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

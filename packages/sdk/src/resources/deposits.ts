@@ -15,6 +15,8 @@ export type DepositGetParams = ListParams<NonNullable<GetDepositData["query"]>>;
 export interface DepositTotalParams {
   created: { gte: Date | string; lt?: Date | string };
   destination?: ListDepositTotalsData["query"]["destination"] & string;
+  /** Splits the totals by hour or day (UTC); one without deposits is left out. */
+  interval?: "hour" | "day";
 }
 
 /** Payments that arrived at your vaults. */

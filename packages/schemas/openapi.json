@@ -5417,7 +5417,7 @@
       "get": {
         "operationId": "listDepositTotals",
         "summary": "Total deposits in a period",
-        "description": "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds.",
+        "description": "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds. With `interval`, one total per hour or day in UTC, oldest first; an hour or day without deposits is left out. The period may then span at most 32 days (`hour`) or 367 days (`day`).",
         "tags": [
           "Deposits"
         ],
@@ -5466,6 +5466,19 @@
               ]
             },
             "description": "Only deposits to this destination."
+          },
+          {
+            "in": "query",
+            "name": "interval",
+            "schema": {
+              "description": "Split the totals by hour or day (UTC), for example for a chart.",
+              "type": "string",
+              "enum": [
+                "hour",
+                "day"
+              ]
+            },
+            "description": "Split the totals by hour or day (UTC), for example for a chart."
           },
           {
             "$ref": "#/components/parameters/Environment"
@@ -13937,7 +13950,7 @@
           "object",
           "data"
         ],
-        "description": "One total per asset and status that has deposits in the period."
+        "description": "One total per asset and status that has deposits in the period, or in each `interval` of it."
       },
       "DepositTotal": {
         "type": "object",
@@ -13956,6 +13969,22 @@
               "unmatched",
               "failed"
             ]
+          },
+          "interval_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "examples": [
+                  "2026-12-23T14:35:23.701Z"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start of the hour or day (UTC) this total covers. Null without `interval`."
           },
           "count": {
             "type": "integer",
@@ -13983,6 +14012,7 @@
           "object",
           "asset",
           "status",
+          "interval_start",
           "count",
           "amount",
           "amount_formatted"
@@ -15374,7 +15404,7 @@
           "title": {
             "type": "string",
             "examples": [
-              "Deposit of 5 USDC to Main vault could not be attributed (unknown_routing_id)"
+              "Deposit of 5 USDC to Main vault could not be attributed"
             ]
           },
           "subject": {

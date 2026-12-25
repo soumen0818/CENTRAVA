@@ -732,10 +732,10 @@ A check in CI rejects pull requests with unsigned commits.
 
 ### Design tokens
 **What:** named design decisions (`text-secondary`, `bg-surface`, `radius-card`) instead of raw
-values (`#5B6B80`, `12px`) scattered through the code.
+values (`#56686A`, `8px`) scattered through the code.
 **Why:** a colour is chosen once, in one place, and every screen follows. Dark mode becomes
 "swap the values behind the names", not "restyle every page".
-**In our code:** three layers: the brand palette (navy, emerald, …) → semantic tokens per theme
+**In our code:** three layers: the brand palette (petrol, ink, …) → semantic tokens per theme
 (`packages/ui/src/tokens.ts` and `theme.css`) → Tailwind utilities (`bg-surface`, `text-primary`).
 Tailwind's own colours are switched off, so nobody can write `bg-red-500` by accident.
 
@@ -744,10 +744,10 @@ Tailwind's own colours are switched off, so nobody can write `bg-red-500` by acc
 is on another. WCAG AA asks for **4.5:1** for normal text and **3:1** for control borders, icons
 and focus rings.
 **Why:** grey-on-light-grey looks elegant but is unreadable for many people (low vision, bright
-sunlight, cheap screens). Several of the original brand colours failed, so the design system
-uses corrected shades.
+sunlight, cheap screens). Several colours of our first palette failed. Now every shade is
+measured before it is used.
 **In our code:** a unit test computes the ratio for every text colour on every background in both
-themes (84 pairs). Changing a colour to one that fails breaks the build, not a user's eyes.
+themes. Changing a colour to one that fails breaks the build, not a user's eyes.
 
 ### Theme without a flash
 **What:** the page must know "light or dark" *before* it draws anything. If React decided it
@@ -1034,3 +1034,23 @@ of the receipt is recognised at once.
 "something happened, look".
 **Why:** a message can be late or lost. A total built from messages would then be wrong, and nobody would notice.
 **In our code:** `GET /users/:id` in `examples/merchant-node/src/app.ts`.
+
+### Why a brand colour should have one job
+**What:** petrol appears only on things you can press and on what is measured. Green, amber and red appear only for
+statuses.
+**Why:** when a colour is used everywhere, the eye learns nothing from it. When it has one job, a page is understood
+before it is read. This is also why the dashboard has no gradients or glow: they draw attention to nothing.
+**In our code:** `packages/ui/src/tokens.ts`; the rules are in `docs/design/design-system.md` §0.
+
+### The double line under a total
+**What:** accountants draw one line above a sum and a double line under it when it has been checked and is final.
+**Why we use it:** the overview shows what the network holds, what our ledger says, and the difference. The double
+line says: these two were compared, to the last unit.
+**In our code:** `ComparedTotals` in `apps/web/components/operations/overview.tsx`.
+
+### Charts and whole days
+**What:** "the last 7 days" can mean "exactly 168 hours ago until now", or "today and the six days before". The first
+gives a chart whose first bar is half a day, which looks like a bad day although it is not.
+**What we do:** a bar is always a whole UTC day (or hour), and the total above the chart covers the same days.
+**In our code:** `barStarts` in `apps/web/lib/deposit-chart.ts`; the API adds up with `interval=day` in PostgreSQL, so
+that thousands of deposits need not travel to the browser.

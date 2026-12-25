@@ -24,13 +24,14 @@ import {
   HashDisplay,
   Input,
   Label,
+  Logo,
+  LogoMark,
   PermissionGate,
   QrCode,
   SecretReveal,
   Select,
   Skeleton,
   StaleDataNotice,
-  StatCard,
   StatusBadge,
   ThemeSwitcher,
   TimeDisplay,
@@ -196,6 +197,16 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
         </div>
       </Section>
 
+      <Section title="Logo">
+        <div className="flex flex-wrap items-center gap-6">
+          <Logo className="text-[1.75rem]" />
+          <Logo />
+          <LogoMark className="size-10" />
+          <LogoMark variant="mono" className="size-10" />
+          <LogoMark className="size-4" />
+        </div>
+      </Section>
+
       <Section title="Cards and alerts">
         <Card>
           <CardHeader>
@@ -214,10 +225,6 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
       </Section>
 
       <Section title="Numbers, lists and history">
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard label="Deposits" value="1,204" detail="Last 7 days" />
-          <StatCard label="Unmatched" value={undefined} detail="Loading" />
-        </div>
         <DataTable
           label={`Sample deposits, ${theme}`}
           rowKey={(row) => row.id}

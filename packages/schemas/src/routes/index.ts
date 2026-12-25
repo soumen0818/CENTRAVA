@@ -83,6 +83,7 @@ export {
 } from "./deposit-addresses.js";
 export {
   DEPOSIT_STATUSES,
+  DEPOSIT_TOTAL_MAX_DAYS,
   DepositListSchema,
   DepositSchema,
   DepositTotalListSchema,

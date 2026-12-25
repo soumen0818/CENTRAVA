@@ -277,6 +277,26 @@ describe("GET /v1/deposits", () => {
     expect((await totals("created[gte]=2099-01-01T00:00:00Z")).body.data).toEqual([]);
     expect((await totals("created[gte]=2020-01-01T00:00:00Z&created[lt]=2020-01-02T00:00:00Z")).body.data).toEqual([]);
     expect((await totals(`created[gte]=2020-01-01T00:00:00Z&destination=${vault.id}`, other)).body.data).toEqual([]);
+
+    // Split by day or hour: the same money, each part with the start of its UTC interval.
+    for (const [interval, step] of [
+      ["day", 86_400_000],
+      ["hour", 3_600_000],
+    ] as const) {
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const split = (await totals(`created[gte]=${since}&destination=${vault.id}&interval=${interval}`)).body;
+      expect(DepositTotalListSchema.safeParse(split).success).toBe(true);
+      const credited = split.data.filter((total: { status: string }) => total.status === "credited");
+      expect(credited.reduce((sum: bigint, total: { amount: string }) => sum + BigInt(total.amount), 0n)).toBe(
+        2n * big,
+      );
+      for (const { interval_start } of split.data) expect(Date.parse(interval_start) % step).toBe(0);
+    }
+    expect(body.data[0].interval_start).toBeNull();
+    const tooLong = await totals("created[gte]=2020-01-01T00:00:00Z&interval=day");
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.errors).toMatchObject([{ field: "query.created[gte]" }]);
+
     const unbounded = await totals("");
     expect(unbounded.status).toBe(400);
     expect(unbounded.body.code).toBe("validation_failed");

@@ -10,13 +10,31 @@ import {
   StaleDataNotice,
 } from "@centrava/ui/react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { FileQuestionMark, Inbox, Lock } from "lucide-react";
+import { ChevronLeft, FileQuestionMark, Inbox, Lock } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ApiProblem } from "../../lib/api-problem";
+import { findNavItem, shellPath } from "../../lib/navigation";
 import { useIndexerStatus } from "../shell/indexer-health";
 import { useShell } from "../shell/shell-context";
+
+/** On a record's page: back to the list it belongs to. */
+function BackToList() {
+  const { organization, environment } = useShell();
+  const subPath = usePathname().split("/").slice(3).join("/");
+  const item = findNavItem(subPath);
+  if (item === undefined || item.path === subPath) return null;
+  return (
+    <Link
+      href={shellPath(organization.slug, environment, item.path)}
+      className="-ml-1 inline-flex min-h-6 items-center gap-0.5 self-start rounded-badge pr-1 text-label text-secondary hover:text-primary"
+    >
+      <ChevronLeft aria-hidden="true" className="size-4" />
+      {item.label}
+    </Link>
+  );
+}
 
 export function PageHeader({
   title,
@@ -30,6 +48,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
+        <BackToList />
         <h1 className="text-title">{title}</h1>
         {description ? <div className="text-secondary">{description}</div> : null}
       </div>

@@ -1,6 +1,7 @@
 // React components. Primitives are adapted from shadcn/ui (MIT) and restyled with our tokens;
 // domain components follow docs/design/design-system.md §7–§9.
 
+export { Logo, LogoMark, type LogoMarkProps, type LogoProps } from "../brand/index.js";
 export { AddressDisplay, type AddressDisplayProps } from "../domain/address-display.js";
 export { AmountDisplay, type AmountDisplayProps } from "../domain/amount-display.js";
 export { AssetBadge, type AssetBadgeProps } from "../domain/asset-badge.js";
@@ -13,7 +14,6 @@ export { HashDisplay, type HashDisplayProps } from "../domain/hash-display.js";
 export { PermissionGate, type PermissionGateProps } from "../domain/permission-gate.js";
 export { QrCode, type QrCodeProps } from "../domain/qr-code.js";
 export { SecretReveal, type SecretRevealProps } from "../domain/secret-reveal.js";
-export { StatCard, type StatCardProps } from "../domain/stat-card.js";
 export {
   EmptyState,
   type EmptyStateProps,

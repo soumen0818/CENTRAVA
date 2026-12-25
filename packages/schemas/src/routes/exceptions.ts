@@ -58,9 +58,7 @@ export const ExceptionSchema = z
       description:
         "`open` → `investigating` → `resolved` or `dismissed`. Closing (resolved, dismissed) is final; if the problem happens again, a new exception opens.",
     }),
-    title: z
-      .string()
-      .meta({ examples: ["Deposit of 5 USDC to Main vault could not be attributed (unknown_routing_id)"] }),
+    title: z.string().meta({ examples: ["Deposit of 5 USDC to Main vault could not be attributed"] }),
     subject: z
       .object({
         type: z.enum(["deposit", "outflow", "chain_event", "webhook_endpoint", "destination"]),

@@ -11,11 +11,10 @@
 
 /** Brand palette (design-system §2). Not exposed as utilities: use the semantic tokens. */
 export const brandPalette = {
-  navy: "#172C49",
-  emerald: "#16A078",
-  slate: "#64748B",
-  amber: "#E5A33D",
-  danger: "#D94B55",
+  petrol: "#0B5A63",
+  petrolBright: "#3FA7B0",
+  ink: "#0E2225",
+  mist: "#EAF2F1",
 } as const;
 
 export const THEME_NAMES = ["light", "dark"] as const;
@@ -30,8 +29,11 @@ export type ColorToken =
   | "text-primary"
   | "text-secondary"
   | "border-subtle"
+  | "border-medium"
   | "border-strong"
   | "accent"
+  | "accent-tint"
+  | "chart-muted"
   | "focus-ring"
   | "success-text"
   | "success-tint"
@@ -40,6 +42,9 @@ export type ColorToken =
   | "danger-text"
   | "danger-tint"
   | "info-text"
+  | "brand-panel"
+  | "brand-panel-text"
+  | "brand-panel-muted"
   | "button-primary-bg"
   | "button-primary-fg"
   | "button-success-bg"
@@ -50,54 +55,66 @@ export type ColorToken =
 /** Hex colour values per theme (design-system §3, contrast-corrected for WCAG AA). */
 export const colorTokens: Record<ThemeName, Record<ColorToken, string>> = {
   light: {
-    "bg-canvas": "#F7F9FC",
+    "bg-canvas": "#F5F7F6",
     "bg-sidebar": "#FFFFFF",
     "bg-surface": "#FFFFFF",
-    "bg-elevated": "#F1F5F9",
-    "text-primary": "#172C49",
-    "text-secondary": "#5B6B80",
-    "border-subtle": "#E2E8F0",
-    "border-strong": "#7C8BA1",
-    accent: "#16A078",
-    "focus-ring": "#16A078",
-    "success-text": "#0E7A5B",
-    "success-tint": "#E7F6F1",
-    "warning-text": "#9A6206",
-    "warning-tint": "#FDF3E3",
-    "danger-text": "#B42D38",
-    "danger-tint": "#FCEBEC",
-    "info-text": "#2563EB",
-    "button-primary-bg": "#172C49",
+    "bg-elevated": "#ECF0EF",
+    "text-primary": "#0E2225",
+    "text-secondary": "#56686A",
+    "border-subtle": "#DFE6E5",
+    "border-medium": "#CBD6D5",
+    "border-strong": "#748788",
+    accent: "#0B5A63",
+    "accent-tint": "#E0EFF0",
+    "chart-muted": "#B5D6D9",
+    "focus-ring": "#0B5A63",
+    "success-text": "#25733A",
+    "success-tint": "#E6F3E6",
+    "warning-text": "#855300",
+    "warning-tint": "#FCF1DC",
+    "danger-text": "#B4232F",
+    "danger-tint": "#FCEAEA",
+    "info-text": "#0B5A63",
+    "brand-panel": "#083A40",
+    "brand-panel-text": "#F2F8F7",
+    "brand-panel-muted": "#A9C6C9",
+    "button-primary-bg": "#0B5A63",
     "button-primary-fg": "#FFFFFF",
-    "button-success-bg": "#0E7A5B",
+    "button-success-bg": "#25733A",
     "button-success-fg": "#FFFFFF",
-    "button-danger-bg": "#B42D38",
+    "button-danger-bg": "#B4232F",
     "button-danger-fg": "#FFFFFF",
   },
   dark: {
-    "bg-canvas": "#0B1220",
-    "bg-sidebar": "#111B2B",
-    "bg-surface": "#172438",
-    "bg-elevated": "#1D2B40",
-    "text-primary": "#F1F5F9",
-    "text-secondary": "#9CAFC4",
-    "border-subtle": "#29384D",
-    "border-strong": "#62769A",
-    accent: "#3CC69B",
-    "focus-ring": "#3CC69B",
-    "success-text": "#3CC69B",
-    "success-tint": "#12382F",
-    "warning-text": "#F0B85A",
-    "warning-tint": "#3A2E17",
-    "danger-text": "#F07178",
-    "danger-tint": "#3D1E24",
-    "info-text": "#60A5FA",
-    "button-primary-bg": "#F1F5F9",
-    "button-primary-fg": "#0B1220",
-    "button-success-bg": "#3CC69B",
-    "button-success-fg": "#0B1220",
-    "button-danger-bg": "#F07178",
-    "button-danger-fg": "#0B1220",
+    "bg-canvas": "#0A1416",
+    "bg-sidebar": "#0A1416",
+    "bg-surface": "#101D20",
+    "bg-elevated": "#182A2E",
+    "text-primary": "#EAF2F1",
+    "text-secondary": "#93A8A9",
+    "border-subtle": "#1E3033",
+    "border-medium": "#2C4448",
+    "border-strong": "#637E80",
+    accent: "#3FA7B0",
+    "accent-tint": "#12343A",
+    "chart-muted": "#1F4F56",
+    "focus-ring": "#3FA7B0",
+    "success-text": "#86D28A",
+    "success-tint": "#17311C",
+    "warning-text": "#F0B95B",
+    "warning-tint": "#33260F",
+    "danger-text": "#FF8A8F",
+    "danger-tint": "#3B191C",
+    "info-text": "#74CFD8",
+    "brand-panel": "#0B2C31",
+    "brand-panel-text": "#F2F8F7",
+    "brand-panel-muted": "#A9C6C9",
+    "button-primary-bg": "#146F7A",
+    "button-primary-fg": "#FFFFFF",
+    "button-success-bg": "#86D28A",
+    "button-success-fg": "#0A1416",
+    "button-danger-bg": "#FF8A8F",
+    "button-danger-fg": "#0A1416",
   },
 };
 
@@ -122,10 +139,13 @@ export const STATUS_TINT_PAIRS = [
   ["success-text", "success-tint"],
   ["warning-text", "warning-tint"],
   ["danger-text", "danger-tint"],
+  ["info-text", "accent-tint"],
+  ["brand-panel-text", "brand-panel"],
+  ["brand-panel-muted", "brand-panel"],
 ] as const satisfies ReadonlyArray<readonly [ColorToken, ColorToken]>;
 
 /** Tinted backgrounds that alerts and badges use; body text sits on them too. */
-export const TINT_TOKENS = ["success-tint", "warning-tint", "danger-tint"] as const;
+export const TINT_TOKENS = ["success-tint", "warning-tint", "danger-tint", "accent-tint"] as const;
 
 /** Body text that appears on tinted alerts (alert titles and descriptions): 4.5:1. */
 export const TEXT_ON_TINT_TOKENS = ["text-primary", "text-secondary"] as const;

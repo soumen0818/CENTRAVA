@@ -1,9 +1,10 @@
 "use client";
 
-import { Alert, AlertDescription, Button, Input, Label, Select } from "@centrava/ui/react";
+import { Alert, AlertDescription, Button, cn, Input, Label, Select } from "@centrava/ui/react";
+import { ChevronDown, ListFilter } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { type FilterName, type FilterValues, filterSearch, type ParsedFilters } from "../../lib/list-filters";
 
 export type FilterField = { readonly name: string; readonly label: string } & (
@@ -64,7 +65,7 @@ function Field({ field, value }: { field: FilterField; value: string }) {
     // A value outside the list (say, an archived destination) stays selected instead of vanishing.
     const known = value === "" || field.options.some(([option]) => option === value);
     control = (
-      <Select id={id} name={field.name} defaultValue={value}>
+      <Select id={id} className="h-8" name={field.name} defaultValue={value}>
         <option value="">{field.none ?? "All"}</option>
         {known ? null : <option value={value}>{value}</option>}
         {field.options.map(([option, label]) => (
@@ -75,11 +76,12 @@ function Field({ field, value }: { field: FilterField; value: string }) {
       </Select>
     );
   } else if (field.kind === "date") {
-    control = <Input id={id} name={field.name} type="date" defaultValue={value} />;
+    control = <Input id={id} className="h-8" name={field.name} type="date" defaultValue={value} />;
   } else {
     control = (
       <Input
         id={id}
+        className="h-8"
         name={field.name}
         defaultValue={value}
         spellCheck={false}
@@ -91,14 +93,16 @@ function Field({ field, value }: { field: FilterField; value: string }) {
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Label htmlFor={id}>{field.label}</Label>
+    <div className="flex min-w-0 flex-col gap-1 md:min-w-32 md:max-w-52 md:flex-1">
+      <Label htmlFor={id} className="text-caption text-secondary">
+        {field.label}
+      </Label>
       {control}
     </div>
   );
 }
 
-const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6";
+const ROW = "grid grid-cols-2 items-end gap-x-2 gap-y-3 md:flex md:flex-wrap";
 
 /** Filters as a form. Applying them changes the URL; the list follows the URL. */
 export function FilterBar({ fields, moreFields = [], filters, shown = {}, resolve }: FilterBarProps) {
@@ -106,9 +110,13 @@ export function FilterBar({ fields, moreFields = [], filters, shown = {}, resolv
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [onPhone, setOnPhone] = useState(false);
+  const moreId = useId();
   const values: Record<string, string | undefined> = { ...filters.values, ...shown };
   const currentValue = (field: FilterField) => values[field.name] ?? "";
-  const active = Object.keys(filters.values).length + filters.invalid.length > 0;
+  const count = Object.keys(filters.values).length;
+  const active = count + filters.invalid.length > 0;
+  const [more, setMore] = useState(moreFields.some((field) => currentValue(field) !== ""));
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,24 +145,59 @@ export function FilterBar({ fields, moreFields = [], filters, shown = {}, resolv
       key={JSON.stringify([values, fields.map((f) => (f.kind === "select" ? f.options.length : 0))])}
       method="post"
       onSubmit={onSubmit}
+      // The browser cannot point at a wrong value in a field that is folded away.
+      onInvalidCapture={() => setMore(true)}
       aria-label="Filters"
       className="flex flex-col gap-3"
     >
-      <div className={GRID}>
-        {fields.map((field) => (
-          <Field key={field.name} field={field} value={currentValue(field)} />
-        ))}
-      </div>
-      {moreFields.length > 0 ? (
-        <details open={moreFields.some((field) => currentValue(field) !== "")}>
-          <summary className="w-fit cursor-pointer text-label text-secondary">More filters</summary>
-          <div className={`mt-3 ${GRID}`}>
+      {/* Six fields would push the list off a phone's screen: there, they open on request. */}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start md:hidden"
+        aria-expanded={onPhone}
+        onClick={() => setOnPhone(!onPhone)}
+      >
+        <ListFilter aria-hidden="true" />
+        {count > 0 ? `Filters (${count})` : "Filters"}
+      </Button>
+      <div className={cn("flex-col gap-3 md:flex", onPhone ? "flex" : "hidden")}>
+        <div className={ROW}>
+          {fields.map((field) => (
+            <Field key={field.name} field={field} value={currentValue(field)} />
+          ))}
+          <div className="col-span-2 flex items-center gap-1">
+            <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+              {busy ? "Applying…" : "Apply filters"}
+            </Button>
+            {active ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={pathname}>Clear</Link>
+              </Button>
+            ) : null}
+            {moreFields.length > 0 ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={more}
+                aria-controls={moreId}
+                onClick={() => setMore(!more)}
+              >
+                More filters
+                <ChevronDown aria-hidden="true" className={cn("transition-transform", more && "rotate-180")} />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        {/* Hidden fields still count: what they hold is part of the filter. */}
+        {moreFields.length > 0 ? (
+          <div id={moreId} className={more ? ROW : "hidden"}>
             {moreFields.map((field) => (
               <Field key={field.name} field={field} value={currentValue(field)} />
             ))}
           </div>
-        </details>
-      ) : null}
+        ) : null}
+      </div>
       {error ? (
         <p role="alert" className="text-label text-danger">
           {error}
@@ -168,16 +211,6 @@ export function FilterBar({ fields, moreFields = [], filters, shown = {}, resolv
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-          {busy ? "Applying…" : "Apply filters"}
-        </Button>
-        {active ? (
-          <Button asChild size="sm" variant="ghost">
-            <Link href={pathname}>Clear</Link>
-          </Button>
-        ) : null}
-      </div>
     </form>
   );
 }

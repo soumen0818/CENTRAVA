@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@centrava/ui/react";
-import { CircleUser, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { API_PROXY_PATH } from "../../lib/api-client";
 import { useShell } from "./shell-context";
@@ -16,6 +16,7 @@ import { useShell } from "./shell-context";
 export function UserMenu() {
   const { user } = useShell();
   const [failed, setFailed] = useState(false);
+  const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const signOut = async () => {
     setFailed(false);
     // Revokes the session in the API, whose answer clears the cookie. If that fails the member is
@@ -37,10 +38,10 @@ export function UserMenu() {
       ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="inline-flex size-8 items-center justify-center rounded-control text-secondary hover:bg-elevated hover:text-primary"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-medium bg-elevated text-label font-semibold text-primary hover:border-strong"
           aria-label="Account"
         >
-          <CircleUser aria-hidden="true" className="size-5" />
+          <span aria-hidden="true">{initial}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuLabel className="flex flex-col">

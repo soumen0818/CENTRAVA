@@ -4,6 +4,18 @@
 > **Implementation:** `packages/ui` (shared shadcn/ui-based components) + Tailwind CSS v4 `@theme` tokens · **Accessibility target:** WCAG 2.2 AA
 > **Direction (spec §15.1):** premium fintech, restrained and modern. Quality cues from Stripe,
 > Linear, Ramp and Vercel, **without copying** their designs.
+> **Redesigned 2026-12-25 ("Petrol").** The founder chose it from three samples, with Geist as the font. It
+> replaces the navy and emerald palette and Inter of spec §15.2 and §15.5.
+
+## 0. What makes it look like Centrava
+
+1. **One colour with a job.** Petrol marks what you can act on and what is measured. Everything else is ink on
+   quiet grey-greens. Green, amber and red only ever mean a status.
+2. **Structure is felt, not seen.** Thin light edges, no shadows on the page, no gradients, no glow. Only things
+   that float (menus, dialogs) have a shadow.
+3. **The double rule.** Accountants draw a double line under a total that has been checked. We draw it under the
+   difference between the network and the ledger, and nowhere else.
+4. **Amounts lead.** The largest thing on a page is a number that matters, with its asset.
 
 ## 1. Token architecture
 
@@ -11,75 +23,85 @@ Three layers. Components use only **semantic** tokens, never raw hex values (spe
 
 ```
 primitive  (brand palette, raw values)  →  semantic (role-based, per theme)  →  component (rare overrides)
---navy-900: #172C49                         --color-text-primary                 --button-primary-bg
+petrol: #0B5A63                             --accent                             --button-primary-bg
 ```
 
 Tokens are defined as CSS custom properties, switched by `data-theme="light|dark"` on `<html>`,
 and exposed to Tailwind v4 through `@theme inline`. The theme preference (`light`, `dark` or
 `system`) is stored per user and applied before first paint to avoid a flash.
 
-## 2. Brand palette (primitives, from spec §15.2)
+## 2. Brand palette (primitives)
 
 | Primitive | Value | Use |
 |---|---|---|
-| Navy | `#172C49` | brand, primary text (light), primary button (light) |
-| Emerald | `#16A078` | brand accent, positive **fills/icons/charts**, focus ring (light) |
-| Slate | `#64748B` | brand neutral |
-| Amber | `#E5A33D` | warning **fills/icons** |
-| Danger | `#D94B55` | error **fills/icons** |
+| Petrol | `#0B5A63` | the brand colour: primary buttons, links, charts, the mark on light |
+| Petrol bright | `#3FA7B0` | the same roles on dark |
+| Ink | `#0E2225` | text on light, the upper half of the mark |
+| Mist | `#EAF2F1` | text on dark, the upper half of the mark on dark |
+
+Petrol lies close to green. So that nobody confuses "ours" with "good", success is a yellower green (hue about
+136°, petrol about 186°), and a status always has an icon and a word as well.
 
 ## 3. Semantic tokens: corrected for WCAG AA
 
-Contrast ratios were computed 2026-12-15. "Text" tokens are ≥ 4.5:1 on the surfaces they sit on.
+Contrast ratios were computed 2026-12-25. "Text" tokens are ≥ 4.5:1 on the surfaces they sit on.
 "Border-strong" (form controls) is ≥ 3:1 (WCAG 1.4.11).
 
 ### 3.1 Light theme
 
 | Token | Value | Notes / contrast |
 |---|---|---|
-| `bg-canvas` | `#F7F9FC` | spec |
-| `bg-sidebar` | `#FFFFFF` | spec |
-| `bg-surface` | `#FFFFFF` | spec |
-| `bg-elevated` | `#F1F5F9` | spec |
-| `text-primary` | `#172C49` | 14.07 on surface |
-| `text-secondary` | **`#5B6B80`** | 5.44 surface · 4.97 elevated (spec's `#64748B` fails on elevated: 4.34) |
-| `border-subtle` | `#E2E8F0` | dividers and card edges only (decorative) |
-| `border-strong` | **`#7C8BA1`** | inputs, checkboxes: 3.46 on surface |
-| `accent` | `#16A078` | non-text accents, focus ring (3.32 ≥ 3:1) |
-| `success-text` | **`#0E7A5B`** | 5.31 surface · 4.77 on success tint |
-| `success-tint` | `#E7F6F1` | badge background |
-| `warning-text` | **`#9A6206`** | 5.09 surface · 4.63 on warning tint |
-| `warning-tint` | `#FDF3E3` | |
-| `danger-text` | **`#B42D38`** | 6.23 surface · 5.41 on danger tint |
-| `danger-tint` | `#FCEBEC` | |
-| `info-text` | `#2563EB` | 5.17 surface |
-| `button-primary-bg / fg` | `#172C49` / `#FFFFFF` | 14.07 |
-| `button-success-bg / fg` | `#0E7A5B` / `#FFFFFF` | 5.31 (white on spec Emerald is only 3.32 ❌) |
-| `button-danger-bg / fg` | `#B42D38` / `#FFFFFF` | 6.23 |
+| `bg-canvas` | `#F5F7F6` | the page |
+| `bg-sidebar` | `#FFFFFF` | the menu |
+| `bg-surface` | `#FFFFFF` | cards, tables, fields |
+| `bg-elevated` | `#ECF0EF` | hover, code, table heads |
+| `text-primary` | `#0E2225` | 16.48 surface · 14.34 elevated |
+| `text-secondary` | `#56686A` | 5.86 surface · 5.10 elevated |
+| `border-subtle` | `#DFE6E5` | dividers and card edges only (decorative) |
+| `border-medium` | `#CBD6D5` | edge of secondary buttons (their label names them, so 3:1 is not needed) |
+| `border-strong` | `#748788` | fields, checkboxes: 3.77 surface · 3.29 elevated |
+| `accent` | `#0B5A63` | focus ring, chart bars, lower half of the mark: 7.90 surface · 6.88 elevated |
+| `accent-tint` | `#E0EFF0` | the open page in the menu, information |
+| `chart-muted` | `#B5D6D9` | bars beside the one under the pointer |
+| `success-text` | `#25733A` | 5.85 surface · 5.09 elevated · 5.10 on its tint |
+| `success-tint` | `#E6F3E6` |  |
+| `warning-text` | `#855300` | 6.49 surface · 5.65 elevated · 5.80 on its tint |
+| `warning-tint` | `#FCF1DC` | also the testnet band |
+| `danger-text` | `#B4232F` | 6.52 surface · 5.67 elevated · 5.62 on its tint |
+| `danger-tint` | `#FCEAEA` |  |
+| `info-text` | `#0B5A63` | links and information: 7.90 surface · 6.88 elevated · 6.69 on `accent-tint` |
+| `brand-panel` / `-text` / `-muted` | `#083A40` / `#F2F8F7` / `#A9C6C9` | the panel beside sign-in: 11.57 · 6.87 |
+| `button-primary-bg / fg` | `#0B5A63` / `#FFFFFF` | 7.90 |
+| `button-success-bg / fg` | `#25733A` / `#FFFFFF` | 5.85 |
+| `button-danger-bg / fg` | `#B4232F` / `#FFFFFF` | 6.52 |
 
 ### 3.2 Dark theme
 
 | Token | Value | Notes / contrast |
 |---|---|---|
-| `bg-canvas` | `#0B1220` | spec |
-| `bg-sidebar` | `#111B2B` | spec |
-| `bg-surface` | `#172438` | spec |
-| `bg-elevated` | `#1D2B40` | spec |
-| `text-primary` | `#F1F5F9` | 14.24 surface |
-| `text-secondary` | `#9CAFC4` | 6.94 surface · 6.35 elevated |
-| `border-subtle` | `#29384D` | decorative |
-| `border-strong` | **`#62769A`** | 3.40 surface · 3.11 elevated |
-| `accent` | **`#3CC69B`** | 7.24 surface |
-| `success-text` | **`#3CC69B`** | 6.62 elevated · 5.97 on tint |
-| `success-tint` | `#12382F` | |
-| `warning-text` | **`#F0B85A`** | 7.96 elevated · 7.40 on tint |
-| `warning-tint` | `#3A2E17` | |
-| `danger-text` | **`#F07178`** | 4.99 elevated · 5.21 on tint (spec `#D94B55` is 3.78 ❌) |
-| `danger-tint` | `#3D1E24` | |
-| `info-text` | `#60A5FA` | 6.14 surface |
-| `button-primary-bg / fg` | `#F1F5F9` / `#0B1220` | high contrast, calm |
-| `button-success-bg / fg` | `#3CC69B` / `#0B1220` | 8.69 |
-| `button-danger-bg / fg` | `#F07178` / `#0B1220` | 6.54 |
+| `bg-canvas` | `#0A1416` | the page |
+| `bg-sidebar` | `#0A1416` | the menu |
+| `bg-surface` | `#101D20` | cards, tables, fields |
+| `bg-elevated` | `#182A2E` | hover, code, table heads |
+| `text-primary` | `#EAF2F1` | 15.16 surface · 13.10 elevated |
+| `text-secondary` | `#93A8A9` | 6.90 surface · 5.97 elevated |
+| `border-subtle` | `#1E3033` | dividers and card edges only (decorative) |
+| `border-medium` | `#2C4448` | edge of secondary buttons (their label names them, so 3:1 is not needed) |
+| `border-strong` | `#637E80` | fields, checkboxes: 3.96 surface · 3.42 elevated |
+| `accent` | `#3FA7B0` | focus ring, chart bars, lower half of the mark: 6.04 surface · 5.23 elevated |
+| `accent-tint` | `#12343A` | the open page in the menu, information |
+| `chart-muted` | `#1F4F56` | bars beside the one under the pointer |
+| `success-text` | `#86D28A` | 9.52 surface · 8.23 elevated · 7.77 on its tint |
+| `success-tint` | `#17311C` |  |
+| `warning-text` | `#F0B95B` | 9.68 surface · 8.37 elevated · 8.28 on its tint |
+| `warning-tint` | `#33260F` | also the testnet band |
+| `danger-text` | `#FF8A8F` | 7.62 surface · 6.59 elevated · 6.92 on its tint |
+| `danger-tint` | `#3B191C` |  |
+| `info-text` | `#74CFD8` | links and information: 9.57 surface · 8.27 elevated · 7.39 on `accent-tint` |
+| `brand-panel` / `-text` / `-muted` | `#0B2C31` / `#F2F8F7` / `#A9C6C9` | the panel beside sign-in: 13.78 · 8.18 |
+| `button-primary-bg / fg` | `#146F7A` / `#FFFFFF` | 5.86 |
+| `button-success-bg / fg` | `#86D28A` / `#0A1416` | 10.31 |
+| `button-danger-bg / fg` | `#FF8A8F` / `#0A1416` | 8.26 |
 
 `focus-ring` equals `accent` in both themes (a separate token so it can change on its own).
 
@@ -98,10 +120,11 @@ Tailwind's default colour palette is removed, so only semantic utilities exist:
 | `bg-canvas` `bg-sidebar` `bg-surface` `bg-elevated` | backgrounds |
 | `text-primary` `text-secondary` | text |
 | `text-success` `text-warning` `text-danger` `text-info` | status text (also `fill-*`, `stroke-*` for icons) |
-| `bg-success-tint` `bg-warning-tint` `bg-danger-tint` | badge backgrounds |
+| `bg-success-tint` `bg-warning-tint` `bg-danger-tint` `bg-accent-tint` | badge, alert and selection backgrounds |
 | `bg-button-primary` + `text-button-primary` (also `-success`, `-danger`) | buttons |
-| `border-subtle` (decorative) · `border-strong` (form controls) | borders |
-| `ring-focus` · `outline-focus` · `accent` | focus and accents |
+| `border-subtle` (decorative) · `border-medium` (secondary buttons) · `border-strong` (form controls) | borders |
+| `bg-brand-panel` `text-brand-panel` `text-brand-panel-muted` | the brand panel |
+| `ring-focus` · `outline-focus` · `accent` · `chart-muted` | focus, accents and charts |
 | `text-display` `text-title` `text-section` `text-body` `text-label` `text-caption` `text-code` | type scale (§4), with line height and weight |
 | `rounded-badge` `rounded-control` `rounded-card` `rounded-modal` `rounded-pill` | radius (§5) |
 | `shadow-popover` `shadow-modal` · `ease-standard` | elevation (none in dark) and motion |
@@ -109,38 +132,42 @@ Tailwind's default colour palette is removed, so only semantic utilities exist:
 **Theme switching.** The preference (`light`, `dark`, `system`) is kept in `localStorage`
 (`centrava-theme`) per browser; storing it per user is not planned for the MVP. A tiny inline script in `<head>`
 (`ThemeScript`) sets `data-theme` before the first paint, so there is no flash of the wrong theme;
-it accepts a CSP nonce. `ThemeSwitcher` is a Light / Dark / System radio group (arrow keys work)
+it accepts a CSP nonce. `ThemeSwitcher` is a Light / Dark / System radio group, three icons with names (arrow keys work),
 that follows the OS while on System and syncs across tabs.
 
 Rule: **status is never conveyed by colour alone.** Every status has a label and an icon
 (spec §15.6).
 
-## 4. Typography (spec §15.5)
+## 4. Typography
 
 | Role | Font | Size / line-height | Weight |
 |---|---|---|---|
-| Display (marketing, empty states) | Inter | 28/36 | 600 |
-| Page title | Inter | 22/30 | 600 |
-| Section title | Inter | 16/24 | 600 |
-| Body | Inter | 14/20 | 400 |
-| Body strong | Inter | 14/20 | 500 |
-| Label / caption | Inter | 12/16 – 13/18 | 500 |
+| Display (marketing, empty states) | Geist | 28/36 | 600 |
+| Page title | Geist | 22/30 | 600 |
+| Section title | Geist | 16/24 | 600 |
+| Body | Geist | 14/20 | 400 |
+| Body strong | Geist | 14/20 | 500 |
+| Label / caption | Geist | 12/16 – 13/18 | 500 |
 | Code, hashes, addresses, IDs | Geist Mono | 13/20 | 400 |
-| Amounts | Inter, `font-variant-numeric: tabular-nums` | inherit | 500 |
+| Amounts | Geist, `font-variant-numeric: tabular-nums` | inherit | 500 |
 
-Fonts are self-hosted through `next/font/local` from the `@fontsource-variable/inter` and
+Fonts are self-hosted through `next/font/local` from the `@fontsource-variable/geist` and
 `@fontsource-variable/geist-mono` npm packages (SIL Open Font License): one variable file per font
 covers every weight, the browser makes no third-party requests, and builds need no network access.
-Inter is preloaded; Geist Mono is not (it only appears in IDs, hashes and code).
+Geist is preloaded; Geist Mono is not (it only appears in IDs, hashes and code).
+
+Geist was chosen because its digits already have equal width, it draws clearly at 12–14 px and it has a
+matching monospaced font. Large sizes are set tighter: display −0.03 em, page title −0.02 em, section −0.01 em.
 
 ## 5. Space, shape, elevation, icons
 
 - Spacing scale (4 px base): `1=4, 2=8, 3=12, 4=16, 6=24, 8=32, 12=48`.
-- Radius: inputs and buttons `8`, cards `12`, modals and sheets `14`, badges `6`, pills `999`.
+- Radius: badges `4`, inputs and buttons `6`, cards `8`, modals `10`, pills `999`. Small on purpose: a ledger is a precise thing.
+- Width: a page is at most 80 rem wide, so that lines and tables stay readable on a large screen.
 - Elevation: `0` flat (default); `1` cards on canvas (subtle 1 px border, no shadow); `2` popovers
   and menus; `3` modals. Shadows are soft and low-opacity. In dark theme, rely on surface
   lightness instead of shadows.
-- Icons: Lucide, 16 (inline), 18 (buttons), 20 (navigation), `stroke-width: 1.75`.
+- Icons: Lucide, 16 px, `stroke-width: 1.75` in badges. An icon helps to find something again; it never replaces the word.
 - Density: comfortable by default. Tables offer a "compact" toggle (row height 40 → 32).
 
 ## 6. Motion
@@ -207,7 +234,7 @@ primitives `DropdownMenu`, `Command`, `Sheet`. Not yet: collapsing the sidebar o
 confirming a switch that would discard form input.
 
 **Implemented in P7-T05:** `Select` (the browser's own, so keyboard and mobile support come for
-free), `DataTable`, `StatCard`, `EventTimeline`, `TimeDisplay` (relative in lists; local time and
+free), `DataTable`, `EventTimeline`, `TimeDisplay` (relative in lists; local time and
 UTC in detail views) and `QrCode` (always dark on white, because many scanners cannot read inverted
 codes). The filter bar, evidence panel and ledger postings are in
 `apps/web/components/operations/`.
@@ -232,9 +259,11 @@ Decisions worth knowing:
 | `AppShell`, `AppSidebar`, `TopBar` | layout | collapsible sidebar, skip-to-content link, landmarks |
 | `OrgSwitcher`, `EnvironmentSwitcher`, `EnvironmentBanner` | context | environment always visible; switching confirms if it would discard form input |
 | `CommandMenu` (⌘K) | navigation and search by ID or hash | paste a `dep_…`, tx hash, `W…` or `C…` to jump directly |
-| `StatCard` | KPI tiles | value, label, delta vs previous period, "as of ledger N", loading skeleton |
+| `Logo`, `LogoMark` | the brand | `packages/ui/src/brand/`, also as `@centrava/ui/brand`; colours follow the theme; see [brand.md](brand.md) §3 |
+| `DepositChart` | credited amounts over time (`operations/deposit-chart.tsx`) | §10 |
+| `AuthFrame` | pages outside an organization | the form, and beside it what the product does (from 1024 px) |
 | `DataTable` | all lists | a real `<table>`; the API filters, orders and pages (newest first), so there is no table library; lesser columns hide on narrow screens. Not yet: sorting, choosing columns, sticky header |
-| `FilterBar`, `DateRangePicker` | filtering | filters reflected in the URL (shareable) |
+| `FilterBar` | filtering | one compact row; rare filters under "More filters"; on a phone all of them open with a button; reflected in the URL (shareable) |
 | `StatusBadge` | statuses | from §8 only |
 | `AmountDisplay` | money | raw + decimals → exact string; asset symbol; tooltip with raw units |
 | `AssetBadge` | asset identity | symbol, issuer domain if known, "unverified" warning for non-derived contracts |
@@ -260,11 +289,17 @@ typed) and the two-factor set-up with its once-only backup codes.
 
 ## 10. Data visualisation
 
-- Recharts, themed by tokens (not installed yet: the first pages need numbers, not charts). Charts are secondary to tables: deposits over time, by asset, and
-  unmatched rate.
-- Categorical palette starts with Navy, Emerald, a muted blue and a muted violet, validated in
-  both themes. Never encode status *only* by chart colour.
-- Every chart has a text alternative (summary sentence or data table toggle).
+- We draw charts ourselves with plain elements: one bar chart does not justify a chart library. Look at
+  Recharts again when a chart needs more than bars.
+- One asset per chart, never two scales. Bars are `accent`; under the pointer one stays, the others turn
+  `chart-muted`. Text is never in a chart colour.
+- Bars are at most 24 px wide, start at zero and have 2 px of space between them. Axis values are round
+  numbers (1, 2 or 5 and zeros).
+- A bar covers a whole UTC hour or day; the last one is still running. The total above the chart covers exactly
+  the same time, so the two always agree.
+- Money stays in integers. Only a bar's height is a rounded number.
+- Every chart has "Show as table" with the same amounts.
+- A second series needs colours tested for colour blindness first. Never encode a status by colour alone.
 
 ## 11. Accessibility checklist (per component and page)
 

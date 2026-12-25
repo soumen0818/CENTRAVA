@@ -57,14 +57,19 @@ export function useAssets() {
   return useApiQuery(["assets"], async () => (await unwrap(listAssets({ client }))).data).data ?? [];
 }
 
-/** Exceptions that still need work: `12`, or `99+`. Null while unknown or not permitted. */
-export function useOpenExceptions(): string | null {
+/** The newest exceptions that still need work (at most 100). One request for the menu and the overview. */
+export function useExceptionQueue() {
   const { client, permissions } = useShell();
-  const { data } = useApiQuery(
+  return useApiQuery(
     ["open-exceptions"],
     () => unwrap(listExceptions({ client, query: { status: ["open", "investigating"], limit: "100" } })),
     { enabled: permissions.has("exceptions:read"), refetchInterval: 60_000 },
   );
+}
+
+/** How many still need work: `12`, or `99+`. Null while unknown or not permitted. */
+export function useOpenExceptions(): string | null {
+  const { data } = useExceptionQueue();
   if (data === undefined) return null;
   return data.has_more || data.data.length > 99 ? "99+" : String(data.data.length);
 }

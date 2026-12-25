@@ -147,15 +147,22 @@ export const DepositTotalSchema = z
     object: z.literal("deposit_total"),
     asset: AssetRefSchema,
     status: z.enum(DEPOSIT_STATUSES),
+    interval_start: timestamp.nullable().meta({
+      description: "Start of the hour or day (UTC) this total covers. Null without `interval`.",
+    }),
     count: z.number().int().min(1).meta({ description: "How many deposits." }),
     amount: rawAmount.meta({ description: "Their exact sum, in raw integer units of the asset, as a string." }),
     amount_formatted: formattedAmount,
   })
   .meta({ id: "DepositTotal", description: "The number and sum of deposits in one asset and status." });
 
-export const DepositTotalListSchema = z
-  .object({ object: z.literal("list"), data: z.array(DepositTotalSchema) })
-  .meta({ id: "DepositTotalList", description: "One total per asset and status that has deposits in the period." });
+export const DepositTotalListSchema = z.object({ object: z.literal("list"), data: z.array(DepositTotalSchema) }).meta({
+  id: "DepositTotalList",
+  description: "One total per asset and status that has deposits in the period, or in each `interval` of it.",
+});
+
+/** The longest period one split request may cover: a month of hours, or a year of days. */
+export const DEPOSIT_TOTAL_MAX_DAYS = { hour: 32, day: 367 } as const;
 
 const totalsRange = timeRangeQuery("created", "deposits");
 
@@ -166,7 +173,7 @@ export const listDepositTotals = defineRoute({
   tag: "Deposits",
   summary: "Total deposits in a period",
   description:
-    "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds.",
+    "The number and exact sum of deposits recorded in a period, per asset and status, ordered by asset symbol. Assets are never added together. Not paginated. These are flows, not balances: use `/v1/balances` for what a destination holds. With `interval`, one total per hour or day in UTC, oldest first; an hour or day without deposits is left out. The period may then span at most 32 days (`hour`) or 367 days (`day`).",
   access: { permission: "deposits:read" },
   request: {
     query: z.strictObject({
@@ -175,6 +182,9 @@ export const listDepositTotals = defineRoute({
       }),
       "created[lt]": totalsRange["created[lt]"],
       destination: publicId("dst").optional().meta({ description: "Only deposits to this destination." }),
+      interval: z.enum(["hour", "day"]).optional().meta({
+        description: "Split the totals by hour or day (UTC), for example for a chart.",
+      }),
     }),
   },
   response: { status: 200, description: "The totals.", schema: DepositTotalListSchema },

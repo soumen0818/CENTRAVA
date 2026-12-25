@@ -4,20 +4,20 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
-/** Every `--color-fd-…: #…; /* token *\/` in the rule. */
+/** Every `--…: #…; /* token *\/` in the rule. */
 function values(selector: string): [name: string, value: string, token: string][] {
   const start = css.indexOf(`\n${selector} {`);
   expect(start).toBeGreaterThan(-1);
   const rule = css.slice(start, css.indexOf("}", start));
-  return [...rule.matchAll(/(--color-fd-[a-z-]+): (#[0-9a-f]{6}); \/\* ([a-z-]+) \*\//g)].map(
+  return [...rule.matchAll(/(--[a-z-]+): (#[0-9a-f]{6}); \/\* ([a-z-]+) \*\//g)].map(
     ([, name = "", value = "", token = ""]) => [name, value, token],
   );
 }
 
 describe("the site's colours are the design tokens", () => {
   it.each<[string, ThemeName, number]>([
-    [":root", "light", 16],
-    [".dark", "dark", 16],
+    [":root", "light", 19],
+    [".dark", "dark", 19],
     [".dark #nd-sidebar", "dark", 3],
   ])("%s", (selector, theme, count) => {
     const found = values(selector);

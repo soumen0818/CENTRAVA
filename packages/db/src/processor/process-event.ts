@@ -626,7 +626,7 @@ async function recordDeposit(
     ...tenant,
     type: "unmatched_deposit",
     severity: "warning",
-    title: `Deposit of ${object.amount_formatted} ${asset.displaySymbol} to ${destination.label} could not be attributed (${attribution.reason})`,
+    title: `Deposit of ${object.amount_formatted} ${asset.displaySymbol} to ${destination.label} could not be attributed`,
     details: {
       deposit: object.id,
       destination: object.destination,

@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/centrava-logo-color-on-dark.svg">
+  <img src="apps/web/public/brand/centrava-logo-color.svg" alt="Centrava" height="56">
+</picture>
+
 # Centrava
 
 **The infrastructure behind every transaction.**
@@ -352,7 +357,7 @@ docs/
 ├── design/
 │   ├── ux-and-information-architecture.md ← navigation, flows, page specs, UI states
 │   ├── design-system.md               ← tokens (WCAG-checked), typography, components
-│   └── brand.md                       ← name, voice, logo brief, trademark checklist
+│   └── brand.md                       ← name, voice, logo and its files, trademark checklist
 ├── security/
 │   ├── threat-model.md                ← STRIDE threat model and mitigations
 │   └── security-architecture.md       ← authentication, RBAC, API keys, secrets, audit

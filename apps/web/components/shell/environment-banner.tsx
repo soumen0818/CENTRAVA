@@ -10,11 +10,12 @@ export function EnvironmentBanner({ environment }: { environment: EnvironmentNam
   return (
     <div
       data-testid="environment-banner"
-      className="flex items-center justify-center gap-2 border-b border-subtle bg-warning-tint px-4 py-1.5 text-center text-label text-warning"
+      className="flex items-center justify-center gap-2 border-b border-transparent bg-warning-tint px-4 py-1.5 text-center text-label text-warning"
     >
       <FlaskConical aria-hidden="true" className="size-4 shrink-0" />
       <p>
-        <strong>Testnet</strong>: test assets only. Nothing here moves real funds.
+        <strong>Testnet</strong>: test assets only.
+        <span className="max-sm:sr-only"> Nothing here moves real funds.</span>
       </p>
     </div>
   );

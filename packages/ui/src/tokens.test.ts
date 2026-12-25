@@ -73,13 +73,13 @@ describe("light theme is the CSS default", () => {
 describe("documented ratios (design-system §3)", () => {
   // Spot-checks of numbers quoted in docs/design/design-system.md, so the doc stays truthful.
   it.each([
-    ["light", "text-primary", "bg-surface", 14.07],
-    ["light", "text-secondary", "bg-elevated", 4.97],
-    ["light", "border-strong", "bg-surface", 3.46],
-    ["light", "warning-text", "warning-tint", 4.63],
-    ["dark", "text-primary", "bg-surface", 14.24],
-    ["dark", "danger-text", "bg-elevated", 4.99],
-    ["dark", "border-strong", "bg-elevated", 3.11],
+    ["light", "text-primary", "bg-surface", 16.48],
+    ["light", "text-secondary", "bg-elevated", 5.1],
+    ["light", "border-strong", "bg-surface", 3.77],
+    ["light", "warning-text", "warning-tint", 5.8],
+    ["dark", "text-primary", "bg-surface", 15.16],
+    ["dark", "danger-text", "bg-elevated", 6.59],
+    ["dark", "border-strong", "bg-elevated", 3.42],
   ] as const)("%s %s on %s is %d:1", (theme, fg, bg, expected) => {
     expect(contrastRatio(colorTokens[theme][fg], colorTokens[theme][bg])).toBeCloseTo(expected, 2);
   });

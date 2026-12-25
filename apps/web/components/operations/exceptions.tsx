@@ -430,11 +430,11 @@ function Actions({ exception }: { exception: Exception }) {
     <>
       {isClosed(exception.status) ? null : (
         <>
+          <WithNote id={exception.id} action="resolved" primary />
           {exception.status === "open"
             ? move("investigating", "Start investigating")
             : move("open", "Put back to open")}
           <WithNote id={exception.id} action="dismissed" />
-          <WithNote id={exception.id} action="resolved" primary />
         </>
       )}
       <WithNote id={exception.id} action="note" />

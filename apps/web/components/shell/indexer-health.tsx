@@ -63,7 +63,7 @@ export function IndexerHealth() {
       ? { label: "Indexer status unavailable", tone: "neutral" as const }
       : { label: "Checking the indexer…", tone: "neutral" as const };
   return (
-    <div role="status" className="flex items-center gap-2 px-3 py-2 text-caption text-secondary">
+    <div role="status" className="flex items-center gap-2 px-5 py-3 text-caption text-secondary">
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOT[tone]}`} />
       <span>{label}</span>
     </div>

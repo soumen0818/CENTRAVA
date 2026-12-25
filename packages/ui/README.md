@@ -14,7 +14,8 @@ Design tokens and React components for the dashboard and docs
 | Entry | Contents |
 |---|---|
 | `@centrava/ui` | `colorTokens` (light/dark, the source of truth), `contrastRatio`, `STATUS_VOCABULARY`, amount/address/time formatting, theme-preference helpers, `themeInitScript` |
-| `@centrava/ui/react` | primitives (`Button`, `Badge`, `Card`, `Input`, `Label`, `Dialog`, `AlertDialog`, `Tooltip`, `Tabs`, `Skeleton`, `Alert`, `CopyButton`, `DropdownMenu`, `Command`, `Sheet`, `Select`), domain components (`StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`, `HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`, `StaleDataNotice`, `PermissionGate`, `DataTable`, `StatCard`, `EventTimeline`, `TimeDisplay`, `QrCode`), `ThemeScript`, `ThemeSwitcher` |
+| `@centrava/ui/brand` | `Logo`, `LogoMark` alone, for apps that use no other component |
+| `@centrava/ui/react` | the logo, primitives (`Button`, `Badge`, `Card`, `Input`, `Label`, `Dialog`, `AlertDialog`, `Tooltip`, `Tabs`, `Skeleton`, `Alert`, `CopyButton`, `DropdownMenu`, `Command`, `Sheet`, `Select`), domain components (`StatusBadge`, `AmountDisplay`, `AssetBadge`, `AddressDisplay`, `HashDisplay`, `SecretReveal`, `CodeSnippet`, `ConfirmActionDialog`, `EmptyState`, `ErrorState`, `StaleDataNotice`, `PermissionGate`, `DataTable`, `EventTimeline`, `TimeDisplay`, `QrCode`), `ThemeScript`, `ThemeSwitcher` |
 | `@centrava/ui/theme.css` | CSS variables per `data-theme` + Tailwind v4 `@theme` (semantic utilities only) |
 
 ## Use in a Next.js app
@@ -27,7 +28,7 @@ Design tokens and React components for the dashboard and docs
 
 ```tsx
 // app/layout.tsx
-<html lang="en" className={`${inter.variable} ${geistMono.variable}`} suppressHydrationWarning>
+<html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
   <head>
     <ThemeScript nonce={nonce} />
   </head>
@@ -35,7 +36,7 @@ Design tokens and React components for the dashboard and docs
 </html>
 ```
 
-The fonts must set `--font-inter` and `--font-geist-mono` (see `apps/web/app/fonts.ts`).
+The fonts must set `--font-geist` and `--font-geist-mono` (see `apps/web/app/fonts.ts`).
 Write `bg-surface text-primary border-subtle`, never raw colours: Tailwind's default palette is
 removed, so `bg-red-500` does not exist.
 

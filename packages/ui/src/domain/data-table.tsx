@@ -49,12 +49,12 @@ export function DataTable<T>({ label, columns, rows, rowKey, busy = false, class
     >
       <table aria-label={label} aria-busy={busy} className={cn("w-full border-collapse", busy && "opacity-60")}>
         <thead>
-          <tr className="border-b border-subtle">
+          <tr className="border-b border-subtle bg-elevated/50">
             {columns.map((column) => (
               <th
                 key={column.id}
                 scope="col"
-                className={cn(cellClass(column), "text-caption font-semibold whitespace-nowrap text-secondary")}
+                className={cn(cellClass(column), "py-2 text-caption whitespace-nowrap text-secondary")}
               >
                 {column.header}
               </th>
@@ -63,7 +63,10 @@ export function DataTable<T>({ label, columns, rows, rowKey, busy = false, class
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-b border-subtle last:border-b-0 hover:bg-elevated">
+            <tr
+              key={rowKey(row)}
+              className="border-b border-subtle last:border-b-0 transition-colors duration-100 hover:bg-elevated/60"
+            >
               {columns.map((column, index) =>
                 index === 0 ? (
                   <th key={column.id} scope="row" className={cn(cellClass(column), "font-normal")}>
