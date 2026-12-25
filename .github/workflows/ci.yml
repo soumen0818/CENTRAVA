@@ -36,6 +36,8 @@ jobs:
       # Builds, packs and checks the publishable @centrava/stellar tarball (installs it into an empty
       # project with npm, scripts disabled). Publishes nothing.
       - run: pnpm stellar:pack
+      # The same for @centrava/sdk: installed as a customer would, run and type-checked. Publishes nothing.
+      - run: pnpm sdk:pack
 
   contracts:
     name: Contracts (Rust)

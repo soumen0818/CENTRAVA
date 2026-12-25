@@ -976,3 +976,33 @@ whole city.
 **A common harmless cause:** the vault already held money before you added it. Centrava records only what
 came later, so that old money is the difference.
 **In our code:** `SinceLastMatch` in the same file.
+
+### What an SDK adds to an API
+**What:** a small library that calls our API for the customer's developer. Instead of building web requests
+by hand, they write `centrava.customers.create({ … })`, and their editor knows every field.
+**Analogy:** the API is a bank counter with forms; the SDK is a clerk who fills in the forms correctly.
+**Why it matters:** the hard parts (retries, paging, exact money, checking signatures) are written once, by
+us, and tested. Every customer would otherwise write them again, and some would get them wrong.
+**In our code:** `packages/sdk`.
+
+### When the answer gets lost
+**What:** a program asks for a new customer, our server creates it, and then the connection breaks. The
+program does not know whether it worked. The SDK asks again with the same *idempotency key*, and the server
+recognises the key and returns the first answer instead of creating a second customer.
+**Analogy:** you post an order with number 57 and hear nothing. You send order 57 again. The shop sees the
+number and does not ship twice.
+**The exception:** a webhook secret is shown only once and we do not keep the answer, so that call is not
+repeated. The developer gets an error and looks at the list first.
+**In our code:** `packages/sdk/src/transport.ts`; the proof is "a lost answer" in
+`apps/api/test/integration/sdk.test.ts`.
+
+### Why a forgotten filter is an error
+**What:** if a developer asks for the deposits of customer `undefined` (a bug in their code), many libraries
+drop the empty filter and return the deposits of *everyone*. Our SDK stops with an error.
+**Analogy:** a clerk asked for "the file of …" with no name should ask again, not hand over the whole cabinet.
+**In our code:** `packages/sdk/src/query.ts`.
+
+### Contract tests
+**What:** the SDK's own tests use a pretend server, which is fast but only as right as our idea of the API.
+Contract tests run the SDK against the real API and a real database, so the two cannot drift apart.
+**In our code:** `apps/api/test/integration/sdk.test.ts`.

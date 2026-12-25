@@ -8,6 +8,7 @@ import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { createSecretBox, generateWebhookSecret, verifyWebhook } from "@centrava/core/webhooks";
 import { createSystemDatabase, runMigrations, type SystemDatabase } from "@centrava/db";
 import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
+import { verifyWebhook as verifyWithSdk } from "@centrava/sdk/webhooks";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import pg from "pg";
@@ -238,6 +239,14 @@ describe("the retry schedule (fake clock)", () => {
         now: new Date(Number(request.headers["webhook-timestamp"]) * 1000),
       });
       expect(verified.id).toBe(expectedId);
+      // What a customer runs: the SDK accepts the same delivery and returns the event.
+      const event = verifyWithSdk({
+        payload: request.body,
+        headers: request.headers,
+        secret: endpoint.secret,
+        now: new Date(Number(request.headers["webhook-timestamp"]) * 1000),
+      });
+      expect(event.id).toBe(expectedId);
       // Each attempt is signed with its own (later) time.
       expect(verified.timestamp).toBeGreaterThan(previousTimestamp);
       previousTimestamp = verified.timestamp;
@@ -311,6 +320,9 @@ describe("the retry schedule (fake clock)", () => {
           now: new Date(clock.getTime() - 60_000),
         }),
       ).not.toThrow();
+      const { body: payload = "", headers = {} } = during ?? {};
+      const now = new Date(clock.getTime() - 60_000);
+      expect(verifyWithSdk({ payload, headers, secret, now }).id).toBe(headers["webhook-id"]);
     }
     expect(() =>
       verifyWebhook({ body: after?.body ?? "", headers: after?.headers ?? {}, secrets: [previous], now: clock }),
@@ -515,6 +527,12 @@ describe("the worker's dispatcher", () => {
     expect(verifyWebhook({ body: sent?.body ?? "", headers: sent?.headers ?? {}, secrets: [endpoint.secret] }).id).toBe(
       toPublicId("evt", eventId as Uuid),
     );
+    const event = verifyWithSdk({
+      payload: sent?.body ?? "",
+      headers: sent?.headers ?? {},
+      secret: endpoint.secret,
+    });
+    expect(event).toEqual(JSON.parse(sent?.body ?? ""));
     await vi.waitFor(
       async () => {
         const { rows } = await superuser.query<{ status: string }>(

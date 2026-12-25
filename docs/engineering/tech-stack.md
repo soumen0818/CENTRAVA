@@ -26,7 +26,7 @@
 | Secret scanning | gitleaks | 8.30.1 (binary, checksum-verified) | pre-commit hook and CI; `.gitleaks.toml` adds Stellar secret seeds and allow-lists public strkeys |
 | Commit format | Conventional Commits + commitlint | 21.3.0 | readable history, automated changelogs |
 | Versioning | Changesets | 3.2.0 | per-package semver for published packages (SDK, stellar codec) |
-| Library builds | tsdown (publish builds only; `tsc` inside the monorepo) | **0.23.11** | ESM only + bundled `.d.ts` for published packages (ADR-0018: tsup is no longer actively maintained) |
+| Library builds | tsdown (publish builds only; `tsc` inside the monorepo) | **0.23.11** | ESM only + bundled `.d.ts` for published packages (ADR-0018: tsup is no longer actively maintained). `@centrava/sdk` needs no bundler: plain `tsc` (ADR-0019) |
 
 ## 2. Backend
 
@@ -89,8 +89,8 @@
 | Property-based tests | fast-check | 4.11.0 |
 | Real Postgres in tests | Testcontainers (`@testcontainers/postgresql`) | 12.2.2 (12.2.3 was younger than the 24 h release-age rule at install time) |
 | E2E browser | Playwright (+ `@axe-core/playwright` for accessibility) | 1.66.0 |
-| Webhook signature vectors | `standardwebhooks` (reference implementation, tests only: `packages/core` devDependency) | 1.4.2 |
-| Contract tests (API ↔ SDK) | OpenAPI snapshot diff + SDK tests against a running API | — |
+| Webhook signature vectors | `standardwebhooks` (reference implementation, tests only: devDependency of `packages/core` and `packages/sdk`) | 1.4.2 |
+| Contract tests (API ↔ SDK) | OpenAPI snapshot diff + SDK tests against a running API (`apps/api/test/integration/sdk.test.ts`) | — |
 
 ## 6. Infrastructure
 

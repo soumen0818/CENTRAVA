@@ -1,10 +1,32 @@
 {
   "name": "@centrava/sdk",
-  "version": "0.0.0",
-  "private": false,
+  "version": "0.1.0",
+  "description": "TypeScript client for the Centrava API: Stellar deposits attributed to your customers, with safe retries, typed errors and webhook verification.",
+  "keywords": [
+    "centrava",
+    "stellar",
+    "deposits",
+    "ledger",
+    "reconciliation",
+    "webhooks",
+    "sdk"
+  ],
+  "homepage": "https://github.com/soumen0818/CENTRAVA/tree/main/packages/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/soumen0818/CENTRAVA/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/soumen0818/CENTRAVA.git",
+    "directory": "packages/sdk"
+  },
   "license": "Apache-2.0",
-  "description": "@centrava/sdk: the public TypeScript client for the Centrava API.",
+  "private": false,
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -13,7 +35,12 @@
     "./api": {
       "types": "./dist/api.d.ts",
       "default": "./dist/api.js"
-    }
+    },
+    "./webhooks": {
+      "types": "./dist/webhooks.d.ts",
+      "default": "./dist/webhooks.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -24,16 +51,20 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "generate": "node scripts/generate-client.ts",
-    "clean": "rm -rf dist .turbo"
+    "clean": "rm -rf dist .turbo",
+    "pack:check": "scripts/check-package.sh"
   },
   "devDependencies": {
     "@centrava/config": "workspace:*",
     "@hey-api/openapi-ts": "0.99.0",
     "@types/node": "26.6.12",
+    "fast-check": "4.11.0",
+    "standardwebhooks": "1.4.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
   }
 }

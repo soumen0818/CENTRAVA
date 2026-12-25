@@ -10,8 +10,8 @@ actually held on-chain.
 
 > [!IMPORTANT]
 > **Project status: early development, testnet only.** Deposits, the ledger, webhooks,
-> reconciliation and the dashboard work (Phases 0 to 8). The published SDK, the documentation site
-> and the sample app come next. Nothing here is production-ready, audited or certified.
+> reconciliation and the dashboard work (Phases 0 to 8). The TypeScript SDK is built but not yet
+> published; the documentation site and the sample app come next. Nothing here is production-ready, audited or certified.
 > Centrava never holds customer funds or keys that move funds.
 
 ---
@@ -170,7 +170,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P6** | Webhooks and event log | ✅ Done (webhook endpoint management with secrets shown once and stored encrypted, rotation with an overlap, test pings; Standard Webhooks signing checked against the reference library; SSRF-safe sending proven by a bypass suite; the worker fans each event out to exactly one delivery per subscribed endpoint and delivers it, signed, with retries over about 27 hours, dead letters and auto-disable on 410 raising exceptions; a delivery log with manual retry, one delivery or an endpoint's failures in bulk; scheduled housekeeping jobs on pg-boss; proven end to end on a local network: a payment becomes a signed webhook that the Standard Webhooks reference library verifies) |
 | **P7** | Dashboard | ✅ Done (design tokens for light and dark themes, checked against WCAG AA by tests; a theme switcher with no flash; self-hosted fonts; the component library: accessible primitives and the domain components for statuses, exact amounts, addresses and hashes, once-only secrets, confirmations, permissions and empty/error/stale states, with a `/dev/ui` gallery; the app shell: sign-in, organization and environment in the URL, permission-aware navigation, a permanent testnet banner, a ⌘K menu that jumps to a pasted ID, hash or address, and indexer health; sign-up, password reset, invitations and a setup guide to the first credited deposit, proven by a browser test on a local network; the operations pages: overview, deposits and outflows with shareable filters, each deposit's history, ledger entry, webhook deliveries and on-chain evidence, customers with deposit addresses and QR codes, and balances; the developer pages: a quick start that ticks itself, API keys shown once, destinations and their accepted assets, webhook endpoints with test events, a delivery log and retries, and the event log; the settings pages: organization, members and invitations, two-factor authentication, sessions, password and the audit log; automated WCAG 2.2 AA checks of every page in both themes, and keyboard-only tests of the main flows) |
 | **P8** | Reconciliation and exception workflows | ✅ Done (on-chain balance reader: the exact balance of a vault at a known ledger; the reconciliation job: compares every vault with the ledger, and reports each difference as an exception and a webhook; the API to start runs and read their results; exceptions that stay manageable: a flood of tiny payments becomes one collective exception, and organizations are told when the indexer stops or a payment of theirs could not be processed; the dashboard pages: start a reconciliation, see each difference in plain words with links to the payments behind it, and work through a queue of exceptions with notes, a history and actions by role) |
-| **P9** | SDK, documentation site, sample app | Planned |
+| **P9** | SDK, documentation site, sample app | In progress (done: the [TypeScript SDK](packages/sdk/README.md) with typed resources, automatic paging, safe retries, exact money helpers and webhook verification, tested against the real API; not yet on npm) |
 | **P10** | Hardening and **Testnet MVP** release | Planned |
 | **P11** | Beta: M addresses and memos, pilots | Planned |
 | **P12** | Mainnet readiness gate | Planned |
@@ -235,7 +235,7 @@ Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan
 │   ├── ledger/            ← double-entry domain and reconciliation math (no I/O)
 │   ├── stellar/           ← Stellar codec, routing strategies, event decoders, chain sources
 │   ├── schemas/           ← API contracts (Zod) → openapi.json
-│   ├── sdk/               ← TypeScript SDK (generated API client, webhook verification)
+│   ├── sdk/               ← TypeScript SDK (client, retries, paging, webhook verification)
 │   └── ui/                ← design tokens, Tailwind theme, React components for the dashboard
 ├── contracts/
 │   └── centrava-vault/    ← Soroban vault template (Rust), testnet only and unaudited
@@ -320,7 +320,7 @@ All design and planning lives in [`docs/`](docs/).
 |---|---|
 | **New to the project** | [Vision](docs/product/vision.md) → [Architecture overview](docs/architecture/overview.md) → [Glossary](docs/product/glossary.md) |
 | **A developer** | [Repository structure](docs/engineering/repository-structure.md) → [Coding standards](docs/engineering/coding-standards.md) → [Testing strategy](docs/engineering/testing-strategy.md) → [Local development](docs/engineering/local-development.md) |
-| **Integrating with Centrava** | [API guidelines](docs/api/api-guidelines.md) → [API reference (draft)](docs/api/api-reference-draft.md) → [Webhooks](docs/architecture/webhooks.md) → [SDK](docs/api/sdk.md) |
+| **Integrating with Centrava** | [API guidelines](docs/api/api-guidelines.md) → [API reference (draft)](docs/api/api-reference-draft.md) → [Webhooks](docs/architecture/webhooks.md) → [SDK](packages/sdk/README.md) |
 | **Reviewing security** | [Threat model](docs/security/threat-model.md) → [Security architecture](docs/security/security-architecture.md) → [Vault contract](docs/architecture/vault-contract.md) |
 | **Following the plan** | [Implementation plan](docs/plan/implementation-plan.md) → [P0 report](docs/research/p0-report.md) → [Decisions (ADRs)](docs/decisions/index.md) |
 

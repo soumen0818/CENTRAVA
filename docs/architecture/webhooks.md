@@ -171,7 +171,8 @@ We follow the open [Standard Webhooks](https://www.standardwebhooks.com/) specif
   secrets and the worker for deliveries. It matches the reference library's known-answer vectors
   and agrees with `standardwebhooks` (tests only) both ways on random inputs. Verification reads
   only `v1` entries, looks at no more than 10, refuses a repeated header, and compares every
-  signature in constant time. The SDK's verifier (P9-T01) must pass the same vectors.
+  signature in constant time. The SDK has its own verifier (P9-T01; it may not
+  import core): it passes the same vectors, and the worker's tests check real deliveries with it.
 
 ## 5. Delivery policy
 

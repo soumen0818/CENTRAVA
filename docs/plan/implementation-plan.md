@@ -271,7 +271,7 @@ T05. FR-EXC-1: P5-T11, P8-T04, T05.
 
 | ID | Task | Depends | AC |
 |---|---|---|---|
-| P9-T01 | `@centrava/sdk`: client, resources, auto-pagination, retries with same idempotency key, typed errors, money helpers, webhook verification | P5-T14, P6-T02 | unit tests + contract tests against a running API; webhook verifier passes reference vectors |
+| P9-T01 ✅ | `@centrava/sdk`: client, resources, auto-pagination, retries with same idempotency key, typed errors, money helpers, webhook verification | P5-T14, P6-T02 | unit tests + contract tests against a running API; webhook verifier passes reference vectors. **Done:** version 0.1.0 with 13 resources covering every operation an API key may use (a test compares them with `openapi.json`), no dependencies, ES modules built with `tsc` (ADR-0019). Contract tests run it against the real API, with lost answers and amounts above 2^53; the worker's real deliveries are verified with it; `pnpm sdk:pack` installs the package as a customer would. Not published: that is a founder step |
 | P9-T02 | Docs site (Fumadocs): Introduction, Concepts (deposit lifecycle, routing strategies, ledger, reconciliation, environments), Quick start, Guides (webhooks, verifying signatures, deploying a vault, handling unmatched deposits), API reference (OpenAPI), Error catalogue, Changelog, Self-hosting (draft) | P5, P6 | docs build in CI; broken-link check |
 | P9-T03 | `examples/merchant-node`: Express app that creates customers and addresses, receives webhooks, verifies, dedupes and shows balances | T01 | runs against local stack; documented |
 | P9-T04 | Testnet helper in dashboard ("Send test deposit") | P7 | sends a real testnet transfer to a chosen address |

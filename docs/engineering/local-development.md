@@ -163,6 +163,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Reset local state | `pnpm dev:reset` (deletes the database volume; the Stellar network always restarts fresh) |
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
 | Pack the publishable `@centrava/stellar` | `pnpm stellar:pack` (tsdown build, `pnpm pack`, then checks the tarball by installing it into an empty project; publishes nothing) |
+| Check the `@centrava/sdk` package | `pnpm sdk:pack` (packs it, installs it into an empty project, runs and type-checks it; publishes nothing) |
 | Chain integration test | `pnpm test:chain` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain: builds the vault, deploys it on the local network, pays W addresses, fetches and decodes the events; then the indexer end-to-end test: a throwaway Postgres in Docker, the built indexer as a real process, W payments credited and a withdrawal recorded; about 1 minute) |
 | Integration tests (database, API auth flow) | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
 | Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
