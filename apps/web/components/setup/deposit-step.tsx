@@ -5,12 +5,38 @@ import { AddressDisplay, AmountDisplay, CodeSnippet, HashDisplay, StatusBadge } 
 import { LoaderCircle } from "lucide-react";
 import { testPaymentCommands } from "../../lib/stellar-commands";
 import { describeIndexer, useIndexerStatus } from "../shell/indexer-health";
+import { canSendTestDeposit, SendTestDepositButton, TestDepositProgress, useTestDeposit } from "./test-deposit";
 
-/** What to pay, and to which address. The commands are the person's own to run: we hold no key. */
+/** The address, a button that pays it with play money, and how to pay it yourself. */
 export function PaymentInstructions({ destination, address }: { destination: Destination; address: DepositAddress }) {
+  const sending = useTestDeposit(address);
   // XLM is what a test account is funded with, so prefer it.
   const asset = destination.allowed_assets.find((a) => a.symbol === "XLM") ?? destination.allowed_assets[0];
   if (asset === undefined) return null;
+  const button = canSendTestDeposit(destination);
+  const commands = (
+    <div className="flex flex-col gap-3">
+      <p className="text-secondary">
+        These commands send 1 {asset.symbol} with the Stellar CLI. The first one creates a throwaway account with play
+        money, on your computer. Any wallet that supports W… addresses works too.
+      </p>
+      <CodeSnippet
+        title="Send a test payment"
+        samples={[
+          {
+            id: "shell",
+            label: "Shell",
+            code: testPaymentCommands({
+              network: address.network,
+              assetContract: asset.contract_id,
+              decimals: asset.decimals,
+              to: address.address,
+            }),
+          },
+        ]}
+      />
+    </div>
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -20,28 +46,24 @@ export function PaymentInstructions({ destination, address }: { destination: Des
         </div>
         <p className="text-caption text-secondary">{address.instructions.summary}</p>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <h3 className="text-label font-medium">Send 1 {asset.symbol} with the Stellar CLI</h3>
-        <p className="text-secondary">
-          The first command creates a throwaway account with play money. Or pay from any wallet that supports W…
-          addresses.
-        </p>
-        <CodeSnippet
-          title="Send a test payment"
-          samples={[
-            {
-              id: "shell",
-              label: "Shell",
-              code: testPaymentCommands({
-                network: address.network,
-                assetContract: asset.contract_id,
-                decimals: asset.decimals,
-                to: address.address,
-              }),
-            },
-          ]}
-        />
-      </div>
+      {button ? (
+        <>
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-secondary">
+              Centrava can pay 1 XLM for you, from a new test account. It is a real payment on the test network, with
+              play money.
+            </p>
+            <SendTestDepositButton sending={sending} />
+            <TestDepositProgress sending={sending} />
+          </div>
+          <details className="rounded-card border border-subtle px-4 py-3">
+            <summary className="cursor-pointer text-label font-medium">Pay it yourself instead</summary>
+            <div className="mt-3">{commands}</div>
+          </details>
+        </>
+      ) : (
+        commands
+      )}
     </div>
   );
 }

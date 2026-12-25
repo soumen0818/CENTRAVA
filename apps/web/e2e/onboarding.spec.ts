@@ -1,11 +1,8 @@
 // P7-T04 acceptance: from sign-up to a credited deposit on the local network, only through the
-// dashboard, except for the payment itself: that is made by running the commands the page shows.
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+// dashboard. The payment too: "Send test deposit" makes a real one on the local network (P9-T04). The
+// commands the page offers instead are run by developers.spec.ts.
 import { expect, test } from "@playwright/test";
 import { createOrganization, fromStack, newPerson, signIn, signUp } from "./support/people.js";
-
-const run = promisify(execFile);
 
 test("a new business goes from sign-up to its first credited deposit", async ({ page }) => {
   const person = newPerson();
@@ -34,21 +31,26 @@ test("a new business goes from sign-up to its first credited deposit", async ({ 
   await expect(page.getByText("2 of 3 steps done")).toBeVisible();
   await page.getByRole("link", { name: "Continue setup" }).click();
 
-  // 3. The payment, exactly as shown on the page.
-  const commands = await page.getByRole("region", { name: "Send a test payment" }).innerText();
-  expect(commands).toMatch(/--to W[A-Z2-7]{68} --amount 10000000$/);
-  await run("bash", ["-euo", "pipefail", "-c", commands], {
-    timeout: 120_000,
-    env: { ...process.env, XDG_CONFIG_HOME: fromStack("E2E_STELLAR_HOME") },
-  });
+  // 3. The payment.
+  await page.getByRole("button", { name: "Send test deposit" }).click();
+  await expect(page.getByText("Making a test account with free XLM")).toBeVisible();
 
   // The open page changes by itself: no reload.
-  await expect(page.getByText("Setup is complete")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Setup is complete")).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("1.0000000 XLM")).toBeVisible();
   await expect(page.getByText("Credited", { exact: true })).toBeVisible();
   await expect(page.getByText("Matched to customer user_8842")).toBeVisible();
 
   await expect(page.getByText("Indexer up to date")).toBeVisible({ timeout: 30_000 });
+
+  // The customer's page sends more of them, and its own lists follow.
+  await page.goto(`/${slug}/testnet/customers`);
+  await page.getByRole("link", { name: "user_8842" }).click();
+  await page.getByRole("button", { name: "Send test deposit" }).click();
+  await expect(page.getByText("1 XLM was credited to this customer.")).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("table", { name: "Deposits" }).locator("tbody tr")).toHaveCount(2);
+  await expect(page.getByRole("table", { name: "Balances" })).toContainText("2.0000000 XLM");
+  await page.goto(`/${slug}/testnet/onboarding`);
 
   // Nothing is left to set up.
   await page.getByRole("link", { name: "Go to overview" }).click();

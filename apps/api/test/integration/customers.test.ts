@@ -2,16 +2,16 @@
 // Idempotency-Key (a duplicate POST returns the same address, with the same status), random routing
 // IDs unique under concurrency, the refusals, disabling with an audit entry, and other tenants' IDs
 // as 404.
-import { newUuid } from "@centrava/core";
+import { newUuid, toPublicId, type Uuid } from "@centrava/core";
 import { runMigrations } from "@centrava/db";
 import { closePool, startTestDatabase, type TestDatabase } from "@centrava/db/testing";
-import { decodeMuxedContract } from "@centrava/stellar";
+import { decodeMuxedContract, TestPaymentError } from "@centrava/stellar";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp } from "../../src/test-support/app.js";
-import { FakeChainReader } from "../../src/test-support/chain.js";
+import { FakeChainReader, FakeTestPayer } from "../../src/test-support/chain.js";
 import { testApiEnv } from "../../src/test-support/env.js";
 import { APP_URL, Dashboard, Outbox, type TestUser } from "./support/dashboard.js";
 
@@ -28,6 +28,7 @@ let database: TestDatabase;
 let admin: pg.Pool;
 let app: NestExpressApplication;
 let chain: FakeChainReader;
+const payer = new FakeTestPayer(VAULTS[4]); // any contract address serves as the XLM contract here
 let owner: TestUser;
 let viewer: TestUser;
 let other: TestUser;
@@ -68,6 +69,7 @@ beforeAll(async () => {
     env: testApiEnv({ DATABASE_URL_APP: database.urls.app, DATABASE_URL_AUTH: database.urls.auth, APP_URL }),
     emailSender: outbox,
     chainReader: chain,
+    testPayer: payer,
   });
   const dashboard = new Dashboard(app, outbox, admin);
   owner = await dashboard.newUser();
@@ -321,5 +323,99 @@ describe("reading and disabling deposit addresses", () => {
     const replacement = await getOrCreate(owner, { customer: customer.id, destination: vault.id });
     expect(replacement.status).toBe(201);
     expect(replacement.body.routing_id).not.toBe(original.body.routing_id);
+  });
+});
+
+describe("POST /v1/deposit-addresses/{id}/test-deposit", () => {
+  const XLM = newUuid();
+  let address: { id: string; address: string };
+  const send = (user: TestUser, id = address.id) =>
+    api().post(`/v1/deposit-addresses/${id}/test-deposit`).set(as(user));
+
+  beforeAll(async () => {
+    const customer = await newCustomer();
+    address = (await getOrCreate(owner, { customer: customer.id, destination: vault.id })).body;
+  });
+
+  it("is refused, and nothing is paid, until the destination accepts XLM", async () => {
+    // A token that only calls itself XLM does not count.
+    const lookalike = newUuid();
+    await admin.query(
+      `insert into assets (id, network, contract_id, kind, code, issuer, decimals, display_symbol, display_name, verified)
+       values ($1, 'stellar:local', $2, 'sac_native', 'XLM', null, 7, 'XLM', 'Stellar Lumens', true),
+              ($3, 'stellar:local', $4, 'sac_classic', 'XLM', $5, 7, 'XLM', 'Not XLM', true)`,
+      [XLM, payer.assetContract, lookalike, VAULTS[3], `G${"A".repeat(55)}`],
+    );
+    const allow = (id: string) =>
+      api()
+        .put(`/v1/destinations/${vault.id}/assets/${toPublicId("ast", id as Uuid)}`)
+        .set(as(owner));
+    expect((await allow(lookalike)).status).toBe(200);
+    const refused = await send(owner);
+    expect([refused.status, refused.body.code]).toEqual([422, "asset_not_allowed"]);
+    expect(payer.payments).toEqual([]);
+    expect((await allow(XLM)).status).toBe(200);
+  });
+
+  it("pays 1 XLM to the address and says what it did", async () => {
+    const sent = await send(owner);
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({
+      object: "test_deposit",
+      deposit_address: address.id,
+      network: "stellar:local",
+      asset: { symbol: "XLM", decimals: 7, contract_id: payer.assetContract },
+      amount: "10000000",
+      transaction_hash: "ab".repeat(32),
+      ledger: 1001,
+    });
+    expect(payer.payments).toEqual([{ to: address.address, amount: 10_000_000n }]);
+  });
+
+  it("is not for viewers, other tenants or mainnet", async () => {
+    payer.payments.length = 0;
+    expect((await send(viewer)).body.code).toBe("permission_denied");
+    expect((await send(other)).status).toBe(404);
+    const mainnet = await api()
+      .post(`/v1/deposit-addresses/${address.id}/test-deposit`)
+      .set(Dashboard.headers(owner, "mainnet"));
+    expect(mainnet.status).toBeGreaterThanOrEqual(403);
+    expect(payer.payments).toEqual([]);
+  });
+
+  it("sends one at a time for an organization", async () => {
+    let finish = () => {};
+    const started = new Promise<void>((resolve) => {
+      payer.outcome = () => {
+        resolve();
+        return new Promise((done) => {
+          finish = done;
+        });
+      };
+    });
+    const first = send(owner).then((response) => response);
+    await started;
+    const second = await send(owner);
+    expect([second.status, second.headers["retry-after"]]).toEqual([429, "5"]);
+    finish();
+    expect((await first).status).toBe(201);
+    payer.outcome = async () => {};
+    expect((await send(owner)).status).toBe(201);
+  });
+
+  it("says why it failed, and can be tried again", async () => {
+    payer.outcome = async () => {
+      throw new TestPaymentError("faucet_unavailable", "https://friendbot.stellar.org answered HTTP 429");
+    };
+    const failed = await send(owner);
+    expect([failed.status, failed.body.code]).toEqual([503, "service_unavailable"]);
+    expect(failed.body.detail).toContain("Friendbot");
+    payer.outcome = async () => {};
+    expect((await send(owner)).status).toBe(201);
+  });
+
+  it("does not take an Idempotency-Key", async () => {
+    const response = await send(owner).set("Idempotency-Key", quoted(newUuid()));
+    expect([response.status, response.body.code]).toEqual([400, "invalid_request"]);
   });
 });

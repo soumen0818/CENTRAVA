@@ -2,7 +2,7 @@
 // contract address (`W…`, CAP-84) that carries the customer's random routing ID, so every payment
 // to it is attributed to that customer.
 import { z } from "zod";
-import { listOf, paginationQuery, publicId, timestamp } from "../contract/common.js";
+import { AssetRefSchema, listOf, paginationQuery, publicId, rawAmount, timestamp } from "../contract/common.js";
 import { defineRoute } from "../contract/route.js";
 import { NETWORKS } from "./organization.js";
 
@@ -139,4 +139,34 @@ export const disableDepositAddress = defineRoute({
   request: { params: z.strictObject({ id: publicId("addr") }) },
   response: { status: 200, description: "The disabled address.", schema: DepositAddressSchema },
   errors: ["resource_not_found"],
+});
+
+export const TestDepositSchema = z
+  .object({
+    object: z.literal("test_deposit"),
+    deposit_address: publicId("addr"),
+    network: z.enum(NETWORKS),
+    asset: AssetRefSchema,
+    amount: rawAmount.meta({ description: "What was paid: always 1 XLM, in raw units." }),
+    payer: z.string().meta({ description: "The account made for this one payment (`G…`)." }),
+    transaction_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    ledger: z.number().int().nullable().meta({
+      description: "The ledger that confirmed it. Null: sent, but not confirmed when this was answered.",
+    }),
+  })
+  .meta({ id: "TestDeposit", description: "A play-money payment Centrava made to one of your addresses." });
+
+export const sendTestDeposit = defineRoute({
+  operationId: "sendTestDeposit",
+  method: "post",
+  path: "/v1/deposit-addresses/{id}/test-deposit",
+  tag: "Deposit addresses",
+  summary: "Send a test deposit",
+  description:
+    "Testnet only. Makes a new account, funds it with free test XLM from friendbot, and pays 1 XLM from it to the address: a real payment on the test network, found and booked like any other. The answer comes when the network has confirmed it, usually within 15 seconds; the deposit follows a few seconds later. Each call sends another payment, one at a time per organization (`429 rate_limited`). The address's destination must accept XLM (`422 asset_not_allowed`). `503 service_unavailable` means that friendbot or the network did not do it.",
+  access: { permission: "deposit_addresses:write" },
+  request: { params: z.strictObject({ id: publicId("addr") }) },
+  response: { status: 201, description: "The payment was sent.", schema: TestDepositSchema },
+  errors: ["resource_not_found", "environment_disabled", "asset_not_allowed", "service_unavailable"],
+  idempotency: { unsupported: "every call sends one more play-money payment" },
 });

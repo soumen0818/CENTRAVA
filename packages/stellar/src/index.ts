@@ -150,3 +150,11 @@ export {
   parseU64,
   U64_MAX,
 } from "./strkey/muxed-address.js";
+export {
+  sendTestPayment,
+  type TestPayment,
+  TestPaymentError,
+  type TestPaymentFailure,
+  type TestPaymentReceipt,
+  testPaymentAssetContract,
+} from "./testnet/test-payment.js";

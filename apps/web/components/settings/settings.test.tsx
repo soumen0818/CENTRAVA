@@ -334,7 +334,7 @@ it("the audit log names actions in plain language, links records and filters thr
         request_id: "req_sample",
         ip: "192.0.2.1",
         user_agent: "sample agent",
-        metadata: { from: "viewer", to: "admin" },
+        metadata: { from: "viewer", to: "admin", address: "CVAULT" },
       },
     ]),
   });
@@ -342,6 +342,9 @@ it("the audit log names actions in plain language, links records and filters thr
   const table = await screen.findByRole("table", { name: "Audit log" });
   expect(within(table).getByText("Changed a member's role")).toBeTruthy();
   expect(within(table).getByText("whole organization")).toBeTruthy();
+  // The vault's address and the person's are not both just "address".
+  expect(within(table).getByText("IP address:").nextSibling?.textContent).toBe("192.0.2.1");
+  expect(within(table).getByText("address:").nextSibling?.textContent).toBe("CVAULT");
   expect(within(table).getAllByRole("link")[0]?.getAttribute("href")).toBe(
     `/acme/testnet/developers/destinations/${id("dst")}`,
   );

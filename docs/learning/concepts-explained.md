@@ -74,6 +74,16 @@ from the wrong network is rejected too.
 **Watch out:** anyone can issue a token whose code is "XLM". It is not real XLM, and Centrava
 refuses such lookalikes in its asset list.
 
+### Friendbot and throwaway accounts
+Test networks have a free faucet called **friendbot**: you give it an address, and it puts 10,000 test XLM on it.
+That money is worth nothing, so anyone may take it. The "Send test deposit" button uses this. For each press, the
+API makes a new key, lets friendbot fund its account, signs one payment of 1 XLM to your customer's address, and
+forgets the key.
+
+*Why it matters:* a key is dangerous when it can move money somebody owns. This one never could, and it exists for a
+few seconds only, so Centrava still holds no key that a thief would want (ADR-0003, ADR-0021). The payment itself is
+real: the indexer has to find it on the network like any other, which is what makes it a good test.
+
 ### Vault roles, pause and two-step admin
 **What:** the vault contract has a few separate keys, each allowed to do one thing. The **admin**
 changes settings, the **operator** sends money out, and the **pauser** can freeze withdrawals in an

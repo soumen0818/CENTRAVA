@@ -1,7 +1,7 @@
 // What the API asks the Stellar network: when a destination is registered (P5-T08), the latest
 // ledger (it becomes `watch_from_ledger`) and what code runs at the address; for the indexer status
-// (P5-T11), the latest ledger alone. Read-only: the API
-// never signs or submits anything (non-custodial).
+// (P5-T11), the latest ledger alone. Read-only: the
+// API signs nothing for anybody (non-custodial); its own play-money payer is in customers/test-payer.ts.
 import {
   type ContractExecutable,
   classifyRpcError,

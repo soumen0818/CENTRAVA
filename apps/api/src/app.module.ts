@@ -16,6 +16,8 @@ import { CustomersController } from "./customers/customers.controller.js";
 import { CustomersService } from "./customers/customers.service.js";
 import { DepositAddressesController } from "./customers/deposit-addresses.controller.js";
 import { DepositAddressesService } from "./customers/deposit-addresses.service.js";
+import { TestDepositsService } from "./customers/test-deposits.service.js";
+import { FriendbotTestPayer, TEST_PAYER, type TestPayer } from "./customers/test-payer.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { CHAIN_READER, type ChainReader, RpcChainReader } from "./destinations/chain-reader.js";
 import { DestinationsController } from "./destinations/destinations.controller.js";
@@ -61,6 +63,8 @@ export class AppModule {
       passwordBreachChecker?: PasswordBreachChecker | undefined;
       /** Tests pass a fake network; otherwise the configured Stellar RPC servers are used. */
       chainReader?: ChainReader | undefined;
+      /** Tests pass a fake one; otherwise friendbot funds an account per payment. */
+      testPayer?: TestPayer | undefined;
       /** Tests pass fixed DNS answers for webhook URLs; otherwise the system resolver is used. */
       webhookResolver?: HostResolver | undefined;
     } = {},
@@ -108,6 +112,7 @@ export class AppModule {
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: CHAIN_READER, useValue: options.chainReader ?? RpcChainReader.fromEnv(env) },
+        { provide: TEST_PAYER, useValue: options.testPayer ?? FriendbotTestPayer.fromEnv(env) },
         { provide: WEBHOOK_SECRET_BOX, useFactory: () => createSecretBox(env.WEBHOOK_SECRET_KEK) },
         { provide: WEBHOOK_HOST_RESOLVER, useValue: options.webhookResolver ?? systemResolver },
         { provide: METRICS_REGISTRY, useFactory: () => createMetricsRegistry("api") },
@@ -119,6 +124,7 @@ export class AppModule {
         DestinationsService,
         CustomersService,
         DepositAddressesService,
+        TestDepositsService,
         MovementsService,
         LedgerService,
         ReconciliationRunsService,

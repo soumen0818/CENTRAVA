@@ -108,6 +108,7 @@ describe("coverage of the API", () => {
     listDepositAddresses: (c) => c.depositAddresses.list(),
     getDepositAddress: (c) => c.depositAddresses.get("ID"),
     disableDepositAddress: (c) => c.depositAddresses.disable("ID"),
+    sendTestDeposit: (c) => c.depositAddresses.sendTest("ID"),
     listDeposits: (c) => c.deposits.list(),
     getDeposit: (c) => c.deposits.get("ID"),
     listDepositTotals: (c) => c.deposits.totals(period),

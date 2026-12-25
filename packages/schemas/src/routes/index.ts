@@ -9,6 +9,7 @@ import {
   disableDepositAddress,
   getDepositAddress,
   listDepositAddresses,
+  sendTestDeposit,
 } from "./deposit-addresses.js";
 import { getDeposit, listDeposits, listDepositTotals } from "./deposits.js";
 import {
@@ -80,6 +81,8 @@ export {
   getDepositAddress,
   listDepositAddresses,
   ROUTING_STRATEGIES,
+  sendTestDeposit,
+  TestDepositSchema,
 } from "./deposit-addresses.js";
 export {
   DEPOSIT_STATUSES,
@@ -227,6 +230,7 @@ export const ROUTES: readonly RouteContract[] = [
   listDepositAddresses,
   getDepositAddress,
   disableDepositAddress,
+  sendTestDeposit,
   listDeposits,
   listDepositTotals,
   getDeposit,

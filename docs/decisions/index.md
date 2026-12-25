@@ -27,6 +27,7 @@ Format: lightweight [MADR](https://adr.github.io/madr/). Learn more in
 | [0018](0018-stellar-package-publish-build.md) | Publish @centrava/stellar as an ESM-only tsdown bundle | Accepted |
 | [0019](0019-sdk-package-build.md) | Publish @centrava/sdk as plain ES modules built with tsc | Accepted |
 | [0020](0020-website-in-the-dashboard-app.md) | The public website is part of the dashboard app | Accepted |
+| [0021](0021-test-deposits-from-a-throwaway-payer.md) | Test deposits are paid by a throwaway account the API makes | Accepted |
 
 ## Template
 

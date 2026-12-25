@@ -45,7 +45,7 @@ function Details({ entry }: { entry: AuditLog }) {
       asText(value),
     ]),
     ["environment", entry.environment ?? "whole organization"],
-    ["address", entry.ip ?? "unknown"],
+    ["IP address", entry.ip ?? "unknown"],
     ["browser or client", entry.user_agent ?? "unknown"],
     ["request", entry.request_id ?? "unknown"],
     ["entry", entry.id],
@@ -60,7 +60,7 @@ function Details({ entry }: { entry: AuditLog }) {
       </div>
       <dl className="mt-1 flex max-w-xl flex-col gap-1 text-caption">
         {facts.map(([name, value]) => (
-          <div key={name}>
+          <div key={`${name} ${value}`}>
             <dt className="inline text-secondary">{name}: </dt>
             <dd className="inline font-mono break-all">{value}</dd>
           </div>

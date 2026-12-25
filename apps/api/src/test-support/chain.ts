@@ -1,5 +1,6 @@
 // A stand-in for the Stellar network in API tests: contracts are whatever the test says they are.
-import type { ContractExecutable } from "@centrava/stellar";
+import type { ContractExecutable, TestPayment, TestPaymentReceipt } from "@centrava/stellar";
+import type { TestPayer } from "../customers/test-payer.js";
 import type { ChainReader, ContractProbe } from "../destinations/chain-reader.js";
 import { ApiError } from "../http/api-error.js";
 
@@ -38,5 +39,20 @@ export class FakeChainReader implements ChainReader {
       latestLedger: this.latestLedger,
       executable: this.contracts.get(contractId) ?? { kind: "not_found", wasmHash: null },
     };
+  }
+}
+
+/** A stand-in for friendbot and the test payment. */
+export class FakeTestPayer implements TestPayer {
+  readonly payments: TestPayment[] = [];
+  /** What the next payments wait for, or how they fail. */
+  outcome: () => Promise<void> = async () => {};
+
+  constructor(readonly assetContract: string) {}
+
+  async pay(payment: TestPayment): Promise<TestPaymentReceipt> {
+    this.payments.push(payment);
+    await this.outcome();
+    return { payer: `G${"A".repeat(55)}`, transactionHash: "ab".repeat(32), ledger: 1001 };
   }
 }

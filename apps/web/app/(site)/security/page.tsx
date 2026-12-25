@@ -56,8 +56,8 @@ export default function SecurityPage() {
     <>
       <PageIntro title="Centrava cannot move your money">
         <p>
-          You keep the keys to your vault. Centrava only reads what happens there and keeps the records, so it has no
-          way to send a payment, even if someone breaks into it.
+          You keep the keys to your vault. Centrava only reads what happens there and keeps the records, so it cannot
+          spend what your vault holds, even if someone breaks into it.
         </p>
       </PageIntro>
 

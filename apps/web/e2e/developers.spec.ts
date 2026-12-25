@@ -176,6 +176,7 @@ test("the quick start is finished with the commands it shows", async () => {
   await ticked("Create a customer");
   await runShown("Create a deposit address");
   await ticked("Give them a deposit address");
+  await page.getByText("Pay it yourself instead").click();
   await runShown("Send a test payment");
   await ticked("Receive a test deposit");
 });

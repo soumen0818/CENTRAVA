@@ -90,7 +90,7 @@ export class Transport {
     return this.#send((call) => operation({ ...call, headers }), options, true);
   }
 
-  /** A POST that takes no idempotency key, because its answer holds a secret the API never stores. */
+  /** A POST that takes no idempotency key: its answer holds a secret the API never stores, or each call counts. */
   once<T extends object>(
     operation: (call: Call) => Promise<OperationResult<T>>,
     options: RequestOptions = {},

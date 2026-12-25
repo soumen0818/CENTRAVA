@@ -471,6 +471,32 @@ export type DepositAddressList = {
 };
 
 /**
+ * A play-money payment Centrava made to one of your addresses.
+ */
+export type TestDeposit = {
+    object: 'test_deposit';
+    /**
+     * ID starting with `addr_`.
+     */
+    deposit_address: string;
+    network: 'stellar:local' | 'stellar:testnet' | 'stellar:mainnet';
+    asset: AssetRef;
+    /**
+     * What was paid: always 1 XLM, in raw units.
+     */
+    amount: string;
+    /**
+     * The account made for this one payment (`G…`).
+     */
+    payer: string;
+    transaction_hash: string;
+    /**
+     * The ledger that confirmed it. Null: sent, but not confirmed when this was answered.
+     */
+    ledger: number | null;
+};
+
+/**
  * A page of items, newest first.
  */
 export type DepositList = {
@@ -3561,6 +3587,74 @@ export type DisableDepositAddressResponses = {
 };
 
 export type DisableDepositAddressResponse = DisableDepositAddressResponses[keyof DisableDepositAddressResponses];
+
+export type SendTestDepositData = {
+    body?: never;
+    headers?: {
+        /**
+         * Dashboard sessions only, and then required: the environment to act in. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Environment'?: 'testnet' | 'mainnet';
+        /**
+         * Dashboard sessions: the organization to act in (`org_…`), which must be one you belong to. Without it, the session's active organization is used. With an API key it may be left out; if sent, it must match the key.
+         */
+        'Centrava-Organization'?: string;
+    };
+    path: {
+        /**
+         * ID starting with `addr_`.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/v1/deposit-addresses/{id}/test-deposit';
+};
+
+export type SendTestDepositErrors = {
+    /**
+     * `invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed
+     */
+    400: Problem;
+    /**
+     * `unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired
+     */
+    401: Problem;
+    /**
+     * `environment_disabled`: Environment disabled; `permission_denied`: Permission denied; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed
+     */
+    403: Problem;
+    /**
+     * `resource_not_found`: Resource not found
+     */
+    404: Problem;
+    /**
+     * `asset_not_allowed`: Asset not allowed
+     */
+    422: Problem;
+    /**
+     * `rate_limited`: Too many requests
+     */
+    429: Problem;
+    /**
+     * `internal_error`: Internal error
+     */
+    500: Problem;
+    /**
+     * `service_unavailable`: Service unavailable
+     */
+    503: Problem;
+};
+
+export type SendTestDepositError = SendTestDepositErrors[keyof SendTestDepositErrors];
+
+export type SendTestDepositResponses = {
+    /**
+     * The payment was sent.
+     */
+    201: TestDeposit;
+};
+
+export type SendTestDepositResponse = SendTestDepositResponses[keyof SendTestDepositResponses];
 
 export type ListDepositsData = {
     body?: never;

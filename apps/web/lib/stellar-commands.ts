@@ -1,5 +1,6 @@
 // Commands people run themselves with the Stellar CLI. Centrava never holds a key (non-custodial),
-// so deploying a vault and paying are always done with the person's own identity.
+// so a vault is always deployed with the person's own identity. The payment commands are the other way to
+// do what the "Send test deposit" button does.
 import type { Destination } from "@centrava/sdk/api";
 
 type Network = Destination["network"];

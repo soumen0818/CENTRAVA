@@ -40,6 +40,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { unwrap } from "../../lib/api-problem";
 import { readCursor } from "../../lib/list-filters";
 import { ProblemAlert } from "../setup/problem-alert";
+import { canSendTestDeposit, SendTestDepositButton, TestDepositOutcome, useTestDeposit } from "../setup/test-deposit";
 import { useShell } from "../shell/shell-context";
 import { CustomerDeposits } from "./deposits";
 import { DestinationLink, RecordLink, Section, usePath } from "./movement-parts";
@@ -329,6 +330,37 @@ function CreateAddress({
   );
 }
 
+function AddressRow({ address, onChange }: { address: DepositAddress; onChange: () => Promise<unknown> }) {
+  const sending = useTestDeposit(address);
+  const testable = canSendTestDeposit(useDestinations().get(address.destination));
+  return (
+    <li className="flex flex-col gap-3 py-3 first:pt-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <AddressDisplay address={address.address} truncate={address.status !== "active"} />
+          <span className="flex flex-wrap items-center gap-2 text-caption text-secondary">
+            {address.status === "active" ? <Badge tone="success">Active</Badge> : <Badge>Disabled</Badge>}
+            <span>
+              on <DestinationLink id={address.destination} />
+            </span>
+            <span>
+              created <TimeDisplay at={address.created_at} />
+            </span>
+          </span>
+        </div>
+        {address.status === "active" ? (
+          <div className="flex flex-wrap gap-2">
+            {testable ? <SendTestDepositButton sending={sending} size="sm" /> : null}
+            <AddressQr address={address} />
+            <DisableAddress address={address} onDone={onChange} />
+          </div>
+        ) : null}
+      </div>
+      <TestDepositOutcome sending={sending} />
+    </li>
+  );
+}
+
 function Addresses({ customer }: { customer: Customer }) {
   const { client, organization, environment } = useShell();
   const queryClient = useQueryClient();
@@ -347,26 +379,7 @@ function Addresses({ customer }: { customer: Customer }) {
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--border-subtle)]">
           {addresses.map((address) => (
-            <li key={address.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
-              <div className="flex min-w-0 flex-col gap-1">
-                <AddressDisplay address={address.address} truncate={address.status !== "active"} />
-                <span className="flex flex-wrap items-center gap-2 text-caption text-secondary">
-                  {address.status === "active" ? <Badge tone="success">Active</Badge> : <Badge>Disabled</Badge>}
-                  <span>
-                    on <DestinationLink id={address.destination} />
-                  </span>
-                  <span>
-                    created <TimeDisplay at={address.created_at} />
-                  </span>
-                </span>
-              </div>
-              {address.status === "active" ? (
-                <div className="flex gap-2">
-                  <AddressQr address={address} />
-                  <DisableAddress address={address} onDone={refresh} />
-                </div>
-              ) : null}
-            </li>
+            <AddressRow key={address.id} address={address} onChange={refresh} />
           ))}
         </ul>
       )}

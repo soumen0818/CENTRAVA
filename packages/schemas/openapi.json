@@ -5096,6 +5096,199 @@
         }
       }
     },
+    "/v1/deposit-addresses/{id}/test-deposit": {
+      "post": {
+        "operationId": "sendTestDeposit",
+        "summary": "Send a test deposit",
+        "description": "Testnet only. Makes a new account, funds it with free test XLM from friendbot, and pays 1 XLM from it to the address: a real payment on the test network, found and booked like any other. The answer comes when the network has confirmed it, usually within 15 seconds; the deposit follows a few seconds later. Each call sends another payment, one at a time per organization (`429 rate_limited`). The address's destination must accept XLM (`422 asset_not_allowed`). `503 service_unavailable` means that friendbot or the network did not do it.",
+        "tags": [
+          "Deposit addresses"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-centrava-permission": "deposit_addresses:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "pattern": "^addr_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+              "description": "ID starting with `addr_`.",
+              "examples": [
+                "addr_01jfzq3v8se6fa5gq2k1v0m3xd"
+              ]
+            },
+            "required": true,
+            "description": "ID starting with `addr_`."
+          },
+          {
+            "$ref": "#/components/parameters/Environment"
+          },
+          {
+            "$ref": "#/components/parameters/Organization"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The payment was sent.",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDeposit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: Invalid request; `unknown_parameter`: Unknown parameter; `validation_failed`: Validation failed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: Authentication required; `api_key_revoked`: API key revoked; `api_key_expired`: API key expired",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`environment_disabled`: Environment disabled; `permission_denied`: Permission denied; `no_active_organization`: No active organization; `two_factor_required`: Two-factor authentication required; `origin_not_allowed`: Origin not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`resource_not_found`: Resource not found",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`asset_not_allowed`: Asset not allowed",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimitPolicy"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Internal error",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`service_unavailable`: Service unavailable",
+            "headers": {
+              "Centrava-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/deposits": {
       "get": {
         "operationId": "listDeposits",
@@ -13334,6 +13527,74 @@
           "next_cursor"
         ],
         "description": "A page of items, newest first."
+      },
+      "TestDeposit": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "test_deposit"
+          },
+          "deposit_address": {
+            "type": "string",
+            "pattern": "^addr_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+            "description": "ID starting with `addr_`.",
+            "examples": [
+              "addr_01jfzq3v8se6fa5gq2k1v0m3xd"
+            ]
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "stellar:local",
+              "stellar:testnet",
+              "stellar:mainnet"
+            ]
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,39}$",
+            "description": "What was paid: always 1 XLM, in raw units.",
+            "examples": [
+              "1250000000"
+            ]
+          },
+          "payer": {
+            "type": "string",
+            "description": "The account made for this one payment (`G…`)."
+          },
+          "transaction_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "ledger": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ledger that confirmed it. Null: sent, but not confirmed when this was answered."
+          }
+        },
+        "required": [
+          "object",
+          "deposit_address",
+          "network",
+          "asset",
+          "amount",
+          "payer",
+          "transaction_hash",
+          "ledger"
+        ],
+        "description": "A play-money payment Centrava made to one of your addresses."
       },
       "DepositList": {
         "type": "object",

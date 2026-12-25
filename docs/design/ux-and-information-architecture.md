@@ -101,6 +101,10 @@ The link in the verification email verifies the address and lands on sign-in. An
 keeps their invitation through sign-up, the email and sign-in, then accepts it at
 `/invitations/[id]`; only the invited address can open it.
 
+The payment is one button, **Send test deposit** (testnet, vaults that accept XLM); the commands to pay it yourself
+are folded away under it. The same button is in the quick start and on each address of a customer's page, where it
+follows the payment until it is credited.
+
 A setup card stays on Overview until the first deposit is credited.
 
 ### 3.2 Developer integration (spec §14.2)

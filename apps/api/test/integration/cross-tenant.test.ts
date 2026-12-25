@@ -319,6 +319,7 @@ const CASES: Record<string, RouteCase> = {
   listDepositAddresses: {},
   getDepositAddress: {},
   disableDepositAddress: {},
+  sendTestDeposit: {},
   listDeposits: {
     queries: (a) => [`transaction_hash=${a.values[9]}`, "expand[]=customer&expand[]=journal_entry&expand[]=evidence"],
   },

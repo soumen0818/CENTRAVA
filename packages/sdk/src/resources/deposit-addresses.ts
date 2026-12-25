@@ -3,8 +3,14 @@ import {
   disableDepositAddress,
   getDepositAddress,
   listDepositAddresses,
+  sendTestDeposit,
 } from "../generated/sdk.gen.js";
-import type { CreateDepositAddressData, DepositAddress, ListDepositAddressesData } from "../generated/types.gen.js";
+import type {
+  CreateDepositAddressData,
+  DepositAddress,
+  ListDepositAddressesData,
+  TestDeposit,
+} from "../generated/types.gen.js";
 import { type PagePromise, paginate } from "../pagination.js";
 import { encodeQuery, type ListParams, pathId } from "../query.js";
 import type { RequestOptions, Transport, WithResponse, WriteOptions } from "../transport.js";
@@ -48,5 +54,13 @@ export class DepositAddresses {
   /** Final. Later payments to it are recorded as unmatched. */
   disable(id: string, options?: WriteOptions): Promise<WithResponse<DepositAddress>> {
     return this.#transport.keyed(async (call) => disableDepositAddress({ ...call, path: { id: pathId(id) } }), options);
+  }
+
+  /**
+   * Testnet only: Centrava pays 1 test XLM to the address, from an account made for it. Takes up to 25
+   * seconds. Not repeated after a lost answer, because each call is one more payment.
+   */
+  sendTest(id: string, options?: RequestOptions): Promise<WithResponse<TestDeposit>> {
+    return this.#transport.once(async (call) => sendTestDeposit({ ...call, path: { id: pathId(id) } }), options);
   }
 }

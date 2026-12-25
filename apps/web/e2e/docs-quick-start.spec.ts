@@ -63,8 +63,8 @@ test("the documented commands lead to a credited deposit", async ({ page }) => {
 
   // 4. Create a customer and pay
   await page.getByRole("button", { name: "Create customer and address" }).click();
-  await shell(await page.getByRole("region", { name: "Send a test payment" }).innerText());
-  await expect(page.getByText("Credited", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Send test deposit" }).click();
+  await expect(page.getByText("Credited", { exact: true })).toBeVisible({ timeout: 45_000 });
 
   // 5. Do the same from your code
   await page.goto(`/${slug}/testnet/developers/api-keys`);

@@ -23,6 +23,7 @@ const centrava = new Centrava({
 const customer = await centrava.customers.create({ external_ref: "user_8842" });
 const address = await centrava.depositAddresses.create({ customer: customer.id, destination: "dst_…" });
 console.log(address.address); // W…: show this to your customer
+await centrava.depositAddresses.sendTest(address.id); // testnet only: pays it 1 test XLM
 
 for await (const deposit of centrava.deposits.list({ customer: customer.id, status: "credited" })) {
   console.log(deposit.amount_formatted, deposit.asset.symbol);

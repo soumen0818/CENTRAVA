@@ -17,7 +17,8 @@
 | Audit trail | Needed for investigations and trust. |
 
 **Not in scope by design:** private keys controlling funds. Centrava holds none (ADR-0003). This
-removes the highest-impact threat class. Keep it that way.
+removes the highest-impact threat class. Keep it that way. The test deposit button signs with a key made for one
+payment of free test XLM and then forgotten; it is refused on mainnet (ADR-0021).
 
 ## 2. Actors
 
@@ -71,6 +72,7 @@ flowchart LR
 | D2 | Webhook endpoint that tarpits (slow responses) | worker | 10 s timeout, per-endpoint concurrency cap, auto-disable | P6 |
 | D3 | Event flood to a vault (dust attack: thousands of tiny transfers) | indexer | processing is O(1) per event; batching; per-destination **deduplication and aggregation** of exceptions: 20 separate ones per destination and type, then one collective exception that links every deposit (P8-T04); optional minimum-amount threshold for creating exceptions (still ledgered) in Beta | aggregation done P8-T04 / Beta |
 | D4 | RPC outage beyond retention → missed events | indexer | retention-headroom alerting, halt on gap, backfill path, second RPC provider | P4 / Beta |
+| D5 | Test deposits used to exhaust friendbot, or to keep requests open | api | one at a time per organization, five per process, 25 s limit, no database transaction held; needs `deposit_addresses:write`; testnet only | P9-T04 |
 | E1 | Privilege escalation via role changes | api | only owners grant, change or remove the owner role; cannot demote last owner; re-auth for role changes; audit | P5 |
 | E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests: built in P6-T03 (`@centrava/core/webhooks` rules, `apps/worker/src/webhooks/http/safe-fetch.ts`, bypass suite against a live server) | **critical**, P6 |
 | E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge` *(verify option name)*, Renovate with review, no auto-merge for runtime deps, `npm audit`/OSV scanning, CodeQL, pinned GitHub Actions by SHA, SBOM, provenance | P1 |

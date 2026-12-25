@@ -9,6 +9,7 @@ import type { EmailSender } from "../auth/email/email-sender.js";
 import type { PasswordBreachChecker } from "../auth/password-breach.js";
 import { APP_OPTIONS, configureApp } from "../bootstrap.js";
 import type { ApiEnv } from "../config/env.js";
+import type { TestPayer } from "../customers/test-payer.js";
 import type { ChainReader } from "../destinations/chain-reader.js";
 import { testApiEnv } from "./env.js";
 
@@ -21,6 +22,7 @@ export async function createTestApp(
     emailSender?: EmailSender;
     passwordBreachChecker?: PasswordBreachChecker;
     chainReader?: ChainReader;
+    testPayer?: TestPayer;
     webhookResolver?: HostResolver;
   } = {},
 ): Promise<NestExpressApplication> {
@@ -32,6 +34,7 @@ export async function createTestApp(
         emailSender: options.emailSender,
         passwordBreachChecker: options.passwordBreachChecker,
         chainReader: options.chainReader,
+        testPayer: options.testPayer,
         webhookResolver: options.webhookResolver,
       }),
     ],

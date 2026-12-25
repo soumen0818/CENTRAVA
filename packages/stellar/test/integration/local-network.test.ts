@@ -8,9 +8,10 @@
 //
 // Needs the local quickstart network (`pnpm dev:infra`), stellar-cli >= 30.0.1 and the release Wasm
 // (`pnpm contracts:build`). Run with `pnpm test:chain`.
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { Address, Asset, Keypair, Memo, nativeToScVal, Operation, type rpc } from "@stellar/stellar-sdk";
+import { Address, Asset, Keypair, Memo, nativeToScVal, Operation, type rpc, StrKey } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contractExecutable, nativeAsset, verifySacContractId } from "../../src/assets/stellar-asset-contract.js";
 import { destinationFilter } from "../../src/chain/filters.js";
@@ -22,6 +23,7 @@ import { createRpcClient, networkConfig, verifyNetwork } from "../../src/network
 import { ROUTING_ID_MAX, randomRoutingId } from "../../src/routing/routing-id.js";
 import { muxedContractStrategy } from "../../src/routing/strategy.js";
 import { encodeMuxedAccount } from "../../src/strkey/muxed-address.js";
+import { sendTestPayment } from "../../src/testnet/test-payment.js";
 import { deployVault } from "../../src/vault/deploy-vault.js";
 import {
   builder,
@@ -204,8 +206,9 @@ describe("balances read for reconciliation (P8-T01)", () => {
   });
 
   it("is 0 for a contract that never received the token, and works for an account", async () => {
-    // Any contract address without tokens: here, the token contract itself.
-    expect((await reader.readBalance({ tokenContractId: xlmSac, holder: xlmSac })).balance).toBe(0n);
+    // A random one: any known contract may have been paid on a network that is used for longer.
+    const unused = StrKey.encodeContract(randomBytes(32));
+    expect((await reader.readBalance({ tokenContractId: xlmSac, holder: unused })).balance).toBe(0n);
     const account = Keypair.random();
     await fund(account.publicKey());
     expect((await reader.readBalance({ tokenContractId: xlmSac, holder: account.publicKey() })).balance).toBe(
@@ -249,6 +252,30 @@ describe("balances read for reconciliation (P8-T01)", () => {
     // Enough reads on both sides of the payments for the check to mean something.
     expect(new Set(reads.map((read) => read.balance)).size).toBeGreaterThanOrEqual(6);
   }, 120_000);
+});
+
+describe("a test payment (P9-T04)", () => {
+  it("reaches the customer's W address, from an account made for it", async () => {
+    const routingId = randomRoutingId();
+    const { encodedAddress } = muxedContractStrategy.encode({ kind: "vault_contract", address: vault }, routingId);
+    const receipt = await sendTestPayment(config, { to: encodedAddress, amount: 10_000_000n });
+    expect(receipt.ledger).not.toBeNull();
+    const event = (await eventsOf(vault, receipt.ledger as number)).find((e) => e.txHash === receipt.transactionHash);
+    expect(event).toMatchObject({
+      from: receipt.payer,
+      to: vault,
+      amount: 10_000_000n,
+      routing: { kind: "u64", value: routingId },
+      contractId: xlmSac,
+    });
+  }, 60_000);
+
+  it("is refused by the network when the payer cannot afford it", async () => {
+    const { encodedAddress } = muxedContractStrategy.encode({ kind: "vault_contract", address: vault }, 1n);
+    await expect(sendTestPayment(config, { to: encodedAddress, amount: 10n ** 18n })).rejects.toMatchObject({
+      reason: "payment_refused",
+    });
+  }, 60_000);
 });
 
 describe("classic payments with MEMO_ID in a multi-operation transaction", () => {

@@ -46,7 +46,8 @@ flowchart LR
 ```
 
 **Key boundary:** Centrava *reads* the chain. It never signs transactions that move funds
-(ADR-0003, non-custodial).
+(ADR-0003, non-custodial). The one thing it signs is a test deposit: play money from an account made for that
+payment, on test networks only (ADR-0021).
 
 ## 3. Containers (C4 level 2)
 

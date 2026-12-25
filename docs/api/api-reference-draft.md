@@ -33,6 +33,7 @@
 | `GET` | `/v1/deposit-addresses` | `deposit_addresses:read` | ✅ | filters `customer`, `destination` |
 | `GET` | `/v1/deposit-addresses/{id}` | `deposit_addresses:read` | ✅ | |
 | `POST` | `/v1/deposit-addresses/{id}/disable` | `deposit_addresses:write` | S | final; audited; built in P5-T09 |
+| `POST` | `/v1/deposit-addresses/{id}/test-deposit` | `deposit_addresses:write` | S | testnet only: pays 1 test XLM to the address from a throwaway account (ADR-0021); `201` with the transaction; one at a time per organization; no `Idempotency-Key` |
 | `GET` | `/v1/deposits` | `deposits:read` | ✅ | filters: `status`, `customer`, `deposit_address`, `destination`, `asset`, `exception`, `transaction_hash`, `created[gte\|lt]`, `ledger[gte\|lt]`; `expand[]` |
 | `GET` | `/v1/deposits/{id}` | `deposits:read` | ✅ | `expand[]=customer` (+`customers:read`), `journal_entry` (+`ledger:read`), `evidence` |
 | `GET` | `/v1/deposit-totals` | `deposits:read` | ✅ | number and exact sum per asset and status; `created[gte]` required, `created[lt]`, `destination`; `interval=hour\|day` splits them by UTC hour or day (at most 32 or 367 days), for charts |
