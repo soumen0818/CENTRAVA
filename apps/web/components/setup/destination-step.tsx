@@ -89,7 +89,9 @@ export function DestinationStep({ destination: registered, onChange, onSaved }: 
           <div className="mt-3 flex flex-col gap-3 text-secondary">
             <p>
               Deploy our open-source vault with your own key. Centrava never sees the key and can never move your funds.
-              You need the Stellar CLI, Rust and Node.js. The last command prints the vault address.
+              You need Node.js, pnpm, Rust, a C compiler and the Stellar CLI
+              {first.network === "stellar:local" ? "; run the commands in the folder where you cloned Centrava" : ""}.
+              The last command prints the vault address.
             </p>
             <CodeSnippet
               title="Deploy a vault"

@@ -22,3 +22,9 @@ allowBuilds:
   lefthook: false
   protobufjs: false
   ssh2: false
+
+# tsdown offers instructions for coding agents ("skills"). Denied: we do not use them, and without an
+# answer every install ends with "Packages awaiting approval".
+permissions:
+  tsdown:
+    skills: false

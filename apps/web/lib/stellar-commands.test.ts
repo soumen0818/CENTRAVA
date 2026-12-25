@@ -26,6 +26,17 @@ describe("commands people run themselves", () => {
     }
   });
 
+  it("deploy a vault: on a local network from the folder the reader has, after the XLM contract", () => {
+    const local = deployVaultCommands("stellar:local");
+    expect(local).not.toContain("git clone");
+    expect(local.indexOf("stellar contract asset deploy --asset native")).toBeGreaterThan(0);
+    expect(local.indexOf("stellar contract asset deploy")).toBeLessThan(local.indexOf("pnpm stellar:deploy-vault"));
+
+    const testnet = deployVaultCommands("stellar:testnet");
+    expect(testnet).toMatch(/^git clone /);
+    expect(testnet).not.toContain("asset deploy"); // it exists there since the network began
+  });
+
   it("are never made for mainnet", () => {
     expect(() => testPaymentCommands({ ...payment, network: "stellar:mainnet" })).toThrow();
     expect(() => deployVaultCommands("stellar:mainnet")).toThrow();

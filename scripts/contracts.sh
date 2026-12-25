@@ -10,7 +10,7 @@
 #   scripts/contracts.sh all     lint, build, test, verify (what CI runs)
 #
 # Needs the Rust toolchain pinned in contracts/rust-toolchain.toml and stellar-cli >= 30.0.1
-# (soroban-sdk 30 refuses to build Wasm with plain cargo).
+# (soroban-sdk 30 refuses to build Wasm with plain cargo), and a C compiler: Rust links with `cc`.
 set -euo pipefail
 
 cd "$(dirname "$0")/../contracts"
@@ -24,13 +24,20 @@ need() {
   command -v "$1" >/dev/null 2>&1 || { echo "error: $1 not found on PATH ($2)" >&2; exit 1; }
 }
 
+# Checked first: without `cc` the build fails after a minute with "linker `cc` not found".
+need_tools() {
+  need cargo "install Rust from https://rustup.rs, then open a new terminal"
+  need cc "install a C compiler; Ubuntu or Debian: sudo apt install build-essential, macOS: xcode-select --install"
+  need stellar "install stellar-cli >= 30.0.1 from https://github.com/stellar/stellar-cli/releases"
+}
+
 build() {
-  need stellar "install stellar-cli >= 30.0.1"
+  need_tools
   stellar contract build --package centrava-vault --locked
 }
 
 test_contracts() {
-  need stellar "install stellar-cli >= 30.0.1"
+  need_tools
   # The upgrade test installs a second Wasm (VERSION = 2). It is built in its own target directory
   # so it can never overwrite the release Wasm.
   CARGO_TARGET_DIR=target/fixture-build stellar contract build --package centrava-vault --locked \
@@ -50,7 +57,7 @@ update_hash() {
 
 # Reproducibility (P3-T08): same source + pinned Rust, soroban-sdk and stellar-cli → same bytes.
 verify() {
-  need stellar "install stellar-cli >= 30.0.1"
+  need_tools
   local work a b
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' RETURN

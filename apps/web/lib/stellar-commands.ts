@@ -22,12 +22,21 @@ function fundedIdentity(identity: string, network: string): string[] {
   ];
 }
 
+/** On a local network the reader runs Centrava, so they have the repository; elsewhere they may not. */
 export function deployVaultCommands(network: Network): string {
   const name = cliNetwork(network);
+  const local = name === "local";
   return [
-    "git clone https://github.com/soumen0818/CENTRAVA.git && cd CENTRAVA",
-    "pnpm install && pnpm build && pnpm contracts:build",
+    ...(local ? [] : ["git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava", "pnpm install"]),
+    "pnpm contracts:build",
     ...fundedIdentity("vault-admin", name),
+    ...(local
+      ? [
+          "# A new network has no XLM contract yet.",
+          "# Error ExistingValue: it has one, continue.",
+          `stellar contract asset deploy --asset native --source-account vault-admin --network ${name}`,
+        ]
+      : []),
     `pnpm stellar:deploy-vault --network ${name} --source vault-admin --allow-asset native`,
   ].join("\n");
 }

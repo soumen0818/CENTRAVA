@@ -1,7 +1,6 @@
 // Outgoing email for authentication (verification, password reset; invitations in P5-T12).
 // Production sends through SMTP; development writes the message to the log so links can be opened
 // without a mail server (the environment refuses that mode in production).
-import { Logger } from "@nestjs/common";
 import { createTransport, type Transporter } from "nodemailer";
 
 export interface EmailMessage {
@@ -39,13 +38,17 @@ export class SmtpEmailSender implements EmailSender {
   }
 }
 
-/** Development only: logs the message, including its links, instead of sending it. */
+/**
+ * Development only: prints the message, including its link, in the terminal instead of sending it.
+ * Plain text on purpose: a person has to find the link, and inside a JSON log line nobody does.
+ */
 export class LogEmailSender implements EmailSender {
-  private readonly logger = new Logger("Email");
+  constructor(private readonly print: (text: string) => void = (text) => process.stdout.write(text)) {}
 
   async send(message: EmailMessage): Promise<void> {
-    this.logger.log(
-      `email not sent (no SMTP_URL; development only) to=${message.to} subject="${message.subject}"\n${message.text}`,
+    const line = "─".repeat(72);
+    this.print(
+      `\n${line}\nemail not sent (no SMTP_URL; development only) to=${message.to} subject="${message.subject}"\n\n${message.text}\n${line}\n\n`,
     );
   }
 }

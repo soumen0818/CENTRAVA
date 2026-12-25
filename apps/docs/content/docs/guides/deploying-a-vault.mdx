@@ -22,10 +22,11 @@ For a first test, one key can be the admin, and the other roles can wait.
 
 ## Deploy
 
-You need the repository, Rust and the Stellar CLI, as in the [quick start](/quick-start#what-you-need).
+You need the repository, Rust, a C compiler and the Stellar CLI, as in the
+[quick start](/quick-start#what-you-need).
 
 ```bash
-pnpm install && pnpm build && pnpm contracts:build
+pnpm install && pnpm contracts:build
 stellar keys generate vault-admin --network testnet --fund
 pnpm stellar:deploy-vault --network testnet --source vault-admin --allow-asset native
 ```

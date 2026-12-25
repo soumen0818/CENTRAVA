@@ -3,7 +3,8 @@ title: Quick start
 description: Run Centrava on your machine, deploy a vault, and watch a test deposit reach a customer's balance.
 ---
 
-Everything here runs on your computer, on a private Stellar network with play money.
+Everything here runs on your computer, on a private Stellar network with play money. With the tools installed, plan
+about 10 minutes the first time; much of it is downloading and building.
 
 ## What you need
 
@@ -13,7 +14,17 @@ Everything here runs on your computer, on a private Stellar network with play mo
 | pnpm | 12.29: `npm install -g pnpm@12.29.0` |
 | Docker | with Compose |
 | Rust | [rustup](https://rustup.rs); the right version installs itself |
-| Stellar CLI | [30.0.1](https://github.com/stellar/stellar-cli/releases) exactly, so that the vault you build matches the published one |
+| A C compiler | Rust needs one. Ubuntu or Debian: `sudo apt install build-essential`. macOS: `xcode-select --install` |
+| Stellar CLI | [30.0.1](https://github.com/stellar/stellar-cli/releases) exactly, so that the vault you build matches the published one. Unpack it and put `stellar` in a folder on your `PATH` |
+
+These steps were last tested on Ubuntu 24.04. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install) and follow the steps for Ubuntu
+inside it.
+Open a new terminal after installing, then check that each of these prints a version:
+
+```bash
+node --version && pnpm --version && docker compose version
+cargo --version && cc --version && stellar --version
+```
 
 ## 1. Start Centrava
 
@@ -27,14 +38,16 @@ pnpm db:seed       # the list of assets, and a sample organization
 pnpm dev           # leave this running
 ```
 
+Centrava is ready when [localhost:3000](http://localhost:3000) opens, after about 20 seconds.
+
 If a port is taken or something does not start, see
 [troubleshooting](https://github.com/soumen0818/CENTRAVA/blob/main/docs/engineering/local-development.md#8-troubleshooting).
 
 ## 2. Create your account
 
 Open [localhost:3000/sign-up](http://localhost:3000/sign-up) and create an account. No email is sent on a
-local installation: the confirmation link is printed in the terminal where `pnpm dev` runs. Open it, sign in,
-and name your organization. A setup guide opens; the next two steps fill it in.
+local installation. The terminal where `pnpm dev` runs prints it instead, between two lines: open the link after
+**Verify email address**. Then sign in and name your organization. A setup guide opens; the next two steps fill it in.
 
 ## 3. Deploy a vault
 
@@ -47,8 +60,10 @@ stellar contract asset deploy --asset native --source-account vault-admin --netw
 pnpm stellar:deploy-vault --network local --source vault-admin --allow-asset native
 ```
 
-The second command creates a key on your computer, and only there. The third puts the token contract for XLM
-on your new network, which starts empty. If it says that the contract already exists, continue.
+The first command takes a few minutes the first time: it installs the right Rust version and builds the contract. The
+second creates a key on your computer, and only there. The third puts the token contract for XLM
+on your new network, which starts empty. If it ends with `ExistingValue`, the contract is already
+there: continue.
 
 The last command prints the vault's address, `C…`. Paste it into the setup guide, tick **XLM**, and choose
 **Add vault**.
@@ -98,6 +113,12 @@ And read the deposits:
 ```bash
 curl "$CENTRAVA_API_URL/v1/deposits?status=credited" -H "Authorization: Bearer $CENTRAVA_API_KEY"
 ```
+
+## Stop and come back
+
+Press Ctrl+C in the terminal of `pnpm dev`. To continue later, even after a restart of the computer, run
+`pnpm dev:infra` and then `pnpm dev`. Do not remove the containers in between: the private network lives in one of
+them, and a new network does not know your vault.
 
 ## Next
 

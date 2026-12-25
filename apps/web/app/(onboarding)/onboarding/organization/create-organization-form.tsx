@@ -2,7 +2,7 @@
 
 import { isValidOrganizationSlug } from "@centrava/schemas/organization-slug";
 import { Alert, AlertDescription, Button, Input, Label } from "@centrava/ui/react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { authErrorMessage, authPost } from "../../../../lib/auth-client";
 import { shellPath } from "../../../../lib/navigation";
 import { slugify } from "../../../../lib/slugify";
@@ -13,6 +13,14 @@ export function CreateOrganizationForm() {
   const [customSlug, setCustomSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const slugInput = useRef<HTMLInputElement>(null);
+  // Text typed (or filled in by the browser) before React was ready fired no onChange. Without this, the
+  // URL name would stay empty and the form would refuse to continue.
+  useEffect(() => {
+    if (nameInput.current?.value) setName(nameInput.current.value);
+    if (slugInput.current?.value) setCustomSlug(slugInput.current.value);
+  }, []);
   const slug = customSlug ?? slugify(name);
   const slugProblem =
     slug !== "" && !isValidOrganizationSlug(slug)
@@ -42,6 +50,7 @@ export function CreateOrganizationForm() {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">Organization name</Label>
         <Input
+          ref={nameInput}
           id="name"
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -54,6 +63,7 @@ export function CreateOrganizationForm() {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="slug">Name in URLs</Label>
         <Input
+          ref={slugInput}
           id="slug"
           value={slug}
           onChange={(event) => setCustomSlug(event.target.value)}

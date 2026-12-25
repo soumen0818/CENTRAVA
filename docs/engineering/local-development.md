@@ -1,7 +1,8 @@
 # Local Development
 
 > **Status:** Implemented in Phase 1 (P1-T10). Commands below exist and were checked on a fresh
-> setup. Items marked *(planned, P#)* arrive in later phases.
+> setup, last in a clean Ubuntu 24.04 on 2026-12-25
+> ([fresh-developer test](../research/fresh-developer-test.md)).
 
 ## 1. Prerequisites
 
@@ -11,15 +12,17 @@
 | pnpm | 12.29.0 (`packageManager` field) | `npm install -g pnpm@12.29.0` (Node 26 no longer bundles Corepack, and Corepack 0.34 cannot run pnpm 12's native binary; P0) |
 | Docker + Compose | Docker Engine 25+ with Compose v2 | Docker Desktop / Docker Engine |
 | gitleaks | 8.30+ (optional, recommended) | [release binary](https://github.com/gitleaks/gitleaks/releases): verify the SHA-256 from `checksums.txt`. Without it the pre-commit secret scan is skipped (CI still runs it). |
-| Rust + stellar-cli | only for contract work | `rustup` + `rustup target add wasm32v1-none`; stellar-cli ≥ 30.0.1 from the [GitHub release](https://github.com/stellar/stellar-cli/releases) (verify the SHA-256 digest) or `cargo install --locked stellar-cli` |
+| Rust, a C compiler + stellar-cli | for contract work and for deploying a vault, so also for a first deposit | C compiler: `sudo apt install build-essential` (Ubuntu, Debian) or `xcode-select --install` (macOS). `rustup` + `rustup target add wasm32v1-none`; stellar-cli ≥ 30.0.1 from the [GitHub release](https://github.com/stellar/stellar-cli/releases) (verify the SHA-256 digest) or `cargo install --locked stellar-cli` |
 
-## 2. First run (about 5 minutes)
+## 2. First run (about 3 minutes, mostly downloads)
 
 ```bash
 git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
 pnpm install          # dependencies + git hooks (lefthook)
 pnpm env:init         # creates .env from .env.example with random local secrets (mode 600)
 pnpm dev:infra        # PostgreSQL 18 + private Stellar network; waits until both are healthy
+pnpm db:migrate       # creates the database schema; safe to run again, applies only new migrations
+pnpm db:seed          # the assets, and a demo organization with sample data; safe to run again
 pnpm dev              # every app in watch mode (Turborepo)
 ```
 
@@ -33,15 +36,14 @@ open http://localhost:3000      # website; sign in for the dashboard
 open http://localhost:3001      # documentation site
 ```
 
-Then create the database schema with `pnpm db:migrate` (safe to run again: it applies only new
-migrations), then add the demo organization with `pnpm db:seed`: a sample vault, three sample
-customers and their deposit addresses, all labelled "sample data" (safe to run again; refused when
-`NODE_ENV=production`). It adds no deposits: those need real chain events, so make them on the
-local network once the indexer runs (P4).
+The seed is needed even if you do not use the demo organization, because it adds the assets. The demo
+organization has a sample vault, three sample customers and their deposit addresses, all labelled
+"sample data"; the seed is refused when `NODE_ENV=production`. It adds no deposits: those need real
+payments on the network.
 
-Then open http://localhost:3000/sign-up and follow the setup guide to a first credited deposit. With
-`SMTP_URL` empty, the API writes its emails to its log: copy the verification link from there. The
-seed is needed even if you do not use the demo organization, because it adds the assets.
+Then open http://localhost:3000/sign-up and follow the setup guide to a first credited deposit; the
+[quick start](../../apps/docs/content/docs/quick-start.mdx) has every step. With `SMTP_URL` empty, the
+API prints its emails in the terminal: open the verification link from there.
 
 ## 3. Services and ports
 
@@ -108,8 +110,8 @@ role with that password (`docker compose --env-file .env -f infra/compose/docker
 CONNECT ON DATABASE centrava TO centrava_auth"`), then run `pnpm db:migrate`.
 
 **Email in development.** Without `SMTP_URL`, the API does not send email: it writes each message
-(verification, password-reset and invitation links included) to its log, so you can open the link from the
-terminal. Set `SMTP_URL` (for example a local Mailpit at `smtp://localhost:1025`) to send for real.
+(verification, password-reset and invitation links included) in the terminal as plain text between two
+lines, so you can open the link from there. Set `SMTP_URL` (for example a local Mailpit at `smtp://localhost:1025`) to send for real.
 
 ## 5. Networks in development
 
@@ -145,8 +147,6 @@ pnpm contracts:build
 pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-asset native \
   --operator <G…> --pauser <G…>
 ```
-
-*(planned)* helper scripts `pnpm stellar:fund` and `pnpm stellar:send`.
 
 ## 6. Common tasks
 
@@ -199,6 +199,9 @@ CI runs the same checks, so skipping hooks (`LEFTHOOK=0`) only delays the failur
 | `POSTGRES_PASSWORD … run pnpm env:init` | `.env` is missing: run `pnpm env:init`. |
 | Database login fails after `env:init --force` | The roles still have the old passwords: `pnpm dev:reset`. |
 | A service exits with "invalid environment configuration" | Read the listed problems; compare with `.env.example`. |
+| `error: cc not found on PATH`, or Rust says ``linker `cc` not found`` | Rust needs a C compiler. Ubuntu or Debian: `sudo apt install build-essential`; macOS: `xcode-select --install`. |
+| `node: error while loading shared libraries: libatomic.so.1` | A minimal Linux without this library: `sudo apt install libatomic1`. |
+| A second copy of the repository on the same computer shows the data of the first, or its database login fails | Both copies use the Docker project `centrava`, so the same containers and database. Work from one copy, with its `.env`. |
 | Stellar container not healthy | `pnpm dev:infra:logs stellar`. The first start takes about 20 seconds. |
 | `ERR_PNPM_…` about a version being too new | The supply-chain rule refuses versions younger than 24 hours. Pin the previous version or wait a day. |
 | `corepack` errors about pnpm | Install pnpm with `npm install -g pnpm@12.29.0` instead (see prerequisites). |

@@ -71,8 +71,8 @@ export default function DevelopersPage() {
     <>
       <PageIntro title="From nothing to a credited deposit on your own computer">
         <p>
-          Everything runs locally, on a private Stellar network with play money. You need Node.js, pnpm, Docker, Rust
-          and the Stellar CLI; the quick start names the versions.
+          Everything runs locally, on a private Stellar network with play money. You need Node.js, pnpm, Docker, Rust, a
+          C compiler and the Stellar CLI; the quick start names the versions.
         </p>
         <div className="mt-2 flex flex-wrap gap-3">
           <SiteButton href={docsUrl("/quick-start")}>Follow the quick start</SiteButton>
