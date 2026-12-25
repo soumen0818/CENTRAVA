@@ -11,13 +11,13 @@
 | **Unit** | Vitest | pure functions: ledger, decoders, codec, money, permission checks, SSRF IP classification | every commit (seconds) |
 | **Property-based** | fast-check | ledger invariants, idempotency under random event sequences, amount formatting round-trips | every commit |
 | **Integration (DB)** | Vitest + Testcontainers Postgres | repositories, migrations, RLS, constraints, TX1/TX2 processing, outbox | every PR |
-| **Integration (chain)** | Stellar quickstart local network + real SAC transfers | codec ↔ chain agreement, indexer end-to-end | every PR (`contracts` / `stellar` / `indexer` paths) and nightly |
+| **Integration (chain)** | Stellar quickstart local network + real SAC transfers | codec ↔ chain agreement, indexer end-to-end | every PR (`contracts` / `stellar` / `indexer` paths) |
 | **API e2e** | Vitest + supertest against a booted Nest app + Postgres | endpoints, auth, permissions, errors, idempotency, cross-tenant suite | every PR |
 | **API contract** | Vitest + `@seriousme/openapi-schema-validator` | `openapi.json` is valid OpenAPI 3.1 and matches the code; request objects are strict; every handler has a contract and every contract is mounted (route-table meta-test) | every commit; CI step "API contract files are up to date" |
-| **Contract (Rust)** | `cargo test`, proptest, cargo-fuzz (nightly) | vault | every PR touching `contracts/` |
-| **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (smoke), nightly (full) |
-| **Testnet smoke** | scripted | deploy vault → transfer → webhook | nightly + before release |
-| **Reliability** | fault-injection harness | spec §17.5 scenarios | nightly |
+| **Contract (Rust)** | `cargo test`, proptest; cargo-fuzz planned | vault | every PR touching `contracts/` |
+| **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (all of it) |
+| **Testnet smoke** | scripted | deploy vault → transfer → webhook | planned with P10-T04; before release |
+| **Reliability** | fault-injection harness (`pnpm test:reliability`) | spec §17.5 scenarios (§2.5) | nightly |
 
 Coverage targets: `packages/ledger`, `packages/stellar` ≥ 95 % lines and branches; apps ≥ 80 %.
 Coverage is a signal, not the goal.
@@ -129,6 +129,46 @@ P3-T06) and DB fault injection:
 | Webhook endpoint timeout / 4xx / 5xx / 410 | retry schedule / failed / retry / auto-disable |
 | Reconciliation with injected mismatch | discrepancy detected with correct diff |
 
+**All of them pass (P10-T01).** Where each one is tested, all run by `nightly.yml`:
+
+| Scenario | Test |
+|---|---|
+| RPC outage, slow RPC, duplicate pages, out-of-order events, database failures, cursor older than retention, testnet reset | `apps/indexer/test/reliability/scenarios.test.ts` |
+| Backlog of 100k events | `apps/indexer/test/reliability/backlog.test.ts` |
+| Any mix of repeats, orders and replays | `packages/db/test/integration/processor-property.test.ts` (5,000 random histories, a new seed each night) |
+| Killed at each step boundary | `packages/db/test/integration/crash-injection.test.ts` |
+| Connection lost at any point of a transaction | `packages/db/test/integration/lost-connections.test.ts` |
+| Webhook endpoint failures | `apps/worker/test/integration/dispatch.test.ts`, `src/webhooks/http/safe-fetch.test.ts` (timeouts) |
+| Injected reconciliation mismatch | `apps/worker/test/integration/reconciliation.test.ts` |
+
+**The whole indexer under failure** (`pnpm test:reliability [scenarios|backlog]`, needs Docker). The harness
+puts the indexer together from the same parts as the app: stream manager, ingest worker, processor and
+monitor, on a real PostgreSQL with `FakeChain` as the RPC.
+
+- **Time runs 50 times faster.** A ledger closes every 100 ms and every wait of the indexer is
+  shortened by the same factor, so a 10-minute outage takes 12 seconds and the proportions stay
+  those of production.
+- **The books are checked exactly.** The harness keeps its own record of every payment. After each
+  scenario the database must hold each one once, with its amount and customer, one balanced entry
+  for each, and the right balance for every vault and customer. No event may have been charged a
+  failed attempt for trouble that was not its own.
+- **Times and limits.** The backlog must be worked off within an hour with less than 150 MB of heap
+  growth. First full run (2026-12-25, a laptop busy with other tests): 25 minutes, 68 events per
+  second, 28 MB. Measuring and raising the speed is P10-T02.
+
+What it found, now fixed:
+
+1. A connection lost **during** a transaction raised an error nobody handled, which would have ended
+   the process (API, indexer and worker alike).
+2. A transaction whose `BEGIN` failed never gave its connection back; after ten of them the service
+   waited forever.
+3. "Connection terminated unexpectedly" has no SQLSTATE, so the processor counted it against the
+   event; after five, a good payment would have been marked `failed`.
+4. During a full RPC outage no alert fired: without the network's latest ledger there is no lag. The
+   gauge `centrava_indexer_dependency_up` and the alert `IndexerDependencyDown` cover it.
+
+The first three are fixed in one place, `packages/db/src/pooled-database.ts` and `pool.ts`.
+
 **Worker killed at each step boundary: implemented in P4-T10**
 (`packages/db/test/integration/crash-injection.test.ts`, real Postgres, no hooks in production
 code). A template database gets fault triggers BEFORE and AFTER every INSERT, UPDATE and DELETE
@@ -181,6 +221,7 @@ ci.yml (on PR + main)
 ├── openapi-diff (breaking change detector)    ← required
 ├── security (gitleaks, OSV/pnpm audit, cargo-audit) ← required
 └── build images (no push on PR)
-nightly.yml: full Playwright, fuzzing, reliability suite, testnet smoke
+nightly.yml: reliability scenarios, 100k backlog, 5,000 random histories, crash injection, webhooks and reconciliation
+             (planned: contract fuzzing; a testnet smoke test, with the deployment in P10-T04)
 codeql.yml, scorecard.yml: scheduled + PR
 ```

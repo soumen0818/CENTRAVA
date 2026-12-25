@@ -288,7 +288,7 @@ of computer time (P9-T05). An agent did the test; reading time comes on top.
 
 | ID | Task | AC |
 |---|---|---|
-| P10-T01 | Full reliability suite (testing-strategy §2.5) in nightly CI | all scenarios pass |
+| P10-T01 ✅ | Full reliability suite (testing-strategy §2.5) in nightly CI | all scenarios pass. **Done:** `pnpm test:reliability` runs the whole indexer against an RPC and a database that fail in every listed way and then compares the books with an independent record, to the last unit; `nightly.yml` runs it with a 100k-event backlog, 5,000 random histories, the crash suite and the webhook and reconciliation failures. It found and fixed four defects: a lost connection could end a process, leak pool connections, or be counted against a payment, and a full RPC outage raised no alert |
 | P10-T02 | Performance check: 100k-event backlog, p95 ingest lag, API p95 latencies; add indexes as measured | targets in PRD NFR-3 met |
 | P10-T03 | Internal security review against threat-model + ASVS L2 checklist; fix findings; update threat model | no open high/critical findings |
 | P10-T04 | ⚑ Hosting decision (D5); staging + production (testnet only) deployment with OIDC CI/CD, secrets manager, backups, alerts, status checks | deploy pipeline runs; restore drill performed once |

@@ -154,6 +154,17 @@ describe("reliability scenarios", () => {
     expect(rejected.calls).toHaveLength(1);
   });
 
+  it("an outage: every call fails until it is over, and the ledgers closed meanwhile are all there", async () => {
+    const chain = new FakeChain({ latestLedger: 100 }).goDown("connection_refused");
+    const source = new FakeChainSource(chain, { retry: { maxAttempts: 2 } });
+    await expect(source.health()).rejects.toMatchObject({ kind: "unavailable" });
+    chain.closeLedgers(5).addEvents(deposit(103));
+    await expect(source.health()).rejects.toMatchObject({ kind: "unavailable" });
+    expect(chain.calls).toHaveLength(4);
+    chain.goDown(null);
+    expect((await source.health()).latestLedger).toBe(105);
+  });
+
   it("honours Retry-After from an HTTP 429", async () => {
     const sleeps: number[] = [];
     const chain = new FakeChain().failNext("http_429");

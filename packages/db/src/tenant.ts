@@ -2,9 +2,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DomainError } from "@centrava/core";
 import { sql } from "drizzle-orm";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { PgTransactionConfig } from "drizzle-orm/pg-core";
 import { createPool, type PoolOptions } from "./pool.js";
+import { type Database, pooledDatabase } from "./pooled-database.js";
 import * as schema from "./schema/index.js";
 
 export const ENVIRONMENTS = schema.environment.enumValues;
@@ -20,7 +20,6 @@ export interface TenantPrincipal {
   readonly environment: Environment;
 }
 
-export type Database = NodePgDatabase<typeof schema>;
 /** A transaction handle: run queries on this inside tenantTx / systemTx callbacks. */
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -79,7 +78,7 @@ interface SharedTransaction {
 
 export function createAppDatabase(options: PoolOptions): AppDatabase {
   const pool = createPool(options);
-  const db = drizzle({ client: pool, schema });
+  const db = pooledDatabase(pool);
   // Per database, so a transaction is never joined across two pools.
   const shared = new AsyncLocalStorage<SharedTransaction>();
 
@@ -170,7 +169,7 @@ export interface SystemDatabase {
 
 export function createSystemDatabase(options: PoolOptions): SystemDatabase {
   const pool = createPool(options);
-  const db = drizzle({ client: pool, schema });
+  const db = pooledDatabase(pool);
   return {
     systemTx: (fn, config) => db.transaction(fn, config),
     async ping() {

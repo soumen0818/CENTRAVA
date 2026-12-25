@@ -5,7 +5,7 @@
 /** @type {import('vitest/config').ViteUserConfig['test']} */
 export const baseTestConfig = {
   include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
-  exclude: ["**/node_modules/**", "test/integration/**"],
+  exclude: ["**/node_modules/**", "test/integration/**", "test/reliability/**"],
   environment: "node",
   passWithNoTests: false,
   restoreMocks: true,

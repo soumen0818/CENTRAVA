@@ -8,7 +8,7 @@
 // `FakeBalanceReader` is the real `RpcBalanceReader`.
 //
 // Reliability scenarios: ledgers closing, retention moving past a cursor (gap), a testnet reset,
-// transient failures (timeout, HTTP 429/503, JSON-RPC internal error), latency, a node lagging
+// an outage, transient failures (timeout, HTTP 429/503, JSON-RPC internal error), latency, a node lagging
 // behind, a page that repeats earlier events, and events a node silently leaves out.
 import { createHash } from "node:crypto";
 import { Address, nativeToScVal, type rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
@@ -101,6 +101,7 @@ export class FakeChain {
   readonly #sleep: (ms: number) => Promise<void>;
   #events: RawChainEvent[] = [];
   #failures: FakeFailure[] = [];
+  #down: FakeFailure | null = null;
   #hidden = new Set<string>();
   #lag = 0;
   #repeatPrevious = false;
@@ -153,6 +154,12 @@ export class FakeChain {
     return this;
   }
 
+  /** An outage: every call fails like this until `goDown(null)`. Ledgers keep closing meanwhile. */
+  goDown(failure: FakeFailure | null): this {
+    this.#down = failure;
+    return this;
+  }
+
   /** The node answers as if it were `ledgers` behind the network. */
   lagBy(ledgers: number): this {
     this.#lag = ledgers;
@@ -173,7 +180,7 @@ export class FakeChain {
 
   async #before(): Promise<void> {
     if (this.delayMs > 0) await this.#sleep(this.delayMs);
-    const failure = this.#failures.shift();
+    const failure = this.#down ?? this.#failures.shift();
     if (failure !== undefined) throw sdkFailure(failure);
   }
 

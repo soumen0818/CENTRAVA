@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:chain": "vitest run --config vitest.chain.config.ts",
+    "test:reliability": "vitest run --config vitest.reliability.config.ts",
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {

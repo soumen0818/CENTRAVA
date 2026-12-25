@@ -1,15 +1,4 @@
-import {
-  applyCatchUp,
-  createSystemDatabase,
-  haltStream,
-  latestStoredEvent,
-  loadStreamWatches,
-  readIndexerSnapshot,
-  readStreamPosition,
-  StreamSupervisor,
-  type SystemDatabase,
-  storePage,
-} from "@centrava/db";
+import { createSystemDatabase, readIndexerSnapshot, StreamSupervisor, type SystemDatabase } from "@centrava/db";
 import type { Registry } from "@centrava/observability";
 import {
   type ChainSource,
@@ -29,6 +18,7 @@ import {
 } from "@nestjs/common";
 import { INDEXER_ENV, type IndexerEnv } from "../config/env.js";
 import { READINESS } from "../health/readiness.js";
+import { databaseIngestStore } from "../ingest/database-store.js";
 import { createIngestWorker } from "../ingest/ingest-worker.js";
 import { IndexerMetrics } from "../metrics/indexer-metrics.js";
 import { IndexerMonitor } from "../metrics/indexer-monitor.js";
@@ -113,15 +103,7 @@ export class StreamsModule {
               createSupervisor: (options) => new StreamSupervisor(options),
               worker: createIngestWorker({
                 source,
-                store: {
-                  position: (streamId) => readStreamPosition(database, streamId),
-                  storePage: (stream, expected, page) => storePage(database, stream, expected, page),
-                  watches: (stream) => loadStreamWatches(database, stream.id),
-                  applyCatchUp: (stream, expected, to, watchIds) =>
-                    applyCatchUp(database, stream, expected, to, watchIds),
-                  halt: (stream, expected, request) => haltStream(database, stream, expected, request),
-                  latestEvent: (stream) => latestStoredEvent(database, stream),
-                },
+                store: databaseIngestStore(database),
                 onHalt: (report) =>
                   logger.error({ msg: "stream halted: an operator must act (never skipped)", ...report }),
                 onPage: (report) => {

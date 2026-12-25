@@ -371,6 +371,7 @@ There is no command to close a platform exception yet.
 | `centrava_rpc_request_duration_seconds{method,outcome}` | histogram | p95 > 5 s |
 | `centrava_stream_status{network,stream,status}` | gauge | any `halted_*` |
 | `centrava_indexer_leases_held{network,lease}` | gauge | no processor holder for 2 min |
+| `centrava_indexer_dependency_up{network,dependency}` | gauge | 0 for 2 min (`rpc` or `database` unreachable) |
 
 `GET /healthz` (liveness) and `GET /readyz` (readiness) on a small internal HTTP port.
 
@@ -390,6 +391,10 @@ There is no command to close a platform exception yet.
   Streams without a cursor have no lag or headroom series. Deposits count new rows only, so a
   replay that changes nothing adds nothing. RPC durations include the source's own retries and
   fallbacks (what the indexer waited), labelled `ok` or `error`.
+- **An outage is not lag.** While the RPC does not answer, the network's latest ledger is unknown and
+  the lag series is absent, so `IndexerLagHigh` cannot fire; while the database does not answer, the
+  other gauges keep their last values. `centrava_indexer_dependency_up` turns 0 at the next sample
+  and has its own alert (`IndexerDependencyDown`). Found by the reliability suite (P10-T01).
 - **Liveness** (`/healthz`) only says the process runs: a slow database must never get it
   restarted.
 - **Readiness** (`/readyz`, 200 or 503, JSON with `checks`, `role` and `lagLedgers`): the last

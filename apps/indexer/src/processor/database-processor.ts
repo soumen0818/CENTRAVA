@@ -35,7 +35,9 @@ export interface DatabaseProcessorDeps {
   readonly onEvent: (event: ProcessorEvent) => void;
   /** Called for each replay request carried out (its events are processed next). */
   readonly onReplay?: (run: ReplayRun) => void;
-  readonly overrides?: Partial<Pick<ProcessorLoopOptions, "pollIntervalMs" | "leaseRetryMs">>;
+  readonly overrides?: Partial<
+    Pick<ProcessorLoopOptions, "pollIntervalMs" | "leaseRetryMs" | "retryBaseMs" | "retryMaxMs">
+  >;
 }
 
 export function createDatabaseProcessor(deps: DatabaseProcessorDeps): ProcessorLoop {

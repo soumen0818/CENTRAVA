@@ -39,5 +39,11 @@ export function createPool(options: PoolOptions): pg.Pool {
         console.error(`postgres pool error (${options.applicationName}): ${error.message}`);
       }),
   );
+  // The pool listens for errors only on idle connections. One that breaks while a transaction uses it,
+  // between two queries, emits an error that nobody would handle, which ends the process. The query
+  // or transaction in progress fails on its own, so there is nothing more to do here.
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
   return pool;
 }

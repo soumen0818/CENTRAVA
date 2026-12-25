@@ -1,0 +1,66 @@
+# The long tests, every night (docs/engineering/testing-strategy.md §2.5, plan P10-T01). They break
+# the RPC, the database and the indexer on purpose and require exact books afterwards. GitHub emails
+# the owner when a scheduled run fails. Run it by hand from the Actions tab before a release.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  scenarios:
+    name: Reliability scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Outages, slow and repeating RPC, broken connections, gap, reset
+        run: pnpm test:reliability scenarios
+
+  backlog:
+    name: Backlog of 100,000 events
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Work off the backlog in time, with bounded memory
+        run: pnpm test:reliability backlog
+
+  deep:
+    name: Crashes, random histories, webhooks, reconciliation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter=@centrava/worker... --output-logs=errors-only
+      # A new seed every night, so the nights together cover far more than the fixed seed of ci.yml.
+      # The seed is in the log; a failure replays with it.
+      - name: 5,000 random histories, delivered repeated, shuffled and replayed
+        env:
+          PROPERTY_RUNS: "5000"
+          PROPERTY_SEED: ${{ github.run_id }}
+        run: |
+          export PROPERTY_SEED=$((PROPERTY_SEED % 2147483647))
+          echo "PROPERTY_SEED=$PROPERTY_SEED"
+          pnpm --filter @centrava/db test:integration processor-property
+      - name: A crash at every step boundary
+        run: pnpm --filter @centrava/db test:integration crash-injection lost-connections
+      - name: Webhook endpoints that fail, and an injected reconciliation mismatch
+        run: pnpm --filter @centrava/worker test:integration dispatch reconciliation

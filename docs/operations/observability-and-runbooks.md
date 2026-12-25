@@ -37,6 +37,7 @@ We do **not** publish these as an SLA (spec §16.4).
 |---|---|---|
 | IndexerStreamHalted | `max by (network, stream, status) (centrava_stream_status{status=~"halted_.*"}) == 1` | **page** |
 | IndexerLagHigh | `max by (network, stream) (centrava_indexer_lag_ledgers) > 60` for 5 min | page |
+| IndexerDependencyDown | `max by (network, dependency) (centrava_indexer_dependency_up) == 0` for 2 min (RB-02). Lag is unknown while the RPC is down, so IndexerLagHigh cannot see it | page |
 | RetentionHeadroomLow | `min by (network, stream) (centrava_indexer_retention_headroom_ledgers) < 17280` (~1 day) | page |
 | IndexerNoProcessor | `sum by (network) (centrava_indexer_leases_held{lease="processor"}) == 0` for 2 min | page |
 | ProcessorBacklog | `max by (network) (centrava_processor_pending_events) > 1000` for 10 min | ticket |
@@ -74,7 +75,13 @@ Each runbook: **Symptoms → Impact → Diagnosis → Mitigation → Resolution 
   tenants `halted` with `halt_reason: "gap"` until the stream runs again.
 - **Follow-up:** post-incident review; check headroom alerts fired as expected.
 
-### RB-02 Indexer lag high
+### RB-02 Indexer lag high, or a dependency down
+`IndexerDependencyDown` names what cannot be reached. `rpc`: check the provider's status, add or
+switch to a fallback in `STELLAR_RPC_URLS`. `database`: check the server and its connection limit.
+The indexer retries by itself and catches up without losing a ledger, as long as the outage ends
+before the retention window does (RetentionHeadroomLow, RB-01).
+
+Lag high while both are up:
 Check RPC latency and error metrics → switch to the fallback RPC URL → check DB contention
 (`pg_stat_activity`) → check processor `pending` backlog. Never run two active ingesters
 manually; the lease handles failover.

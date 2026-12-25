@@ -11,6 +11,9 @@ const STREAM_STATUSES = schema.streamStatus.enumValues;
 
 export type RpcMethod = "getHealth" | "getEvents";
 
+/** What the indexer cannot work without. */
+export type Dependency = "database" | "rpc";
+
 /** The leases this instance holds now. */
 export type LeaseSource = () => { readonly streams: number; readonly processor: boolean };
 
@@ -26,6 +29,7 @@ export class IndexerMetrics {
   readonly #deposits: Counter;
   readonly #divergences: Counter;
   readonly #rpcDuration: Histogram;
+  readonly #dependencyUp: Gauge;
   #leaseSource: LeaseSource | undefined;
 
   constructor(registry: Registry, network: string) {
@@ -107,6 +111,12 @@ export class IndexerMetrics {
       buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30],
       registers,
     });
+    this.#dependencyUp = new Gauge({
+      name: name("indexer_dependency_up"),
+      help: "1 when the last sample reached the database or the Stellar RPC, 0 when it did not.",
+      labelNames: ["network", "dependency"],
+      registers,
+    });
     // Counters start at 0, so rate() and increase() work from the first scrape.
     for (const result of ["processed", "ignored", "failed", "retry"]) this.#events.inc({ result }, 0);
     for (const attribution of ["attributed", "unmatched"]) this.#deposits.inc({ network, attribution }, 0);
@@ -134,6 +144,14 @@ export class IndexerMetrics {
       // The next ledger to read is cursor + 1; it stays readable while it is >= oldestLedger.
       this.#headroom.set(labels, stream.cursorLedger + 1 - chain.oldestLedger);
     }
+  }
+
+  /**
+   * While the RPC is down the network's latest ledger is unknown, so there is no lag to alert on; while
+   * the database is down the other gauges keep their last values. This one says so.
+   */
+  dependencyUp(dependency: Dependency, up: boolean): void {
+    this.#dependencyUp.set({ network: this.#network, dependency }, up ? 1 : 0);
   }
 
   applyChain(chain: ChainHealth): void {

@@ -80,6 +80,8 @@ export class IndexerMonitor {
     this.#database = database;
     this.#rpc = rpc;
     this.#sampledAt = this.#now();
+    deps.metrics.dependencyUp("database", database.ok);
+    deps.metrics.dependencyUp("rpc", rpc.ok);
     if (rpc.value !== undefined) deps.metrics.applyChain(rpc.value);
     // Without the database there is nothing new to publish; the old values stay until it is back.
     if (database.value !== undefined) deps.metrics.applySample(database.value, rpc.value ?? null);

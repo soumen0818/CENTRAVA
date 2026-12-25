@@ -217,6 +217,7 @@ export {
   sumDeposits,
 } from "./movements.js";
 export type { PoolOptions } from "./pool.js";
+export { ConnectionLostError, type Database } from "./pooled-database.js";
 export {
   DEFAULT_MAX_ATTEMPTS,
   type DecodeOutcome,
@@ -274,7 +275,6 @@ export {
   type AppDatabase,
   createAppDatabase,
   createSystemDatabase,
-  type Database,
   ENVIRONMENTS,
   type Environment,
   type SystemDatabase,

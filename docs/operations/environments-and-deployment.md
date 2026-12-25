@@ -44,6 +44,25 @@ merchants ──────────────▶ api ×2 (stateless)
   rolling out new app versions. Migrations are backward-compatible with the previous app version
   (expand/contract).
 
+### 3.1 What a host must offer, and AWS Amplify (looked at on 2026-12-25; the decision is P10-T04)
+
+| Part | Needs |
+|---|---|
+| web, docs | a Node.js server for Next.js; `web` also needs `DOCS_URL` (ADR-0022) |
+| api | a long-running Node.js container |
+| indexer, worker | containers that **never sleep**: they read the chain every 2 seconds and send webhooks |
+| PostgreSQL 18 | our own login roles (one with `BYPASSRLS`), session advisory locks, `LISTEN/NOTIFY` |
+
+The new AWS Amplify (30 November 2026) could host `web` and `docs`, and its Basic plan costs nothing. It
+cannot host the rest: server code runs per request for at most 60 seconds, no always-on process is
+documented, its PostgreSQL is version 17 and refuses `CREATE ROLE`, which our tenant isolation is
+built on, and on Basic it pauses after 100 compute hours a month or 7 days without use.
+Sources: [pricing](https://aws.amazon.com/amplify/pricing/),
+[quotas](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html),
+[PostgreSQL differences](https://docs.aws.amazon.com/amplify/latest/userguide/backend-postgres.html).
+
+The simplest shape that fits everything is one small virtual machine with Docker Compose (P10-T06).
+
 ## 4. CI/CD
 
 ```mermaid

@@ -217,6 +217,24 @@ describe("IndexerMonitor", () => {
     expect(await value(registry, "centrava_indexer_lag_ledgers", { stream: "3" })).toBeUndefined();
   });
 
+  it("says which dependency is down: without the RPC there is no lag to alert on", async () => {
+    const up = (dependency: string) => value(registry, "centrava_indexer_dependency_up", { dependency });
+    const m = monitor();
+    await m.sample();
+    expect([await up("database"), await up("rpc")]).toEqual([1, 1]);
+    rpc = async () => {
+      throw new Error("down");
+    };
+    await m.sample();
+    expect([await up("database"), await up("rpc")]).toEqual([1, 0]);
+    db = async () => {
+      throw new Error("down");
+    };
+    rpc = async () => chain(1_010);
+    await m.sample();
+    expect([await up("database"), await up("rpc")]).toEqual([0, 1]);
+  });
+
   it("counts processor results and deposits from zero", async () => {
     expect(await value(registry, "centrava_processor_events_total", { result: "failed" })).toBe(0);
     expect(await value(registry, "centrava_deposits_total", { attribution: "unmatched" })).toBe(0);
