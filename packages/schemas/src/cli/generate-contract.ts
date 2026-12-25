@@ -1,15 +1,16 @@
-// Writes the generated API contract files: `packages/schemas/openapi.json` and
-// `docs/api/errors.md`. With `--check` it writes nothing and fails when either file is out of date
+// Writes the generated API contract files: `packages/schemas/openapi.json`, `docs/api/errors.md` and the
+// documentation site's error page. With `--check` it writes nothing and fails when a file is out of date
 // (CI runs this, so the committed contract always matches the code).
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { renderErrorCatalogueMarkdown } from "../errors/catalogue-markdown.js";
+import { renderErrorCatalogueMarkdown, renderErrorCatalogueMdx } from "../errors/catalogue-markdown.js";
 import { buildOpenApiDocument } from "../openapi/document.js";
 
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const targets = [
   { path: `${packageRoot}openapi.json`, content: `${JSON.stringify(buildOpenApiDocument(), null, 2)}\n` },
   { path: `${packageRoot}../../docs/api/errors.md`, content: renderErrorCatalogueMarkdown() },
+  { path: `${packageRoot}../../apps/docs/content/docs/errors.mdx`, content: renderErrorCatalogueMdx() },
 ];
 
 const check = process.argv.includes("--check");

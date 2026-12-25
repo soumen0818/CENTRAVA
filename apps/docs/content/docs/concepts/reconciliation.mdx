@@ -1,0 +1,38 @@
+---
+title: Reconciliation
+description: Proof that the ledger matches what your vaults really hold.
+---
+
+A ledger can be perfectly tidy and still be wrong. *Reconciliation* compares it with something outside itself:
+the balance that the Stellar network reports for your vault.
+
+## What a run does
+
+For every vault and asset, Centrava asks the network for the balance, notes the ledger number that answer
+belongs to, and compares it with its own ledger **at that same moment**. The tolerance is zero: one unit of
+difference is a difference. It also checks that the whole ledger still sums to zero.
+
+Start a run in the dashboard under **Reconciliation**, or
+[through the API](/api-reference/reconciliation/create-reconciliation-run). It usually takes a few seconds
+and never changes the ledger. Runs are started by you; there is no schedule yet.
+
+## What the result means
+
+| `status` | Meaning |
+|---|---|
+| `running` | Not finished |
+| `matched` | Everything is equal |
+| `discrepancy` | Something differs. Each difference has its own exception |
+| `incomplete` | Centrava had not read the network far enough. **Nothing was compared** |
+| `failed` | A balance could not be read, or there was nothing to compare. **Nothing was compared** |
+
+Never read `incomplete` or `failed` as "all good". `status_reason` says what happened; usually it is enough to
+try again.
+
+## If there is a difference
+
+The most common cause is harmless: **the vault held money before you registered it**. Centrava records only what
+comes later, so the old balance stays as a constant difference. Register new, empty vaults.
+
+Otherwise, find the last run that matched. The cause lies between that run and this one; the dashboard links to
+the deposits and outflows in between.

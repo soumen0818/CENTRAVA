@@ -1,0 +1,25 @@
+{
+  "root": true,
+  "pages": [
+    "index",
+    "quick-start",
+    "---Concepts---",
+    "concepts/deposit-lifecycle",
+    "concepts/routing-strategies",
+    "concepts/ledger",
+    "concepts/reconciliation",
+    "concepts/environments",
+    "---Guides---",
+    "guides/deploying-a-vault",
+    "guides/webhooks",
+    "guides/verifying-signatures",
+    "guides/unmatched-deposits",
+    "---API---",
+    "api",
+    "api-reference",
+    "errors",
+    "---More---",
+    "self-hosting",
+    "changelog"
+  ]
+}

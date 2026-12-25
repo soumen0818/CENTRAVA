@@ -1,0 +1,66 @@
+---
+title: Verifying signatures
+description: Accept only the webhooks that Centrava really sent.
+---
+
+Your webhook address is public, so anyone can send it a false "deposit credited". Every real webhook is signed
+with a secret that only you and Centrava know.
+
+Centrava follows the open [Standard Webhooks](https://www.standardwebhooks.com) specification, which has libraries
+for many languages.
+
+## Node.js
+
+```js
+// npm install express standardwebhooks
+import express from "express";
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.CENTRAVA_WEBHOOK_SECRET); // whsec_…
+const app = express();
+
+// The signature covers the exact bytes, so this route must not parse the JSON first.
+app.post("/webhooks/centrava", express.raw({ type: "application/json" }), async (req, res) => {
+  let event;
+  try {
+    event = webhook.verify(req.body, req.headers);
+  } catch {
+    return res.sendStatus(400); // not from Centrava, or too old
+  }
+  await saveOnce(event.id, event); // yours: store it, unless this ID is already there
+  res.sendStatus(204);
+});
+
+app.listen(3000);
+```
+
+Centrava's own TypeScript SDK has the same check, `verifyWebhook`. It is not on npm yet; see
+[the SDK](/api#typescript-sdk).
+
+## In any language
+
+| Header | Content |
+|---|---|
+| `webhook-id` | The event's ID |
+| `webhook-timestamp` | When it was signed, in seconds since 1970 |
+| `webhook-signature` | One or more signatures, separated by spaces, each starting with `v1,` |
+
+1. Refuse the request if the timestamp is more than 5 minutes from your clock. This stops someone from sending an old
+   message again.
+2. Join the ID, the timestamp and the **raw body** with dots: `{id}.{timestamp}.{body}`.
+3. Remove `whsec_` from the secret and decode the rest from base64. That is the key.
+4. Compute HMAC-SHA256 of the text with the key, and encode it as base64.
+5. Accept if it equals **any** of the signatures. Use a constant-time comparison.
+
+## If it fails
+
+- **The body was changed.** This is the usual cause: a framework parsed the JSON and wrote it again. Use the raw
+  bytes.
+- **The secret belongs to another endpoint.** Each one has its own.
+- **The clock is wrong** on your server.
+
+## Change the secret
+
+Choose **Rotate secret** on the endpoint's page. For up to 24 hours, Centrava signs with both the old and the new
+secret, so you can update your server without missing anything. If the secret leaked, choose no overlap: the
+old one stops at once.

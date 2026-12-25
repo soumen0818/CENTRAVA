@@ -1,0 +1,50 @@
+---
+title: Introduction
+description: Know whose money arrived, keep an exact ledger, and prove that it matches the blockchain.
+---
+
+A business that accepts deposits on Stellar must answer three questions, every day and for every payment:
+
+1. **Whose money is this?** Many customers pay into one place.
+2. **What do we owe each customer?** To the last unit.
+3. **Does our record match what we really hold?**
+
+Centrava answers them. Each of your customers gets their own deposit address. Centrava watches the
+network, matches every payment to its customer, books it in a double-entry ledger, tells your system with
+a signed webhook, and compares the ledger with the blockchain whenever you ask.
+
+<Cards>
+  <Card title="Quick start" href="/quick-start">
+    From nothing to a credited test deposit on your own machine.
+  </Card>
+  <Card title="Life of a deposit" href="/concepts/deposit-lifecycle">
+    What happens between a payment and a balance.
+  </Card>
+  <Card title="Using the API" href="/api">
+    Keys, amounts, lists and safe retries.
+  </Card>
+  <Card title="Receiving webhooks" href="/guides/webhooks">
+    Hear about each deposit as it happens.
+  </Card>
+</Cards>
+
+## Your keys stay yours
+
+Your customers pay into a **vault**: a contract on Stellar that you deploy and you control. Centrava knows
+its address and nothing more. It has no key that can move funds, and it never asks for one.
+
+## What works today
+
+| | |
+|---|---|
+| Network | Stellar testnet, or a private local network |
+| Assets | XLM and issued Stellar assets, through their official token contract |
+| Deposit addresses | `W…` addresses (one vault, one address per customer) |
+| Hosting | You run it yourself. There is no hosted service yet |
+
+<Callout type="warn" title="Not for real money">
+  Centrava is in early development. Neither the software nor the vault contract has had an independent
+  security audit, and mainnet is switched off.
+</Callout>
+
+Centrava is open source: the [code is on GitHub](https://github.com/soumen0818/CENTRAVA).

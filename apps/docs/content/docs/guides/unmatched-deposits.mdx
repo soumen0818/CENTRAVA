@@ -1,0 +1,41 @@
+---
+title: Handling unmatched deposits
+description: Money arrived, but nobody knows whose it is. What now?
+---
+
+An unmatched deposit is real money in your vault that Centrava could not give to a customer. It is never
+dropped and never guessed: it waits in the `suspense` account with an open exception.
+
+## Why it happened
+
+| `unmatched_reason` | What it means | Usual cause |
+|---|---|---|
+| `no_routing_id` | The payment carried no mark at all | Someone paid the vault's `C…` address instead of the customer's `W…` address |
+| `unknown_routing_id` | The number belongs to none of your addresses | The address was put together by hand, or belongs to another system |
+| `address_disabled` | It was paid to an address you had disabled | The customer kept an old address |
+| `unsupported_memo_type` | The payment carried text or a hash, not a number | A wallet that adds its own memo |
+
+## Find them
+
+In the dashboard, open **Exceptions**, or **Deposits** with the status *Unmatched*. In the API,
+[list deposits](/api-reference/deposits/list-deposits) with `status=unmatched`. Your webhook receives
+`deposit.unmatched` for each one.
+
+## Resolve one
+
+1. **Open the deposit.** It shows the sender, the amount, the transaction and exactly what the payment carried.
+2. **Find the owner.** If the address was disabled, the deposit names it, and so its customer. Otherwise ask the
+   person who reports a missing payment for the **transaction hash**, and compare it. An amount or a sender's
+   address alone is not proof.
+3. **Settle it in your own system:** credit the customer there, or send the money back from your vault.
+4. **Close the exception with a note** that says what you decided and why. Closing is final.
+
+<Callout title="Not possible yet">
+  Centrava cannot move an unmatched deposit to a customer's balance in its own ledger. Until it can, the amount
+  stays in suspense there, also after you close the exception. Keep a record of what you settled.
+</Callout>
+
+## Prevent them
+
+- Show customers only their `W…` address, never the vault's `C…` address.
+- Tell customers when an address stops working, and create the new one first.

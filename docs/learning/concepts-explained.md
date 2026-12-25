@@ -1006,3 +1006,16 @@ drop the empty filter and return the deposits of *everyone*. Our SDK stops with 
 **What:** the SDK's own tests use a pretend server, which is fast but only as right as our idea of the API.
 Contract tests run the SDK against the real API and a real database, so the two cannot drift apart.
 **In our code:** `apps/api/test/integration/sdk.test.ts`.
+
+### Documentation that cannot quietly go wrong
+**What:** documentation usually becomes wrong without anyone noticing: a command changes and the page does not.
+We connect the pages to the code. The API reference and the error list are generated from it. A test reads the
+commands out of the quick start and runs them, from sign-up to a credited deposit. Another check follows every link inside our own pages and repository.
+**Analogy:** a recipe book whose recipes are cooked after every change. If one fails, we hear it before the reader does.
+**In our code:** `apps/web/e2e/docs-quick-start.spec.ts` and `apps/docs/scripts/check-links.ts`.
+
+### Why the API pages have no "try it" button
+**What:** many documentation sites let you paste your API key and send a request from the page. Ours does not.
+**Why:** an API key opens your business's data. If people get used to pasting it into web pages, one day they paste
+it into a false one. The pages show a command to run in your own terminal instead.
+**In our code:** `playground: { enabled: false }` in `apps/docs/components/api-operation.tsx`.

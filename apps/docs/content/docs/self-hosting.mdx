@@ -1,0 +1,50 @@
+---
+title: Self-hosting (draft)
+description: What Centrava consists of, and what running it on a server takes.
+---
+
+<Callout type="warn" title="A draft">
+  A ready-made server setup does not exist yet. This page describes the parts, so that you can plan. To try
+  Centrava, use the [quick start](/quick-start).
+</Callout>
+
+## The parts
+
+| Part | What it does | Port |
+|---|---|---|
+| `web` | The dashboard | 3000 |
+| `api` | The API | 4000 |
+| `indexer` | Reads the network and books deposits | 4100, internal |
+| `worker` | Sends webhooks, runs reconciliations | 4200, internal |
+| `docs` | This site | 3001 |
+| PostgreSQL 18 | All data | 5432, internal |
+
+You also need the address of a Stellar RPC server. Each part has a
+[Docker image you can build](https://github.com/soumen0818/CENTRAVA/blob/main/infra/README.md#images).
+
+## Settings
+
+All settings are environment variables, described in
+[`.env.example`](https://github.com/soumen0818/CENTRAVA/blob/main/.env.example). Each part checks them when it starts and
+lists what is wrong. Keep these safe, and back them up **separately from the database**:
+
+| Variable | If you lose it |
+|---|---|
+| `WEBHOOK_SECRET_KEK` | Webhook secrets cannot be read, and webhooks stop |
+| `API_KEY_PEPPER_V1` | Every API key stops working |
+| `BETTER_AUTH_SECRET` | Everyone must sign in again, and two-factor codes stop working |
+
+## Before you open it to others
+
+- Put `web` and `api` behind HTTPS. Keep the database, the internal ports and the API's metrics port (9464) private.
+- Set `TRUST_PROXY` to your proxy's address, or all visitors share one rate limit.
+- Set `SMTP_URL`. In production, emails are not written to the log.
+- Leave `ALLOW_HTTP_WEBHOOKS` off.
+- Run the database migrations before each new version.
+- Back up the database, and try restoring it.
+
+## If the indexer was off
+
+A Stellar RPC server keeps about 7 days of history by default. After a shorter pause, the indexer continues where it
+stopped and misses nothing. After a longer one it stops and says so, rather than skip payments
+silently.

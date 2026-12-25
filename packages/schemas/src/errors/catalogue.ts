@@ -281,8 +281,8 @@ export type ErrorCode = keyof typeof ERROR_CATALOGUE;
 export const ERROR_CODES = Object.keys(ERROR_CATALOGUE) as ErrorCode[];
 
 /**
- * Base of each problem's `type` URI. It points at the generated catalogue page until the docs site
- * exists (P9-T02); the code is the page anchor.
+ * Base of each problem's `type` URI. It points at the generated catalogue page on GitHub until the
+ * documentation site (`/errors` there) has a public address; the code is the page anchor.
  */
 export const ERROR_TYPE_BASE_URL = "https://github.com/soumen0818/CENTRAVA/blob/main/docs/api/errors.md#";
 

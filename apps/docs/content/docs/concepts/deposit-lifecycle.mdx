@@ -1,0 +1,52 @@
+---
+title: Life of a deposit
+description: What happens between a payment on Stellar and your customer's balance.
+---
+
+## The five steps
+
+1. **The customer pays** their own deposit address.
+2. **Stellar confirms** the payment in a ledger, usually within about 5 seconds. A closed ledger is final, so there is
+   no number of confirmations to wait for.
+3. **Centrava reads and stores** the raw event exactly as the network published it. This is the evidence for
+   everything that follows.
+4. **Centrava matches** the payment to the customer whose address was paid, and books it in the
+   [ledger](/concepts/ledger).
+5. **Your system hears about it** through a [webhook](/guides/webhooks), `deposit.credited`.
+
+The deposit, its ledger entry and its event are saved together or not at all. Reading the same part of the
+network twice never creates a second deposit.
+
+## What the status means
+
+| `status` | Meaning | What you do |
+|---|---|---|
+| `credited` | Matched and booked to the customer | Credit the customer in your system |
+| `unmatched` | The money arrived, but no active customer address fits it. It is booked in *suspense*, and an exception is open | [Investigate](/guides/unmatched-deposits) |
+| `failed` | Recorded, but not booked | Do not credit; look at the open exception |
+
+Act on `credited` only, and only once per deposit `id`.
+
+## What creates a deposit
+
+A payment becomes a deposit when all of this is true:
+
+- it went to a vault you registered, after you registered it;
+- it was in an asset you accept on that vault;
+- that asset's **official contract** reported it.
+
+The last point is a defence. Anyone can write a contract that announces "1,000,000 USDC sent to your vault"
+without moving anything. Centrava only believes the contract address that it works out itself from the
+asset's code and issuer. Anything else creates no deposit; you see an `unsupported_asset` exception
+instead.
+
+## Money going out
+
+Centrava also records what leaves your vault, as an **outflow**. It cannot start a payment; it only sees that
+one happened. Without outflows, the ledger could not match the vault's balance.
+
+## If a deposit is missing
+
+Check the payment on the network, then [how far Centrava has read](/api-reference/indexer/get-indexer-status). If it
+is behind, the deposit appears when it catches up. If the payment was in an asset you do not accept, look at the
+open exceptions.

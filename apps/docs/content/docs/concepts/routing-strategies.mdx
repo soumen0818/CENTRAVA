@@ -1,0 +1,44 @@
+---
+title: Deposit addresses
+description: How one vault can tell thousands of customers apart.
+---
+
+All your customers pay into the same vault, so each payment must carry a mark that says who paid. The way that
+mark travels is called a *routing strategy*.
+
+## W addresses
+
+A `W…` address contains two things: your vault's address and a 64-bit number, the **routing ID**. To the
+person paying, it is one ordinary address to copy. When the payment arrives, the network reports the vault
+and the number, and Centrava looks the number up.
+
+```text
+W…  =  C… (your vault)  +  8371926450012345678 (this customer)
+```
+
+Nothing is created on the network for a new customer, so addresses are free and instant, and there is no
+separate memo that a customer could forget.
+
+`W…` addresses came with Stellar's Protocol 30, and paying one means calling the token's contract. Not every wallet
+and exchange can do that yet. Test the ones your customers use.
+
+## Other strategies
+
+| Strategy | What the customer sees | Status |
+|---|---|---|
+| `stellar.muxed_contract` | One `W…` address | Available |
+| `stellar.muxed_account` | One `M…` address | Planned |
+| `stellar.memo_id` | A `G…` address and a memo | Planned |
+
+## Rules worth knowing
+
+- **One address per customer and vault.** Asking again returns the same one.
+- **An address works for every asset** the vault accepts.
+- **Routing IDs are random.** They do not reveal how many customers you have.
+- **Treat a routing ID as text.** It is larger than a JavaScript number can hold exactly, so the API sends a
+  string.
+- **A disabled address is never given to someone else.** A payment to it still arrives, and is held as an
+  [unmatched deposit](/guides/unmatched-deposits).
+
+An address is not a secret, and anyone may pay it. Do not treat the sender as proof of who your customer
+is.

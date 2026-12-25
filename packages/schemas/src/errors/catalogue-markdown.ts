@@ -1,13 +1,23 @@
-// Renders the error catalogue as `docs/api/errors.md`. Each code is a heading, so the problem
-// document's `type` URI (`…/errors.md#<code>`) opens the right section.
+// Renders the error catalogue as `docs/api/errors.md` and as a page of the documentation site. Each
+// code is a heading, so the problem document's `type` URI (`…/errors.md#<code>`) opens the right section.
 import { ERROR_CATALOGUE, ERROR_CODES } from "./catalogue.js";
 
+const GENERATED = "Generated from packages/schemas/src/errors/catalogue.ts by `pnpm api:contract`. Do not edit.";
+
 export function renderErrorCatalogueMarkdown(): string {
+  return [`<!-- ${GENERATED} -->`, "", "# API error catalogue", "", ...body()].join("\n");
+}
+
+/** The same page for the documentation site (`apps/docs`). MDX reads `{` and `<` in text as code. */
+export function renderErrorCatalogueMdx(): string {
+  const front = ["---", `# ${GENERATED}`, "title: Error catalogue"];
+  return [...front, "description: Every error code of the API, and what to do about it.", "---", "", ...body()].join(
+    "\n",
+  );
+}
+
+function body(): string[] {
   const lines = [
-    "<!-- Generated from packages/schemas/src/errors/catalogue.ts by `pnpm api:contract`. Do not edit. -->",
-    "",
-    "# API error catalogue",
-    "",
     "Every error response is an RFC 9457 problem document, sent with",
     "`Content-Type: application/problem+json`:",
     "",
@@ -39,5 +49,5 @@ export function renderErrorCatalogueMarkdown(): string {
     const { status, title, description } = ERROR_CATALOGUE[code];
     lines.push(`## ${code}`, "", `**HTTP ${status}: ${title}**`, "", description, "");
   }
-  return lines.join("\n");
+  return lines;
 }

@@ -1,0 +1,44 @@
+---
+title: The ledger
+description: Why every balance in Centrava can be explained, line by line.
+---
+
+Centrava keeps its records the way accountants have for centuries: **double entry**. Every movement is written
+twice, once for where the value is and once for whom it belongs to, and the two sides always cancel out.
+
+## The accounts
+
+| Account | What it says |
+|---|---|
+| `vault_holdings` | What your vault holds |
+| `customer_liability` | What you owe a customer |
+| `suspense` | Money that arrived without a known owner |
+| `unclassified_outflow` | Money that left the vault |
+
+## An example
+
+A positive amount is a debit and a negative one is a credit. Alice pays in 100, someone pays 50 with an unknown
+routing ID, and you withdraw 30:
+
+| What happened | Vault | Alice | Suspense | Outflow | Sum |
+|---|---|---|---|---|---|
+| Alice's deposit | +100 | −100 | | | 0 |
+| Unknown payer | +50 | | −50 | | 0 |
+| Your withdrawal | −30 | | | +30 | 0 |
+| **Balance** | **+120** | **−100** | **−50** | **+30** | **0** |
+
+The vault holds 120. You owe Alice 100, and 50 waits for its owner. Alice's balance is unchanged by your
+withdrawal: Centrava saw money leave but cannot know why it left. If you paid it to Alice, subtract it in your own system.
+
+The API shows what you owe as a positive amount, so Alice's balance reads `100`.
+
+## The rules it never breaks
+
+- **Every entry sums to zero**, per asset. The database itself refuses one that does not.
+- **Nothing is changed or deleted.** A correction is a new entry that points to the old one.
+- **Whole units only.** Amounts are integers in the asset's smallest unit. Nothing is ever rounded.
+- **Balances are added up** from the entries, so each one can be explained.
+
+You can read all of it: [journal entries](/api-reference/ledger/list-journal-entries),
+[a customer's balances](/api-reference/ledger/list-customer-balances) and
+[each vault's balances](/api-reference/ledger/list-balances).

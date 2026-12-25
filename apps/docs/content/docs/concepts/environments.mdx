@@ -1,0 +1,38 @@
+---
+title: Environments
+description: How test data and real data are kept apart.
+---
+
+Everything in Centrava belongs to one environment: customers, vaults, deposits, keys and webhooks. Nothing
+crosses from one to the other.
+
+| Environment | API key | Money | Status |
+|---|---|---|---|
+| Testnet | `ck_test_…` | Play money | Available |
+| Mainnet | `ck_live_…` | Real money | Switched off |
+
+An API key works in one environment only, so you never send the environment with a request. In the dashboard,
+testnet pages carry a permanent banner.
+
+## Which network testnet means
+
+Whoever runs the installation chooses the network behind the testnet environment:
+
+- **A private local network** is the default. It runs in Docker, it is instant, and it **starts empty every time
+  it restarts**. Centrava then stops reading, rather than mix two networks: run `pnpm dev:reset` (it deletes the
+  local database), `pnpm db:migrate` and `pnpm db:seed`.
+- **Stellar's public testnet** is shared with everyone. It behaves like the real network, and Stellar's operators
+  reset it from time to time, which removes every account and contract on it.
+
+## Use the public testnet
+
+Set these three values in `.env`:
+
+```bash
+STELLAR_NETWORK=testnet
+STELLAR_RPC_URLS=https://soroban-testnet.stellar.org
+STELLAR_NETWORK_PASSPHRASE=Test SDF Network ; September 2015
+```
+
+Then restart `pnpm dev`. Vaults from your local network do not exist on the public one, so
+[deploy a new vault](/guides/deploying-a-vault) with `--network testnet` and register it.

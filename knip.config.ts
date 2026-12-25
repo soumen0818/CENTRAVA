@@ -47,6 +47,10 @@ const config: KnipConfig = {
       // Font files are referenced by path in app/fonts.ts (next/font/local), not imported.
       ignoreDependencies: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
     },
+    "apps/docs": {
+      entry: ["scripts/*.ts"],
+      ignoreDependencies: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
+    },
     "packages/config": {
       entry: ["vitest/*.js"],
     },

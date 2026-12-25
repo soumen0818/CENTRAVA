@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/*
+ * Centrava's colours for the Fumadocs theme. The values are the design tokens of @centrava/ui, which
+ * does not suit direct import here: its stylesheet removes Tailwind's palette, and Fumadocs uses it.
+ * lib/theme.test.ts fails when a value differs from its token.
+ */
+:root {
+  --color-fd-background: #f7f9fc; /* canvas */
+  --color-fd-foreground: #172c49; /* text-primary */
+  --color-fd-card: #ffffff; /* surface */
+  --color-fd-card-foreground: #172c49; /* text-primary */
+  --color-fd-popover: #ffffff; /* surface */
+  --color-fd-popover-foreground: #172c49; /* text-primary */
+  --color-fd-muted: #f1f5f9; /* elevated */
+  --color-fd-muted-foreground: #5b6b80; /* text-secondary */
+  --color-fd-secondary: #f1f5f9; /* elevated */
+  --color-fd-secondary-foreground: #172c49; /* text-primary */
+  --color-fd-accent: #f1f5f9; /* elevated */
+  --color-fd-accent-foreground: #172c49; /* text-primary */
+  --color-fd-border: #e2e8f0; /* border-subtle */
+  --color-fd-primary: #0e7a5b; /* success-text */
+  --color-fd-primary-foreground: #ffffff; /* surface */
+  --color-fd-ring: #16a078; /* focus-ring */
+}
+
+.dark {
+  --color-fd-background: #0b1220; /* canvas */
+  --color-fd-foreground: #f1f5f9; /* text-primary */
+  --color-fd-card: #172438; /* surface */
+  --color-fd-card-foreground: #f1f5f9; /* text-primary */
+  --color-fd-popover: #172438; /* surface */
+  --color-fd-popover-foreground: #f1f5f9; /* text-primary */
+  --color-fd-muted: #1d2b40; /* elevated */
+  --color-fd-muted-foreground: #9cafc4; /* text-secondary */
+  --color-fd-secondary: #1d2b40; /* elevated */
+  --color-fd-secondary-foreground: #f1f5f9; /* text-primary */
+  --color-fd-accent: #1d2b40; /* elevated */
+  --color-fd-accent-foreground: #f1f5f9; /* text-primary */
+  --color-fd-border: #29384d; /* border-subtle */
+  --color-fd-primary: #3cc69b; /* success-text */
+  --color-fd-primary-foreground: #0b1220; /* canvas */
+  --color-fd-ring: #3cc69b; /* focus-ring */
+}
+
+/* The labels of HTTP methods and deprecations: Tailwind's shades are too light on our canvas (WCAG AA). */
+@theme {
+  --color-green-600: #0e7a5b;
+  --color-yellow-600: #9a6206;
+  --color-orange-600: #9a6206;
+  --color-red-600: #b42d38;
+}
+
+/* Error codes are long words: without this they are wider than a phone. */
+.prose :is(h1, h2, h3) {
+  overflow-wrap: anywhere;
+}
+
+/* The neutral theme greys the sidebar in dark mode; keep ours. */
+.dark #nd-sidebar {
+  --color-fd-muted: #1d2b40; /* elevated */
+  --color-fd-secondary: #1d2b40; /* elevated */
+  --color-fd-muted-foreground: #9cafc4; /* text-secondary */
+}

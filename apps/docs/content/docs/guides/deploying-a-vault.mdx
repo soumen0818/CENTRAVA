@@ -1,0 +1,68 @@
+---
+title: Deploying a vault
+description: Put your own receiving contract on Stellar, with your own keys.
+---
+
+A vault is a small contract that holds what your customers pay. You deploy it, you own it, and only the people you
+choose can take money out. Centrava needs nothing but its address.
+
+<Callout type="warn" title="Testnet only">
+  The vault contract has not been audited. The deploy command refuses mainnet.
+</Callout>
+
+## Choose who may do what
+
+| Role | May | Who should hold it |
+|---|---|---|
+| Admin (one) | Choose the other roles and the accepted tokens, unpause, upgrade | An account that needs several signatures. Never a single key on a server |
+| Operator | Withdraw accepted tokens | Your withdrawal service |
+| Pauser | Stop withdrawals, but not restart them | Whoever is on call |
+
+For a first test, one key can be the admin, and the other roles can wait.
+
+## Deploy
+
+You need the repository, Rust and the Stellar CLI, as in the [quick start](/quick-start#what-you-need).
+
+```bash
+pnpm install && pnpm build && pnpm contracts:build
+stellar keys generate vault-admin --network testnet --fund
+pnpm stellar:deploy-vault --network testnet --source vault-admin --allow-asset native
+```
+
+Useful options:
+
+| Option | Meaning |
+|---|---|
+| `--allow-asset CODE:ISSUER` | Accept an issued asset too. Repeat it for several; `native` is XLM |
+| `--operator G…`, `--pauser G…` | Give those roles |
+| `--admin G…` | Another admin than the deploying key, for example an account with several signers |
+| `--dry-run` | Do every check and deploy nothing |
+
+The command checks its work: that the network is the one you named, that the code you built is byte for byte
+the published one, and, after deploying, that the network runs exactly that code with the admin you asked
+for.
+
+## Register it
+
+In the dashboard, open **Developers → Destinations**, add the `C…` address, and choose the assets you
+accept. From your code, use [Register a destination](/api-reference/destinations/create-destination) and then
+[Allow an asset](/api-reference/destinations/allow-destination-asset).
+
+There are two lists of accepted assets. The one **in Centrava** decides which payments become deposits. The one **in the
+vault** decides which tokens can be withdrawn. Keep them the same.
+
+Register the vault **before** anyone pays into it. Payments from before that moment are not recorded, and
+[reconciliation](/concepts/reconciliation#if-there-is-a-difference) would show them as a difference.
+
+## Take money out
+
+An operator calls the vault's `withdraw`. Amounts are whole units: with 7 decimals, `10000000` is 1.
+
+```bash
+stellar contract invoke --id C_YOUR_VAULT --source-account your-operator --network testnet \
+  -- withdraw --operator your-operator --token C_THE_TOKEN --to G_RECIPIENT --amount 10000000
+```
+
+Centrava sees the withdrawal on the network and records an outflow. All functions and error codes are in the
+[contract's own guide](https://github.com/soumen0818/CENTRAVA/blob/main/contracts/centrava-vault/README.md).

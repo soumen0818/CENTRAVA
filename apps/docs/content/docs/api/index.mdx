@@ -1,0 +1,79 @@
+---
+title: Using the API
+description: Keys, amounts, lists, errors and safe retries.
+---
+
+The API is ordinary HTTP with JSON. On your own machine it is at `http://localhost:4000`, and every path starts
+with `/v1`. The [API reference](/api-reference/authentication/get-auth-context) lists what an API key can do.
+
+## Keys
+
+Create a key in the dashboard under **Developers → API keys** and send it with every request:
+
+```bash
+curl "$CENTRAVA_API_URL/v1/whoami" -H "Authorization: Bearer $CENTRAVA_API_KEY"
+```
+
+A key belongs to one organization and one [environment](/concepts/environments), and can do only what you
+chose for it. Each operation in the reference names the permission it needs. Keep keys on your server: never
+in a web page, an app or a repository.
+
+Members, API keys and the audit log are managed in the dashboard, not with a key.
+
+## Amounts
+
+Amounts are **strings of whole units**. With 7 decimals, `"1250000000"` is 125.
+
+```json
+{ "amount": "1250000000", "amount_formatted": "125", "asset": { "symbol": "XLM", "decimals": 7 } }
+```
+
+Calculate with `amount`, using integers of any size (`BigInt` in JavaScript). Never convert it to a floating-point
+number: large amounts would silently change.
+
+## Lists
+
+Lists return the newest first, 25 at a time or up to 100 with `limit`. If `has_more` is true, send
+`next_cursor` as `starting_after` to get the next page. New records never make a page repeat or skip.
+
+Times and ledgers are filtered as ranges: `created[gte]` is included, `created[lt]` is not.
+
+A misspelled parameter is an error, never ignored.
+
+## Safe retries
+
+If a connection breaks, you cannot know whether your request worked. Send an `Idempotency-Key` with a value of
+your own, and repeat the request with the same key:
+
+```bash
+curl "$CENTRAVA_API_URL/v1/deposit-addresses" \
+  -H "Authorization: Bearer $CENTRAVA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: address-user_8842" \
+  -d '{"customer":"cus_…","destination":"dst_…"}'
+```
+
+The second request returns the first answer, with `Idempotent-Replayed: true`, and does nothing twice. Keys are
+remembered for 24 hours. The key is required to create a deposit address and optional for most other `POST`
+requests. The exceptions are the requests that return a secret: they refuse it.
+
+## Errors
+
+Errors have a stable `code`. Decide by the code, not by the text. All of them are in the
+[error catalogue](/errors). Quote the `request_id` when you report a problem.
+
+## Limits
+
+By default a key can send 100 requests at once and 25 per second after that. Above it, the answer is `429` with a
+`Retry-After` header that says how many seconds to wait.
+
+## TypeScript SDK
+
+The SDK adds types, paging, retries with the same key, exact amounts and webhook checks. It is finished but not
+published on npm yet; [its guide](https://github.com/soumen0818/CENTRAVA/blob/main/packages/sdk/README.md) shows how
+it is used.
+
+## Changes
+
+New fields and new event types can appear at any time, so ignore what you do not know. Until the first release,
+other changes are possible too; the [changelog](/changelog) lists them.

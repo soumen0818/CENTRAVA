@@ -1,0 +1,78 @@
+---
+title: Receiving webhooks
+description: Let Centrava tell your system about each deposit.
+---
+
+A *webhook* is a request that Centrava sends to your server when something happens. You do not have to keep
+asking.
+
+## Set one up
+
+1. In the dashboard, open **Developers → Webhooks** and add your server's address. It must start with `https://`
+   and be reachable from the internet.
+2. Save the secret, `whsec_…`. It is shown once.
+3. [Check the signature](/guides/verifying-signatures) in your code.
+4. Send a test event from the endpoint's page.
+
+<Callout title="On your own machine">
+  Set `ALLOW_HTTP_WEBHOOKS=true` in `.env` and restart. Then `http://` and local addresses work; write
+  `http://127.0.0.1:3000/…`, not `localhost`. This is refused in production.
+</Callout>
+
+## What you receive
+
+```json
+{
+  "id": "evt_01jfz6c3kq8w0p6m3m9g7r2x4b",
+  "object": "event",
+  "type": "deposit.credited",
+  "api_version": "2026-12-15",
+  "created_at": "2026-12-15T10:21:07.412Z",
+  "environment": "testnet",
+  "data": {
+    "object": {
+      "id": "dep_01jfz6c2vt4m8k1n5p7q9r3s6w",
+      "object": "deposit",
+      "status": "credited",
+      "customer": "cus_01jfz5y8h2k4m6n8p0q2r4s6t8",
+      "amount": "1250000000",
+      "amount_formatted": "125"
+    }
+  }
+}
+```
+
+`data.object` is the deposit as it was at that moment, with the same fields as in the API (shortened here).
+
+| Event | When |
+|---|---|
+| `deposit.credited` | A deposit was booked to a customer |
+| `deposit.unmatched` | A deposit arrived without a known customer |
+| `outflow.detected` | Money left a vault |
+| `reconciliation.completed` | A reconciliation run finished |
+| `exception.opened`, `exception.resolved` | Something needs a person, or no longer does |
+| `webhook.ping` | You sent a test |
+
+## Four rules for your receiver
+
+1. **Check the signature first.** Otherwise anyone can tell you that a deposit was credited.
+2. **Expect repeats.** The same event can arrive twice. Remember each `id` and skip the ones you have.
+3. **Expect any order.** Use the `ledger` or `created_at` inside the object, not the order of arrival.
+4. **Answer quickly.** Save the event, answer with any `2xx`, and do slow work afterwards. After 10 seconds
+   Centrava counts it as failed.
+
+Before something that cannot be undone, such as paying out, [read the deposit again](/api-reference/deposits/get-deposit).
+
+## If your server is down
+
+| Your answer | What Centrava does |
+|---|---|
+| `2xx` | Done |
+| `408`, `429`, `5xx`, or none | Tries again up to 7 times over about 27 hours |
+| `410` | Switches the endpoint off |
+| Any other, including redirects | Stops trying this event |
+
+When the last try fails, an exception opens. An endpoint that has only failed for 5 days is switched off.
+
+Nothing is lost. The endpoint's page shows every attempt and can send events again. You can also
+[list the events](/api-reference/events/list-events) and catch up yourself.

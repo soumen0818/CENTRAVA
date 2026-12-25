@@ -106,7 +106,7 @@ Centrava-Request-Id: req_01jfz…
 - Never return stack traces, SQL or internal hostnames.
 - The catalogue lives in `packages/schemas/src/errors/catalogue.ts`; the page
   [`docs/api/errors.md`](errors.md) is generated from it, and each `type` URI links to the code's
-  section there (until the docs site exists, P9-T02).
+  section there (also `/errors` on the documentation site; the `type` URIs move there when it has a public address).
 - Validation errors list fields in `errors`: `field` is `body.…`, `query.…` or `params.…` plus the
   path; `code` is one of `required`, `invalid_type`, `invalid_format`, `invalid_value`, `too_small`,
   `too_big`, `unknown_field`, `invalid`. Rejected values are never echoed back.

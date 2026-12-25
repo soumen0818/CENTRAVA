@@ -78,7 +78,7 @@
 | Forms | React Hook Form + `@hookform/resolvers` (Zod) | 7.93.0 / 7.0.20 | shares Zod schemas with the API; not installed yet: the sign-up and setup forms are small enough for plain React |
 | URL state | nuqs | 2.10.3 | type-safe filters in the URL (shareable views) |
 | Charts | Recharts | 3.11.3 | spec §12.1; not installed yet |
-| Docs site | **Fumadocs** | 16.20.6 | Next.js-native docs with MDX, search and OpenAPI pages |
+| Docs site | **Fumadocs** (MIT) | core and ui 17.0.5, mdx 16.1.6, openapi 13.0.2 | Next.js-native docs with MDX, search on our own server and OpenAPI pages (V88) |
 | API client (web + SDK) | client generated from `openapi.json` (`@hey-api/openapi-ts` 0.99.0, fetch client bundled, in `@centrava/sdk/api`) | | single contract for web and SDK; zero runtime dependencies |
 
 ## 5. Testing and quality

@@ -1,0 +1,105 @@
+---
+title: Quick start
+description: Run Centrava on your machine, deploy a vault, and watch a test deposit reach a customer's balance.
+---
+
+Everything here runs on your computer, on a private Stellar network with play money.
+
+## What you need
+
+| Tool | Version |
+|---|---|
+| Node.js | 26.15 (`.nvmrc` in the repository names it) |
+| pnpm | 12.29: `npm install -g pnpm@12.29.0` |
+| Docker | with Compose |
+| Rust | [rustup](https://rustup.rs); the right version installs itself |
+| Stellar CLI | [30.0.1](https://github.com/stellar/stellar-cli/releases) exactly, so that the vault you build matches the published one |
+
+## 1. Start Centrava
+
+```bash
+git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
+pnpm install
+pnpm env:init      # creates .env with random local passwords
+pnpm dev:infra     # PostgreSQL and a private Stellar network
+pnpm db:migrate
+pnpm db:seed       # the list of assets, and a sample organization
+pnpm dev           # leave this running
+```
+
+If a port is taken or something does not start, see
+[troubleshooting](https://github.com/soumen0818/CENTRAVA/blob/main/docs/engineering/local-development.md#8-troubleshooting).
+
+## 2. Create your account
+
+Open [localhost:3000/sign-up](http://localhost:3000/sign-up) and create an account. No email is sent on a
+local installation: the confirmation link is printed in the terminal where `pnpm dev` runs. Open it, sign in,
+and name your organization. A setup guide opens; the next two steps fill it in.
+
+## 3. Deploy a vault
+
+The vault is the contract that receives the money. In a second terminal, in the same folder:
+
+```bash
+pnpm contracts:build
+stellar keys generate vault-admin --network local --fund
+stellar contract asset deploy --asset native --source-account vault-admin --network local
+pnpm stellar:deploy-vault --network local --source vault-admin --allow-asset native
+```
+
+The second command creates a key on your computer, and only there. The third puts the token contract for XLM
+on your new network, which starts empty. If it says that the contract already exists, continue.
+
+The last command prints the vault's address, `C…`. Paste it into the setup guide, tick **XLM**, and choose
+**Add vault**.
+
+## 4. Create a customer and pay
+
+In the setup guide, choose **Create customer and address**. Centrava shows the customer's own deposit address,
+`W…`, and the commands that pay 1 XLM to it. Run them in your second terminal.
+
+The page changes by itself, usually within 10 seconds: **Credited**. The payment was found on the
+network, matched to the customer and booked in the ledger.
+
+## 5. Do the same from your code
+
+In the dashboard, open **Developers → API keys** and create a key with **Deposit integration**. Then, in a
+terminal:
+
+```bash
+export CENTRAVA_API_URL="http://localhost:4000"
+read -rs CENTRAVA_API_KEY && export CENTRAVA_API_KEY   # paste the key, press Enter
+curl "$CENTRAVA_API_URL/v1/whoami" -H "Authorization: Bearer $CENTRAVA_API_KEY"
+```
+
+Create a customer. `external_ref` is the ID they have in your system:
+
+```bash
+curl "$CENTRAVA_API_URL/v1/customers" \
+  -H "Authorization: Bearer $CENTRAVA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"external_ref":"user_8842"}'
+```
+
+Give them an address on your vault. Its ID, `dst_…`, is on the vault's page under **Developers →
+Destinations**:
+
+```bash
+curl "$CENTRAVA_API_URL/v1/deposit-addresses" \
+  -H "Authorization: Bearer $CENTRAVA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: address-user_8842" \
+  -d '{"customer":"cus_…","destination":"dst_…"}'
+```
+
+And read the deposits:
+
+```bash
+curl "$CENTRAVA_API_URL/v1/deposits?status=credited" -H "Authorization: Bearer $CENTRAVA_API_KEY"
+```
+
+## Next
+
+- [Receive webhooks](/guides/webhooks), so that your system does not have to ask.
+- [Read what each status means](/concepts/deposit-lifecycle) before you credit real accounts.
+- [Move to the public testnet](/concepts/environments#use-the-public-testnet).

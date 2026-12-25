@@ -97,6 +97,7 @@
         "**/vitest.*.config.ts",
         "**/drizzle.config.ts",
         "**/tsdown.config.ts",
+        "apps/docs/source.config.ts",
         "**/playwright.config.ts",
         "apps/web/e2e/support/stack.ts"
       ],

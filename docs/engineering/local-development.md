@@ -30,7 +30,7 @@ curl localhost:4000/healthz     # {"status":"ok"}  api
 curl localhost:4100/healthz     # indexer
 curl localhost:4200/healthz     # worker
 open http://localhost:3000      # dashboard (sign-in page)
-open http://localhost:3001      # docs site placeholder
+open http://localhost:3001      # documentation site
 ```
 
 Then create the database schema with `pnpm db:migrate` (safe to run again: it applies only new
@@ -164,6 +164,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Build a Docker image | see [infra/README.md](../../infra/README.md#images) |
 | Pack the publishable `@centrava/stellar` | `pnpm stellar:pack` (tsdown build, `pnpm pack`, then checks the tarball by installing it into an empty project; publishes nothing) |
 | Check the `@centrava/sdk` package | `pnpm sdk:pack` (packs it, installs it into an empty project, runs and type-checks it; publishes nothing) |
+| Check the documentation site's links | `pnpm build && pnpm docs:links`: every link and `#section` of the built site must exist |
 | Chain integration test | `pnpm test:chain` (needs `pnpm dev:infra`, stellar-cli and the Rust toolchain: builds the vault, deploys it on the local network, pays W addresses, fetches and decodes the events; then the indexer end-to-end test: a throwaway Postgres in Docker, the built indexer as a real process, W payments credited and a withdrawal recorded; about 1 minute) |
 | Integration tests (database, API auth flow) | `pnpm test:integration` (starts its own throw-away Postgres in Docker; does not touch your dev database) |
 | Migration check (as CI) | `scripts/check-migrations.sh [BASE_REF]`: fresh database, schema drift, and upgrade from `BASE_REF` with seed data. Uses its own container on port 55432 |
@@ -172,7 +173,7 @@ pnpm stellar:deploy-vault --network local --source centrava-local-dev --allow-as
 | Resume a halted or paused stream (operator) | `pnpm db:resume-stream --network local --group 0 --requested-by <user uuid> --actor <name> --reason <why> [--epoch <n>]`: sets a `halted_gap`, `halted_error` or `paused` stream back to `running` from its cursor (audited; refuses `halted_reset`). Uses `DATABASE_URL_SYSTEM` |
 | Replay a ledger range (operator) | `pnpm db:replay --network local --from <ledger> --to <ledger> --requested-by <user uuid> --actor <name> --reason <why> [--destination <uuid>]`: asks the running indexer to process stored events again (audited; nothing is posted twice, changed results open a `replay_divergence` exception). Uses `DATABASE_URL_SYSTEM` |
 | New migration | edit `packages/db/src/schema/*` → `pnpm db:generate` → review SQL → `pnpm db:migrate`. For SQL Drizzle cannot express (functions, RLS policies, triggers, grants): `pnpm db:new-migration --name=<what-it-does>` |
-| Regenerate the API contract | `pnpm api:contract`: writes `packages/schemas/openapi.json` and `docs/api/errors.md` from the route contracts and the error catalogue. It also regenerates the typed client in `packages/sdk/src/generated/` from that document. Run it after changing a contract and commit all three; CI fails when any is out of date. |
+| Regenerate the API contract | `pnpm api:contract`: writes `packages/schemas/openapi.json` and `docs/api/errors.md` (and the same page for the documentation site) from the route contracts and the error catalogue. It also regenerates the typed client in `packages/sdk/src/generated/` from that document. Run it after changing a contract and commit all of them; CI fails when any is out of date. |
 | API reference | http://localhost:4000/v1/reference (Scalar) and http://localhost:4000/v1/openapi.json while `pnpm dev` runs |
 | Contract lint, build, test | `pnpm contracts:lint`, `pnpm contracts:build`, `pnpm contracts:test` (needs `~/.cargo/bin` and stellar-cli on `PATH`; see [contracts/centrava-vault](../../contracts/centrava-vault/README.md)) |
 

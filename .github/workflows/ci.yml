@@ -38,6 +38,8 @@ jobs:
       - run: pnpm stellar:pack
       # The same for @centrava/sdk: installed as a customer would, run and type-checked. Publishes nothing.
       - run: pnpm sdk:pack
+      # Every link and #section in the documentation site built above must exist.
+      - run: pnpm docs:links
 
   contracts:
     name: Contracts (Rust)

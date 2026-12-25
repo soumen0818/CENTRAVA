@@ -66,10 +66,16 @@ function workspacePackages(): string[] {
   return dirs;
 }
 
-/** True when an SPDX expression is acceptable: every part of an AND, any branch of an OR. */
+/**
+ * True when an SPDX expression is acceptable: every part of an AND, any branch of an OR.
+ * SPDX licence identifiers match in any letter case (`apache-2.0` is `Apache-2.0`).
+ */
 function acceptable(expression: string, allowed: ReadonlySet<string>): boolean {
+  const names = new Set([...allowed].map((id) => id.toLowerCase()));
   const cleaned = expression.replace(/[()]/g, " ").trim();
-  return cleaned.split(/\s+OR\s+/).some((branch) => branch.split(/\s+AND\s+/).every((id) => allowed.has(id.trim())));
+  return cleaned
+    .split(/\s+OR\s+/)
+    .some((branch) => branch.split(/\s+AND\s+/).every((id) => names.has(id.trim().toLowerCase())));
 }
 
 for (const [file, firstWords] of Object.entries(LICENSE_FILES)) {
