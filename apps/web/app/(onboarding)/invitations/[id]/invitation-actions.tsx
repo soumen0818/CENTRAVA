@@ -37,7 +37,11 @@ export function InvitationActions({ invitationId, organizationSlug }: Props) {
         >
           Join organization
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={() => void answer("/organization/reject-invitation", "/")}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void answer("/organization/reject-invitation", "/dashboard")}
+        >
           Decline
         </Button>
       </div>

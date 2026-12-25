@@ -35,11 +35,23 @@ export function resolveTheme(preference: ThemePreference, systemPrefersDark: boo
  * when disabled); on any failure the CSS default (light) stays. It then keeps every page in step
  * with the operating system and with other tabs, also pages without a theme switcher.
  */
-export const themeInitScript = `(function(){var w=window,m;function a(){var p;try{p=localStorage.getItem(${JSON.stringify(
-  THEME_STORAGE_KEY,
-)})}catch(e){}if(p!=="light"&&p!=="dark")p=m&&m.matches?"dark":"light";var d=document.documentElement;d.setAttribute("data-theme",p);d.style.colorScheme=p}try{m=w.matchMedia&&w.matchMedia(${JSON.stringify(
-  DARK_SCHEME_QUERY,
-)});a();m&&m.addEventListener("change",a);w.addEventListener("storage",a)}catch(e){}})()`;
+export const themeInitScript = buildThemeInitScript("");
+
+/**
+ * The same script for an app where the saved choice counts only on some pages. Everywhere else, pages
+ * follow the operating system: they have no switcher, so a saved choice could not be undone there.
+ */
+export function themeInitScriptFor(choicePaths: RegExp): string {
+  return buildThemeInitScript(`if(!/${choicePaths.source}/.test(location.pathname))p=null;`);
+}
+
+function buildThemeInitScript(onlyOnChoicePaths: string): string {
+  return `(function(){var w=window,m;function a(){var p;try{p=localStorage.getItem(${JSON.stringify(
+    THEME_STORAGE_KEY,
+  )})}catch(e){}${onlyOnChoicePaths}if(p!=="light"&&p!=="dark")p=m&&m.matches?"dark":"light";var d=document.documentElement;d.setAttribute("data-theme",p);d.style.colorScheme=p}try{m=w.matchMedia&&w.matchMedia(${JSON.stringify(
+    DARK_SCHEME_QUERY,
+  )});a();m&&m.addEventListener("change",a);w.addEventListener("storage",a)}catch(e){}})()`;
+}
 
 /** Minimal browser surface used below; injectable for tests. */
 export interface ThemeEnvironment {

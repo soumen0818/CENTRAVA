@@ -20,7 +20,7 @@ async function signIn(answers: Response[]) {
     return answers.shift() ?? new Response(null, { status: 500 });
   });
   const user = userEvent.setup();
-  render(<SignInForm next="/" />);
+  render(<SignInForm next="/dashboard" />);
   await user.type(screen.getByLabelText("Email"), "owner@example.test");
   await user.type(screen.getByLabelText("Password"), CREDENTIAL);
   await user.click(screen.getByRole("button", { name: "Sign in" }));

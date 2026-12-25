@@ -29,11 +29,26 @@ describe("the sign-in redirect", () => {
 describe("which pages need a session", () => {
   // Next anchors matchers at both ends.
   const guarded = new RegExp(`^${config.matcher[0]}$`);
-  it.each(["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/api/v1/deposits", "/healthz"])(
-    "%s is open",
-    (path) => expect(guarded.test(path)).toBe(false),
-  );
-  it.each(["/", "/onboarding/organization", "/invitations/inv_1", "/acme/testnet/overview"])("%s is guarded", (path) =>
-    expect(guarded.test(path)).toBe(true),
-  );
+  it.each([
+    "/",
+    "/product",
+    "/developers",
+    "/security",
+    "/about",
+    "/sign-in",
+    "/sign-up",
+    "/forgot-password",
+    "/reset-password",
+    "/api/v1/deposits",
+    "/healthz",
+  ])("%s is open", (path) => expect(guarded.test(path)).toBe(false));
+  it.each([
+    "/dashboard",
+    "/onboarding/organization",
+    "/invitations/inv_1",
+    "/acme/testnet/overview",
+    "/about-us/testnet/overview",
+    "/product-co/testnet/overview",
+    "/sign-in-labs/testnet/overview",
+  ])("%s is guarded", (path) => expect(guarded.test(path)).toBe(true));
 });

@@ -2,6 +2,7 @@
 // protocol, not our problem documents, so its codes are translated to plain language here.
 import { API_PROXY_PATH } from "./api-client";
 import { ApiProblem } from "./api-problem";
+import { DASHBOARD_PATH } from "./navigation";
 
 export interface AuthResult {
   readonly ok: boolean;
@@ -70,13 +71,13 @@ export const PASSWORD_MAX_LENGTH = 128;
 
 /** `/sign-up?next=…`, leaving out the default. */
 export function withNext(path: string, next: string): string {
-  return next === "/" ? path : `${path}?next=${encodeURIComponent(next)}`;
+  return next === DASHBOARD_PATH ? path : `${path}?next=${encodeURIComponent(next)}`;
 }
 
 /** Where the link in a verification email lands: sign-in, which then continues to `next`. */
 export function verifiedCallbackUrl(origin: string, next: string): string {
   const url = new URL("/sign-in", origin);
   url.searchParams.set("verified", "1");
-  if (next !== "/") url.searchParams.set("next", next);
+  if (next !== DASHBOARD_PATH) url.searchParams.set("next", next);
   return url.toString();
 }

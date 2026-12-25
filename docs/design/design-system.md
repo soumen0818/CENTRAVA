@@ -130,7 +130,7 @@ Tailwind's default colour palette is removed, so only semantic utilities exist:
 | `shadow-popover` `shadow-modal` · `ease-standard` | elevation (none in dark) and motion |
 
 **Theme switching.** The preference (`light`, `dark`, `system`) is kept in `localStorage`
-(`centrava-theme`) per browser; storing it per user is not planned for the MVP. A tiny inline script in `<head>`
+(`centrava-theme`) per browser and counts only in the dashboard (`THEME_CHOICE_PATHS`; the website and sign-in follow the system); storing it per user is not planned for the MVP. A tiny inline script in `<head>`
 (`ThemeScript`) sets `data-theme` before the first paint, so there is no flash of the wrong theme;
 it accepts a CSP nonce. `ThemeSwitcher` is a Light / Dark / System radio group, three icons with names (arrow keys work),
 that follows the OS while on System and syncs across tabs.

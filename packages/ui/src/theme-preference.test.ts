@@ -9,6 +9,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemeEnvironment,
   themeInitScript,
+  themeInitScriptFor,
 } from "./theme-preference.js";
 
 function fakeEnv(options: { stored?: string | null; dark?: boolean; storage?: "ok" | "throws" | "missing" }) {
@@ -81,7 +82,11 @@ describe("apply / set / read", () => {
 });
 
 describe("themeInitScript (runs before first paint)", () => {
-  function run(options: { stored?: string | null; dark?: boolean; storageThrows?: boolean; noMatchMedia?: boolean }) {
+  function run(
+    options: { stored?: string | null; dark?: boolean; storageThrows?: boolean; noMatchMedia?: boolean },
+    script = themeInitScript,
+    pathname = "/",
+  ) {
     const attributes: Record<string, string> = {};
     const documentElement = {
       setAttribute: (n: string, v: string) => {
@@ -101,7 +106,7 @@ describe("themeInitScript (runs before first paint)", () => {
     };
     const system = { matches: !!options.dark, addEventListener };
     const window = options.noMatchMedia ? { addEventListener } : { addEventListener, matchMedia: () => system };
-    runInNewContext(themeInitScript, { window, document: { documentElement }, localStorage });
+    runInNewContext(script, { window, document: { documentElement }, localStorage, location: { pathname } });
     const now = () => ({ theme: attributes["data-theme"], colorScheme: documentElement.style.colorScheme });
     return { ...now(), now, system, listeners };
   }
@@ -128,6 +133,14 @@ describe("themeInitScript (runs before first paint)", () => {
     expect(page.now().theme).toBe("light");
     page.listeners["change"]?.();
     expect(page.now().theme).toBe("light");
+  });
+
+  it("uses the stored choice only on the pages that offer one", () => {
+    const script = themeInitScriptFor(/^\/app(\/|$)/);
+    expect(run({ stored: "dark" }, script, "/app/deposits").theme).toBe("dark");
+    expect(run({ stored: "dark" }, script, "/sign-in").theme).toBe("light");
+    expect(run({ stored: "light", dark: true }, script, "/").theme).toBe("dark");
+    expect(run({ storageThrows: true, dark: true }, script, "/app").theme).toBe("dark");
   });
 
   it("never throws, even without storage or matchMedia", () => {

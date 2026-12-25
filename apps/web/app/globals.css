@@ -1,2 +1,31 @@
 @import "tailwindcss";
 @import "@centrava/ui/theme.css";
+
+/*
+ * The matching board draws itself once: payment, line, ledger entry, row by row. The start state is only
+ * in the keyframes, so with reduced motion or without animation support everything is simply there.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .board-in {
+    animation: board-in 420ms var(--ease-standard) backwards;
+  }
+
+  .board-line {
+    transform-origin: left;
+    animation: board-line 320ms var(--ease-standard) backwards;
+  }
+}
+
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes board-line {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}

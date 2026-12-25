@@ -1,6 +1,8 @@
 // Server-side configuration of the dashboard. The web app holds no secrets (ADR-0015): only where
 // the API is. Read at request time, so one Docker image works in every deployment.
 
+export const REPOSITORY_URL = "https://github.com/soumen0818/CENTRAVA";
+
 const DEV_API_URL = "http://localhost:4000";
 
 /** The API's internal base URL (no trailing slash), e.g. `http://api:4000`. */
@@ -21,6 +23,21 @@ export function publicApiUrl(env: Record<string, string | undefined> = process.e
   const value = env["API_PUBLIC_URL"];
   if (value) return baseUrl("API_PUBLIC_URL", value);
   return env["NODE_ENV"] === "production" ? null : apiUrl(env);
+}
+
+/** A page of the documentation site, or the same documents on GitHub where no site is configured. */
+export function docsUrl(path = "", env: Record<string, string | undefined> = process.env): string {
+  const value = env["DOCS_URL"];
+  if (value) return `${baseUrl("DOCS_URL", value)}${path}`;
+  return env["NODE_ENV"] === "production"
+    ? `${REPOSITORY_URL}/tree/main/apps/docs/content/docs`
+    : `http://localhost:3001${path}`;
+}
+
+/** The dashboard's own public address, for links that need a full URL. Null when it is not configured. */
+export function siteUrl(env: Record<string, string | undefined> = process.env): string | null {
+  const value = env["APP_URL"];
+  return value ? baseUrl("APP_URL", value) : null;
 }
 
 function baseUrl(name: string, value: string): string {

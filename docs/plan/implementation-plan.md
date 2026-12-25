@@ -277,7 +277,7 @@ T05. FR-EXC-1: P5-T11, P8-T04, T05.
 | P9-T04 | Testnet helper in dashboard ("Send test deposit") | P7 | sends a real testnet transfer to a chosen address |
 | P9-T05 | Fresh-developer test: someone (or the agent with a clean environment) follows only public docs to a credited deposit; time it; fix friction | T01–T04 | < 15 minutes, friction log resolved |
 | P9-T06 ✅ | Redesign, asked for by the founder before going on: colours ("Petrol"), Geist, a logo, and better UX in the dashboard and the documentation site | P7, P8, T02 | every page checked in a browser in both themes and on a phone; WCAG AA tests pass; brand and design documents updated. **Done:** new tokens and logo in `packages/ui`; overview with a chart (`interval` on `GET /v1/deposit-totals`), comparison and work list; compact filters; sign-in with a brand panel; way back from every record |
-| P9-T07 | Landing page in the same design: what Centrava does, for whom, and an honest status (testnet, not audited) | T06 | loads fast, works on phones, WCAG AA, no claims we cannot prove |
+| P9-T07 ✅ | Public website in the same design: what Centrava does, for whom, and an honest status (testnet, not audited) | T06 | loads fast, works on phones, WCAG AA, no claims we cannot prove. **Done:** landing page, Product, Developers, Security and About with one header and footer; the dashboard's front door moved to `/dashboard` (ADR-0020); the theme choice counts only in the dashboard; sign-in pages with the logo at the form and a brand panel that explains the product. **Open, needs the founder:** contact address, privacy policy and terms before a public deployment |
 
 ---
 

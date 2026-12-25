@@ -24,6 +24,7 @@ export {
   type ThemeEnvironment,
   type ThemePreference,
   themeInitScript,
+  themeInitScriptFor,
 } from "./theme-preference.js";
 export {
   BUTTON_PAIRS,

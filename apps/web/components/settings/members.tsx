@@ -197,7 +197,7 @@ function MemberActions({ member, onlyOwner }: { member: Member; onlyOwner: boole
         recover={askToSignInAgain}
         onConfirm={async () => {
           await unwrap(removeMember({ client, path: { id: member.id } }));
-          if (self) window.location.assign("/");
+          if (self) window.location.assign("/dashboard");
           else await refresh("members");
         }}
       />

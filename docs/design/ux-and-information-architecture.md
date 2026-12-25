@@ -53,6 +53,8 @@
 ## 2. Sitemap and routes (`apps/web/app`)
 
 ```
+(site)/ · product · developers · security · about      (the public website, ADR-0020)
+dashboard                (to the first organization, or to creating one)
 (auth)/sign-in (with the two-factor step) · sign-up · forgot-password · reset-password
 (onboarding)/onboarding/organization · invitations/[id]
 (app)/[org]/[env]/
@@ -173,6 +175,19 @@ Outflows and Outflow detail. Differences from the table above, on purpose:
 - Date filters are whole UTC days, both ends included.
 - An unknown or malformed filter in a URL is ignored *and reported*, so a list never looks complete
   when it is not.
+
+**Website and sign-in (P9-T07):**
+
+- The website has one header (Product, Developers, Security, About, Documentation; sign in, create account) and
+  one footer on every page. Signed in, the header offers "Open dashboard" instead. Below 1024 px it is a drawer.
+- It opens with the *matching board*: payments on the network on one side, ledger entries on the other, meeting at
+  a line, down to a difference of zero. One payment has no known customer, because that happens. The board draws
+  itself once and stands still with reduced motion. The sign-in pages show the same board.
+- The logo on the sign-in pages heads the form, on the form's left edge, and leads to the website.
+- No theme switcher on the website, sign-in or setup pages: they follow the system. The choice made in the
+  dashboard counts only in the dashboard.
+- Text rules: say what works today, name the limits on the same page, no superlatives, no claims about audits,
+  customers or numbers that we cannot show. Pictures are real screens and say "example data".
 
 **Redesign (P9-T06):**
 

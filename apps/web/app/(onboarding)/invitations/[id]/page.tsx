@@ -29,7 +29,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ id:
           It has expired, was cancelled or already used, or was sent to another address. You are signed in as{" "}
           {user.email}. Ask the person who invited you for a new one.
         </p>
-        <Link href="/" className="text-info underline underline-offset-4 hover:no-underline">
+        <Link href="/dashboard" className="text-info underline underline-offset-4 hover:no-underline">
           Go to the dashboard
         </Link>
       </div>

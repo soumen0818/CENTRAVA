@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   poweredByHeader: false,
   reactStrictMode: true,
+  // Next's round "N" badge in development sits on top of the page and looks like a part of it.
+  devIndicators: false,
   // Tailwind CSS v4 (design tokens from @centrava/ui/theme.css).
   turbopack: {
     rules: {

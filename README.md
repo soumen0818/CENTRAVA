@@ -230,7 +230,7 @@ Full plan with task IDs and acceptance criteria: [implementation plan](docs/plan
 │   ├── api/               ← public REST API (NestJS), port 4000
 │   ├── indexer/           ← reads Stellar events, attributes deposits (NestJS), port 4100
 │   ├── worker/            ← background jobs: webhooks, reconciliation (NestJS), port 4200
-│   ├── web/               ← dashboard (Next.js), port 3000
+│   ├── web/               ← dashboard and public website (Next.js), port 3000
 │   └── docs/              ← documentation site (Next.js), port 3001
 ├── packages/
 │   ├── core/              ← shared foundations: environment validation, later IDs and money
@@ -285,7 +285,7 @@ pnpm dev              # all five apps in watch mode
 
 | What | Where |
 |---|---|
-| Dashboard (start at `/sign-up`) | http://localhost:3000 |
+| Website, and the dashboard behind it (start at `/sign-up`) | http://localhost:3000 |
 | Documentation site | http://localhost:3001 |
 | API reference (Scalar) | http://localhost:4000/v1/reference |
 | API health | http://localhost:4000/healthz |

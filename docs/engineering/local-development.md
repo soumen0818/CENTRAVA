@@ -29,7 +29,7 @@ Check that everything answers:
 curl localhost:4000/healthz     # {"status":"ok"}  api
 curl localhost:4100/healthz     # indexer
 curl localhost:4200/healthz     # worker
-open http://localhost:3000      # dashboard (sign-in page)
+open http://localhost:3000      # website; sign in for the dashboard
 open http://localhost:3001      # documentation site
 ```
 
@@ -51,7 +51,7 @@ seed is needed even if you do not use the demo organization, because it adds the
 | api metrics | 9464 | `/metrics` | Prometheus; internal only, never on the public port |
 | indexer | 4100 | `/healthz`, `/readyz`, `/metrics` | internal |
 | worker | 4200 | `/healthz`, `/readyz`, `/metrics` | internal |
-| web (dashboard) | 3000 | `/`, `/healthz` | Next.js |
+| web (website and dashboard) | 3000 | `/`, `/dashboard`, `/healthz` | Next.js |
 | docs (site) | 3001 | `/`, `/healthz` | Next.js |
 | PostgreSQL 18 | 5432 | | `POSTGRES_HOST_PORT` changes the host port |
 | Stellar RPC | 8000 | `/rpc`, `/friendbot` | private network, Protocol 30 |

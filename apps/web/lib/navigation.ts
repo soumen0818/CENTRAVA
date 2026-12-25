@@ -133,14 +133,23 @@ export function switchEnvironmentPath(pathname: string, target: EnvironmentName)
   return shellPath(decodeURIComponent(org), target, item?.path ?? "overview");
 }
 
+/** The dashboard's front door: the first organization, or creating one. `/` is the public website. */
+export const DASHBOARD_PATH = "/dashboard";
+
+/**
+ * Pages with a theme switcher: the dashboard and the component gallery. Everywhere else (the website,
+ * sign-in, setup of a new organization) the theme follows the system.
+ */
+export const THEME_CHOICE_PATHS = /^\/(?:[^/]+\/(?:testnet|mainnet)|dev)(?:\/|$)/;
+
 /** Where a sign-in may send the browser back to: same-origin paths only (no open redirect). */
 export function safeNextPath(value: string | null | undefined): string {
-  if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+  if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return DASHBOARD_PATH;
   try {
     const url = new URL(value, "https://dashboard.invalid");
-    if (url.origin !== "https://dashboard.invalid") return "/";
+    if (url.origin !== "https://dashboard.invalid") return DASHBOARD_PATH;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
-    return "/";
+    return DASHBOARD_PATH;
   }
 }

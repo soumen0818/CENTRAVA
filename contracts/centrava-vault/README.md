@@ -13,7 +13,7 @@ addresses, and lets the business move them out under explicit controls. Design:
 | **Status** | Done: contract and tests (P3-T07), reproducible build and deploy script (P3-T08) |
 | **Published Wasm SHA-256** | `9389174dc787fd2a0a0f88ec2f7795bb3a2488fc6c040474a80db61a2b6b2daf` ([centrava_vault.wasm.sha256](centrava_vault.wasm.sha256)) |
 | **Toolchain** | Rust 1.100.1 (pinned in `../rust-toolchain.toml`), `soroban-sdk = "=30.0.0"`, stellar-cli ≥ 30.0.1 |
-| **License** | pending ([ADR-0013](../../docs/decisions/0013-licensing.md), proposed Apache-2.0) |
+| **License** | [Apache-2.0](../LICENSE) ([ADR-0013](../../docs/decisions/0013-licensing.md)) |
 
 ## How it works
 

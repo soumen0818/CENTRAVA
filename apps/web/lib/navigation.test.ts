@@ -1,6 +1,24 @@
 import { PERMISSIONS } from "@centrava/schemas";
 import { describe, expect, it } from "vitest";
-import { findNavItem, NAV_GROUPS, safeNextPath, switchEnvironmentPath, visibleNav } from "./navigation.js";
+import {
+  findNavItem,
+  NAV_GROUPS,
+  safeNextPath,
+  switchEnvironmentPath,
+  THEME_CHOICE_PATHS,
+  visibleNav,
+} from "./navigation.js";
+
+describe("pages with a theme choice", () => {
+  it("are the dashboard and the gallery, not the website, sign-in or setup", () => {
+    for (const path of ["/acme/testnet/overview", "/acme/mainnet/deposits/dep_1", "/dev/ui"]) {
+      expect(THEME_CHOICE_PATHS.test(path)).toBe(true);
+    }
+    for (const path of ["/", "/product", "/sign-in", "/onboarding/organization", "/dashboard", "/developers"]) {
+      expect(THEME_CHOICE_PATHS.test(path)).toBe(false);
+    }
+  });
+});
 
 describe("navigation", () => {
   it("names only real permissions", () => {
@@ -45,7 +63,7 @@ describe("navigation", () => {
   it("only returns to same-origin paths after sign-in", () => {
     expect(safeNextPath("/acme/testnet/deposits?status=pending")).toBe("/acme/testnet/deposits?status=pending");
     for (const bad of [null, "", "https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)"]) {
-      expect(safeNextPath(bad)).toBe("/");
+      expect(safeNextPath(bad)).toBe("/dashboard");
     }
   });
 });

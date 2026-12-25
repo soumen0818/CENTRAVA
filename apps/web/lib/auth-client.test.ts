@@ -29,7 +29,7 @@ describe("auth client", () => {
   });
 
   it("carries the page to return to through sign-up and the verification email", () => {
-    expect(withNext("/sign-up", "/")).toBe("/sign-up");
+    expect(withNext("/sign-up", "/dashboard")).toBe("/sign-up");
     expect(withNext("/sign-up", "/invitations/inv_1?a=b")).toBe("/sign-up?next=%2Finvitations%2Finv_1%3Fa%3Db");
     expect(verifiedCallbackUrl("https://app.example.test", "/invitations/inv_1")).toBe(
       "https://app.example.test/sign-in?verified=1&next=%2Finvitations%2Finv_1",
