@@ -20,7 +20,8 @@
       "!packages/db/migrations/meta",
       "!packages/schemas/openapi.json",
       "!packages/sdk/src/generated",
-      "!spikes/**/fixtures"
+      "!spikes/**/fixtures",
+      "!infra/monitoring/grafana/dashboards"
     ]
   },
   "formatter": {

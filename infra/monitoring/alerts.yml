@@ -1,0 +1,226 @@
+# Every alert of Centrava, for Prometheus. The table in docs/operations/observability-and-runbooks.md §3
+# lists the same ones, and `pnpm monitoring:check` keeps the two equal. alerts.test.yml proves for each one
+# that it fires when it should, and stays quiet when it should not.
+#
+#   page     somebody must look now
+#   ticket   look within a working day
+#   once     something happened, and stays true until a person deals with it. The alert ends when the event
+#            leaves its time window, so no "Resolved" is sent: that would be wrong
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: |
+          min by (job) (up) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }} does not answer"
+          description: "Prometheus cannot read its metrics: the service is down, or restarting again and again. Without the indexer no deposit is booked, without the worker no webhook is sent."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-12-a-service-is-down
+      - alert: API5xxRate
+        expr: |
+          sum(rate(centrava_http_request_duration_seconds_count{status=~"5..", route!~"/healthz|/readyz"}[5m]))
+            / sum(rate(centrava_http_request_duration_seconds_count{route!~"/healthz|/readyz"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the API's answers are server errors"
+          description: "Customers' servers get errors. The API's log has each one with its request ID."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-13-api-errors-or-slowness
+      - alert: ApiSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(centrava_http_request_duration_seconds_bucket{route!~"/healthz|/readyz|/v1/deposit-addresses/:id/test-deposit"}[10m]))) > 2
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The API is slow: 95 % of requests within {{ $value | humanizeDuration }}"
+          description: "Usual is well below 0.3 s."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-13-api-errors-or-slowness
+      - alert: DBConnectionsSaturated
+        expr: |
+          centrava_db_pool_busy_connections / centrava_db_pool_max_connections > 0.85
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $labels.service }} uses nearly all its database connections (pool {{ $labels.pool }})"
+          description: "Requests start to wait for a connection."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-13-api-errors-or-slowness
+  - name: indexer
+    rules:
+      - alert: IndexerStreamHalted
+        expr: |
+          max by (network, stream, status) (centrava_stream_status{status=~"halted_.*"}) == 1
+        labels: { severity: page }
+        annotations:
+          summary: "The indexer stopped on purpose: {{ $labels.status }} ({{ $labels.network }})"
+          description: "It never skips payments, so it waits for a person. New deposits are not booked until then."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-01-indexer-stream-halted-retention-gap
+      - alert: IndexerLagHigh
+        expr: |
+          max by (network, stream) (centrava_indexer_lag_ledgers) > 60
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "The indexer is {{ $value }} ledgers behind (about 5 s each)"
+          description: "Deposits are booked late."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+      - alert: IndexerDependencyDown
+        expr: |
+          max by (network, dependency) (centrava_indexer_dependency_up) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "The indexer cannot reach the {{ $labels.dependency }}"
+          description: "Deposits wait. Nothing is lost while the outage is shorter than the RPC's history (about 7 days)."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+      - alert: RetentionHeadroomLow
+        expr: |
+          min by (network, stream) (centrava_indexer_retention_headroom_ledgers) < 17280
+        labels: { severity: page }
+        annotations:
+          summary: "Only {{ $value }} ledgers left before the RPC forgets what the indexer still has to read"
+          description: "About one day at 17,280. After that, payments are missing until they are read from another provider."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-01-indexer-stream-halted-retention-gap
+      - alert: IndexerNoProcessor
+        expr: |
+          sum by (network) (centrava_indexer_leases_held{lease="processor"}) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "No indexer is booking deposits ({{ $labels.network }})"
+          description: "Events are read but wait in the queue."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+      - alert: ProcessorBacklog
+        expr: |
+          max by (network) (centrava_processor_pending_events) > 1000
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} events wait to be booked"
+          description: "Normal for a while after an outage or when a busy vault is added; it must fall."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+      - alert: ProcessorFailures
+        expr: |
+          sum(increase(centrava_processor_events_total{result="failed"}[10m])) > 0
+        labels: { severity: ticket, once: "true" }
+        annotations:
+          summary: "An event could not be booked and was set aside"
+          description: "A payment may be missing from a customer's balance. The critical exception names it."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-14-an-event-could-not-be-booked
+      - alert: ReplayDivergence
+        expr: |
+          sum(increase(centrava_processor_replay_divergences_total[1h])) > 0
+        labels: { severity: ticket, once: "true" }
+        annotations:
+          summary: "A replay contradicts a recorded deposit or outflow"
+          description: "Nothing was changed. The exception shows both versions."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-14-an-event-could-not-be-booked
+      - alert: DepositsCreditedLate
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(centrava_deposit_credit_delay_seconds_bucket[10m]))) > 30
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Deposits are credited late: 95 % within {{ $value | humanizeDuration }} of their ledger"
+          description: "The target is 30 s; usual is about 3 s. Expected for a while after an outage."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+      - alert: RpcSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(centrava_rpc_request_duration_seconds_bucket[10m]))) > 5
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The Stellar RPC answers slowly: 95 % within {{ $value | humanizeDuration }}"
+          description: "Deposits may be booked late."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-02-indexer-lag-high-or-a-dependency-down
+  - name: reconciliation
+    rules:
+      - alert: ReconciliationDiscrepancy
+        expr: |
+          sum(increase(centrava_reconciliation_runs_total{result="discrepancy"}[10m])) > 0
+        labels: { severity: page, once: "true" }
+        annotations:
+          summary: "A vault's balance on the network differs from the ledger"
+          description: "The books are wrong or incomplete until this is explained."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-04-reconciliation-discrepancy
+      - alert: ReconciliationNotChecking
+        expr: |
+          sum(increase(centrava_reconciliation_runs_total{result=~"incomplete|failed"}[1h])) > 0
+            or sum(increase(centrava_reconciliation_errors_total[10m])) > 0
+        labels: { severity: ticket, once: "true" }
+        annotations:
+          summary: "A reconciliation could not compare anything"
+          description: "No difference was found, but nothing was checked either."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-04-reconciliation-discrepancy
+  - name: webhooks
+    rules:
+      - alert: WebhookFanOutStuck
+        expr: |
+          max(centrava_webhook_fanout_oldest_age_seconds) > 60
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Webhooks are not being created: the oldest event waits {{ $value | humanizeDuration }}"
+          description: "Customers' servers are not told about deposits. Nothing is lost."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-09-webhook-fan-out-stuck-or-failing
+      - alert: WebhookFanOutFailures
+        expr: |
+          sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0
+        labels: { severity: ticket, once: "true" }
+        annotations:
+          summary: "Creating webhook deliveries fails and is retried"
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-09-webhook-fan-out-stuck-or-failing
+      - alert: WebhookFailureRate
+        expr: |
+          sum(rate(centrava_webhook_delivery_attempts_total{result!="succeeded"}[15m]))
+            / sum(rate(centrava_webhook_delivery_attempts_total[15m])) > 0.5
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of webhook deliveries fail"
+          description: "Many receivers at once usually means the cause is on our side."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-10-webhook-deliveries-failing
+      - alert: WebhookDispatchFailures
+        expr: |
+          sum(increase(centrava_webhook_dispatch_claim_failures_total[10m]) + increase(centrava_webhook_delivery_record_failures_total[10m])) > 0
+        labels: { severity: ticket, once: "true" }
+        annotations:
+          summary: "The worker cannot take or record webhook deliveries"
+          description: "Deliveries repeat until this works again; receivers ignore repeats."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-10-webhook-deliveries-failing
+  - name: server
+    rules:
+      - alert: HousekeepingFailing
+        expr: |
+          sum by (job_name) (increase(centrava_housekeeping_runs_total{result="failed"}[2h])) > 0
+            unless sum by (job_name) (increase(centrava_housekeeping_runs_total{result="completed"}[3h])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "The clean-up job {{ $labels.job_name }} keeps failing"
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-11-housekeeping-jobs-failing
+      - alert: BackupMissing
+        expr: |
+          time() - centrava_backup_last_success_timestamp_seconds > 26 * 3600 or absent(centrava_backup_last_success_timestamp_seconds)
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "There is no database backup from the last 26 hours"
+          description: "If the disk is lost now, more than a day is lost with it."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-15-backup-missing-or-disk-full
+      - alert: DiskAlmostFull
+        expr: |
+          centrava_disk_free_bytes / centrava_disk_size_bytes < 0.10
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the server's disk is free"
+          description: "PostgreSQL stops when the disk is full, and with it everything else."
+          runbook: https://github.com/soumen0818/CENTRAVA/blob/main/docs/operations/observability-and-runbooks.md#rb-15-backup-missing-or-disk-full
+      - alert: Watchdog
+        expr: |
+          vector(1)
+        labels: { severity: heartbeat }
+        annotations:
+          summary: "Alerting works"
+          description: "Always on. Sent to ALERT_HEARTBEAT_URL, so that somebody outside notices when it stops."

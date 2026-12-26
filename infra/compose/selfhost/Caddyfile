@@ -20,6 +20,12 @@
 	reverse_proxy api:4000
 }
 
+# For Prometheus only: this port is not published, and the monitoring network has no way in from outside.
+http://:9180 {
+	root * /srv/metrics
+	file_server
+}
+
 # No redirect here: a program that sends its key without encryption should fail at once, not work
 # by accident and leak the key each time.
 http://{$API_DOMAIN} {

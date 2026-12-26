@@ -33,6 +33,8 @@ export interface DatabaseProcessorDeps {
   /** URL of the indexer role (centrava_system), for the lease and listener connections. */
   readonly databaseUrl: string;
   readonly onEvent: (event: ProcessorEvent) => void;
+  /** New deposits were credited: when their ledger closed. */
+  readonly onDeposits?: (ledgerClosedAt: Date) => void;
   /** Called for each replay request carried out (its events are processed next). */
   readonly onReplay?: (run: ReplayRun) => void;
   readonly overrides?: Partial<
@@ -56,7 +58,10 @@ export function createDatabaseProcessor(deps: DatabaseProcessorDeps): ProcessorL
       const key = { network, networkEpoch };
       // Requested replays first: their events join the queue and are processed in chain order.
       for (const run of await runPendingReplays(database, key, addressTopic)) deps.onReplay?.(run);
-      return processPendingEvents(database, key, stellarEventDecoder, { signal });
+      return processPendingEvents(database, key, stellarEventDecoder, {
+        signal,
+        ...(deps.onDeposits === undefined ? {} : { onDeposits: deps.onDeposits }),
+      });
     },
     listen: (onNotify, onClosed) =>
       NotificationListener.connect({

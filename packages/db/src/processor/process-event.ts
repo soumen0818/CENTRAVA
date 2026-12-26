@@ -110,6 +110,8 @@ export interface ProcessorKey {
 export interface ProcessOptions {
   /** A failing event is retried this many times in all before it is marked failed. Default 5. */
   readonly maxAttempts?: number;
+  /** Called after an event that made new deposits is committed, with the time its ledger closed. */
+  readonly onDeposits?: (ledgerClosedAt: Date) => void;
 }
 
 export type ProcessResult =
@@ -198,7 +200,7 @@ export async function processNextEvent(
 ): Promise<ProcessResult> {
   let claimed: EventRow | undefined;
   try {
-    return await database.systemTx(async (tx) => {
+    const result = await database.systemTx(async (tx): Promise<ProcessResult> => {
       const [row] = await tx
         .select()
         .from(chainEvents)
@@ -217,6 +219,10 @@ export async function processNextEvent(
       claimed = row;
       return processClaimed(tx, row, decoder);
     });
+    if (result.status === "processed" && result.deposits > 0 && claimed !== undefined) {
+      options.onDeposits?.((claimed as EventRow).ledgerClosedAt);
+    }
+    return result;
   } catch (error) {
     if (claimed === undefined || isTransient(error)) throw error;
     return recordFailure(database, claimed, error, decoder, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);

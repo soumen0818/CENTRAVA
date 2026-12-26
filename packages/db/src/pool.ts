@@ -13,6 +13,20 @@ export interface PoolOptions {
   onPoolError?: (error: Error) => void;
 }
 
+/** How a pool is doing now, for metrics. */
+export interface PoolStats {
+  readonly max: number;
+  /** Open connections: busy and idle. */
+  readonly total: number;
+  readonly idle: number;
+  /** Callers waiting for a connection. */
+  readonly waiting: number;
+}
+
+export function poolStats(pool: pg.Pool): PoolStats {
+  return { max: pool.options.max, total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount };
+}
+
 const DEFAULTS = {
   max: 10,
   statementTimeoutMs: 30_000,

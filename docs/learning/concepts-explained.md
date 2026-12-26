@@ -1065,6 +1065,14 @@ gives a chart whose first bar is half a day, which looks like a bad day although
 **In our code:** `barStarts` in `apps/web/lib/deposit-chart.ts`; the API adds up with `interval=day` in PostgreSQL, so
 that thousands of deposits need not travel to the browser.
 
+### An alarm must be tested like code
+**What:** an alert is a small program: "if the indexer is more than 60 ledgers behind for 5 minutes, write to me".
+**What can go wrong:** if it asks for a number that nobody measures, it never fires, and that looks exactly like "all is
+well". One of our alerts had such a mistake for weeks: Prometheus had silently renamed a label.
+**What we do:** each alert has a test with invented numbers, and every night a real server stops its indexer and must
+receive the message. On the dashboards "no data" is grey, never green, for the same reason.
+**In our code:** `infra/monitoring/alerts.test.yml`, `scripts/check-monitoring.ts`.
+
 ### A backup is only real after a restore
 **What:** a backup is a copy of the data. Whether it works is known only when somebody has restored it.
 **What our test found:** the safety copy made before a restore could get the same file name as the backup being

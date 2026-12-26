@@ -86,7 +86,7 @@ accounts cannot be disabled or deleted yet) · 9.2.3, 9.2.4 (one service issues 
 | 4.1.3 | The proxy in front **replaces** `X-Forwarded-For`; `TRUST_PROXY` lists only our own servers. Prepared and tested with Caddy (P10-T06) |
 | 4.2.1 | One maintained proxy in front that rejects ambiguous requests (request smuggling) |
 | 13.3.1 | Secrets in the host's secret store, not in files next to the code |
-| 16.4.2, 16.4.3 | Logs copied to a second place that the application cannot change |
+| 16.4.2, 16.4.3 | Logs copied to a second place that the application cannot change. Not part of P10-T05: it needs the host |
 | 15.1.2 | A list of all components (SBOM) with each release |
 
 **Accepted for the testnet**, to look at again before mainnet:

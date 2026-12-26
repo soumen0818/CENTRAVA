@@ -620,6 +620,8 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     const metrics = await (await fetch(`${indexerUrl}/metrics`)).text();
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="attributed"[^}]*\} 2\b/);
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="unmatched"[^}]*\} 2\b/);
+    // Each of the four was credited, and its delay measured.
+    expect(metrics).toMatch(/centrava_deposit_credit_delay_seconds_count\{[^}]*\} 4\b/);
     expect(metrics).toMatch(/centrava_indexer_leases_held\{[^}]*lease="processor"[^}]*\} 1\b/);
     expect((await fetch(`${indexerUrl}/readyz`)).status).toBe(200);
 

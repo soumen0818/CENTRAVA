@@ -1,6 +1,6 @@
 # Observability and Runbooks
 
-> **Status:** Proposed · **Related:** indexer-and-processing §8 (metrics), spec §16.1.6
+> **Status:** built (P10-T05) except traces, errors and uptime checks · **Related:** indexer-and-processing §8 (metrics), spec §16.1.6
 
 ## 1. Signals
 
@@ -10,7 +10,7 @@
 | Metrics | prom-client → `/metrics` (internal port) → Prometheus-compatible backend | names `centrava_*`, low-cardinality labels (never `org_id` on high-volume metrics) |
 | Traces | OpenTelemetry → OTLP collector (optional) | `traceparent` propagated api → db; indexer spans per batch |
 | Errors | Sentry (optional) | scrubbed, sampled |
-| Uptime | external HTTP checks on `/readyz` + public status page (Beta) | |
+| Uptime | `ALERT_HEARTBEAT_URL` (a dead man's switch); external HTTP checks on `/readyz` + public status page (Beta) | |
 
 **Log levels:** `error` = needs human attention; `warn` = degraded but self-healing; `info` =
 lifecycle and business events (deposit credited: IDs only, never secrets or full payloads);
@@ -25,7 +25,7 @@ lifecycle and business events (deposit credited: IDs only, never secrets or full
 |---|---|
 | API availability (non-5xx) | 99.5 % monthly |
 | Ingest freshness: lag < 60 ledgers | 99 % of minutes |
-| Deposit credited within 30 s of ledger close | 99 % |
+| Deposit credited within 30 s of ledger close (`centrava_deposit_credit_delay_seconds`) | 99 % |
 | Webhook first attempt within 10 s of credit | 99 % |
 | Reconciliation runs with `matched` (no real discrepancy) | 100 % |
 
@@ -50,12 +50,30 @@ We do **not** publish these as an SLA (spec §16.4).
 | WebhookFanOutFailures | `sum(increase(centrava_webhook_fanout_failures_total[10m])) > 0` (RB-09) | ticket |
 | WebhookFailureRate | `sum(rate(centrava_webhook_delivery_attempts_total{result!="succeeded"}[15m])) / sum(rate(centrava_webhook_delivery_attempts_total[15m])) > 0.5` for 15 min (all organizations together: one broken receiver alone rarely trips it; RB-10) | ticket |
 | WebhookDispatchFailures | `sum(increase(centrava_webhook_dispatch_claim_failures_total[10m]) + increase(centrava_webhook_delivery_record_failures_total[10m])) > 0` (the worker cannot claim or record deliveries; RB-10) | ticket |
-| HousekeepingFailing | `sum by (job) (increase(centrava_housekeeping_runs_total{result="failed"}[2h])) > 0` and no `completed` run of that job in 3 h (RB-11) | ticket |
-| API5xxRate | > 2 % for 5 min | page |
-| DBConnectionsSaturated | > 85 % of pool for 10 min | ticket |
-| BackupMissing | no successful backup in 26 h | page |
+| HousekeepingFailing | `sum by (job_name) (increase(centrava_housekeeping_runs_total{result="failed"}[2h])) > 0` and no `completed` run of that job in 3 h (RB-11) | ticket |
+| API5xxRate | > 2 % of the answers for 5 min, without health checks (RB-13) | page |
+| DBConnectionsSaturated | `centrava_db_pool_busy_connections / centrava_db_pool_max_connections > 0.85` for 10 min (RB-13) | ticket |
+| ServiceDown | `min by (job) (up) == 0` for 2 min: Prometheus cannot read the service (RB-12) | page |
+| ApiSlow | p95 of `centrava_http_request_duration_seconds` > 2 s for 10 min, without health checks and test deposits (RB-13) | ticket |
+| DepositsCreditedLate | p95 of `centrava_deposit_credit_delay_seconds` > 30 s for 10 min (RB-02) | ticket |
+| DiskAlmostFull | `centrava_disk_free_bytes / centrava_disk_size_bytes < 0.10` for 10 min (RB-15) | page |
+| BackupMissing | `centrava_backup_last_success_timestamp_seconds` older than 26 h, or absent (RB-15) | page |
+| Watchdog | always on; sent to `ALERT_HEARTBEAT_URL`, whose silence means that alerting itself is down | heartbeat |
 
-Every alert links to its runbook section below.
+The rules are [`infra/monitoring/alerts.yml`](../../infra/monitoring/alerts.yml), and `alerts.test.yml` proves for each
+that it fires when it should. `pnpm monitoring:check` (CI) fails when an alert uses a metric that nothing
+measures, when this table and the rules differ, or when a runbook is missing. Every alert links to its
+runbook section below.
+
+**Where they go.** The self-hosted setup runs Prometheus, Alertmanager and Grafana. `page` is sent within
+30 seconds and repeated every 4 hours, `ticket` after 5 minutes and once a day, by email (`ALERT_EMAIL_TO`)
+or webhook. When the cause is known, its consequences are not sent: with the indexer down, there is no
+second message about lag. Alerts about something that happened (`once`, such as a discrepancy) are never
+followed by "Resolved", because only a person can resolve them.
+
+**Dashboards** (Grafana, folder Centrava): Overview, Indexer and processor, Webhooks and reconciliation, API and
+database. They are made by [`scripts/monitoring-dashboards.ts`](../../scripts/monitoring-dashboards.ts)
+(`pnpm monitoring:dashboards`), not in the browser. "No data" is grey, never green.
 
 ## 4. Runbooks
 
@@ -164,6 +182,29 @@ overlap is only kept longer, and the auto-disable sweep only stops pausing broke
 cause (usually database reachability or permissions); the next scheduled run catches up, since each
 job does whatever is due. pg-boss's own state is in the `pgboss` schema (`pgboss.job`,
 `pgboss.schedule`).
+
+### RB-12 A service is down
+`ServiceDown` names it. `scripts/selfhost.sh status` shows its state, `scripts/selfhost.sh compose logs --tail 50
+<service>` why. A service that refuses its settings says which one is wrong and starts again and again. All of
+them down at once: the server or Docker. Nothing is lost: events wait on the network and webhooks in the
+database. `server` means that the backup container or Caddy does not write or show its file (RB-15).
+
+### RB-13 API errors or slowness
+Find the requests in the API's log (`"statusCode":5`), each with its error and request ID. Many at once
+usually have one cause: the database (`/readyz`, `DBConnectionsSaturated`), or the last update (go back to
+the version before it). The dashboard "API and database" shows which route is slow. All connections in use:
+look for a query that runs long (`pg_stat_activity`) before raising the pool's size.
+
+### RB-14 An event could not be booked
+The critical exception (`posting_failed` or `decode_failed`) in the platform organization names the event,
+and the affected business has its own. The error is in the exception and in the indexer's log. It was tried
+5 times, so waiting does not help: fix the cause, then replay the ledger (`pnpm db:replay`), which books it
+once. `replay_divergence`: nothing was changed; compare the two versions in the exception with the network.
+
+### RB-15 Backup missing or disk full
+`scripts/selfhost.sh compose logs backup` says why. Often it is the disk: look with `df -h`, remove unused Docker
+images (`docker image prune`), then old copies you have stored elsewhere. Never delete files inside PostgreSQL's
+volume. Make a backup at once (`scripts/selfhost.sh backup`) and copy it away.
 
 ## 5. Incident process (lightweight)
 

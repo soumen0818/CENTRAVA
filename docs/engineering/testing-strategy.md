@@ -18,7 +18,8 @@
 | **Browser e2e** | Playwright + axe | critical user flows, accessibility, both themes | every PR (all of it) |
 | **Testnet smoke** | scripted | deploy vault → transfer → webhook | planned with P10-T04; before release |
 | **Reliability** | fault-injection harness (`pnpm test:reliability`) | spec §17.5 scenarios (§2.5) | nightly |
-| **Self-hosting** | `scripts/check-selfhost.sh` | install by the guide, use, back up, restore, restart, on clean amd64 and arm64 machines | nightly |
+| **Self-hosting** | `scripts/check-selfhost.sh` | install by the guide, use, back up, restore, restart, on clean amd64 and arm64 machines; stop the indexer and receive the alarm | nightly |
+| **Monitoring** | `pnpm monitoring:check` | every alert fires when it should and stays quiet when all is well (promtool); its metrics, runbook and documentation exist | every push |
 | **Performance** | `pnpm test:performance` | deposit and API latency on a large database (§2.6) | nightly |
 
 Coverage targets: `packages/ledger`, `packages/stellar` ≥ 95 % lines and branches; apps ≥ 80 %.

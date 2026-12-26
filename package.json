@@ -41,6 +41,8 @@
     "stellar:deploy-vault": "turbo run build --filter=@centrava/stellar --output-logs=errors-only && pnpm --filter @centrava/stellar deploy-vault",
     "test:reliability": "turbo run build --filter=@centrava/indexer... --output-logs=errors-only && pnpm --filter @centrava/indexer test:reliability",
     "test:performance": "turbo run build --filter=@centrava/indexer... --filter=@centrava/api... --output-logs=errors-only && pnpm --filter @centrava/api --filter @centrava/indexer --workspace-concurrency=1 test:performance",
+    "monitoring:check": "node scripts/check-monitoring.ts",
+    "monitoring:dashboards": "node scripts/monitoring-dashboards.ts",
     "test:chain": "scripts/contracts.sh build && turbo run build --filter=@centrava/stellar --filter=@centrava/indexer --filter=@centrava/worker --output-logs=errors-only && pnpm --filter @centrava/stellar test:chain && pnpm --filter @centrava/indexer test:chain",
     "test:e2e": "scripts/contracts.sh build && turbo run build --filter=@centrava/web --filter=@centrava/docs --filter=@centrava/api --filter=@centrava/indexer --filter=@centrava/worker --filter=@centrava/stellar --filter=@centrava/sdk --output-logs=errors-only && pnpm --filter @centrava/web test:e2e",
     "stellar:pack": "pnpm --filter @centrava/stellar pack:publish",

@@ -13,7 +13,7 @@ import {
   type OnApplicationShutdown,
 } from "@nestjs/common";
 import type { WorkerEnv } from "../config/env.js";
-import { Housekeeping } from "./housekeeping-jobs.js";
+import { HOUSEKEEPING_JOBS, Housekeeping } from "./housekeeping-jobs.js";
 
 const HOUSEKEEPING = Symbol("HOUSEKEEPING");
 const HOUSEKEEPING_DATABASE = Symbol("HOUSEKEEPING_DATABASE");
@@ -40,23 +40,28 @@ function createHousekeeping(env: WorkerEnv, database: SystemDatabase, registry: 
   const runs = new Counter({
     name: `${METRIC_PREFIX}housekeeping_runs_total`,
     help: "Housekeeping job runs, by job and result (failed runs are retried).",
-    labelNames: ["job", "result"],
+    // Not `job`: Prometheus keeps that name for itself and would rename ours.
+    labelNames: ["job_name", "result"],
     registers: [registry],
   });
   const changed = new Counter({
     name: `${METRIC_PREFIX}housekeeping_rows_total`,
     help: "Rows changed by housekeeping jobs (deleted, cleared or disabled), by job.",
-    labelNames: ["job"],
+    labelNames: ["job_name"],
     registers: [registry],
   });
+  // Counters start at 0, so that increase() sees the first failure too.
+  for (const { name } of HOUSEKEEPING_JOBS) {
+    for (const result of ["completed", "failed"]) runs.inc({ job_name: name, result }, 0);
+  }
   return new Housekeeping({
     connectionString: env.DATABASE_URL_SYSTEM,
     database,
     onEvent: (event) => {
       switch (event.type) {
         case "completed":
-          runs.inc({ job: event.job, result: "completed" });
-          changed.inc({ job: event.job }, event.changed);
+          runs.inc({ job_name: event.job, result: "completed" });
+          changed.inc({ job_name: event.job }, event.changed);
           logger.log({
             msg: "housekeeping job done",
             job: event.job,
@@ -65,7 +70,7 @@ function createHousekeeping(env: WorkerEnv, database: SystemDatabase, registry: 
           });
           break;
         case "failed":
-          runs.inc({ job: event.job, result: "failed" });
+          runs.inc({ job_name: event.job, result: "failed" });
           logger.error({ msg: "housekeeping job failed; it will be retried", job: event.job, err: event.error });
           break;
         case "error":

@@ -28,6 +28,7 @@ export class IndexerMetrics {
   readonly #events: Counter;
   readonly #deposits: Counter;
   readonly #divergences: Counter;
+  readonly #creditDelay: Histogram;
   readonly #rpcDuration: Histogram;
   readonly #dependencyUp: Gauge;
   #leaseSource: LeaseSource | undefined;
@@ -104,6 +105,12 @@ export class IndexerMetrics {
       labelNames: ["network"],
       registers,
     });
+    this.#creditDelay = new Histogram({
+      name: name("deposit_credit_delay_seconds"),
+      help: "From the close of a payment's ledger until its deposit is credited (also after an outage or a replay).",
+      buckets: [1, 2, 3, 5, 10, 20, 30, 60, 300, 3600],
+      registers,
+    });
     this.#rpcDuration = new Histogram({
       name: name("rpc_request_duration_seconds"),
       help: "Stellar RPC calls made by the indexer, including retries and fallbacks.",
@@ -170,6 +177,11 @@ export class IndexerMetrics {
     this.#deposits.inc({ network, attribution: "attributed" }, result.booked.attributedDeposits);
     this.#deposits.inc({ network, attribution: "unmatched" }, result.booked.unmatchedDeposits);
     this.#divergences.inc({ network }, result.booked.divergences);
+  }
+
+  /** A deposit whose ledger closed then was credited now. */
+  recordCredit(ledgerClosedAt: Date, now = Date.now()): void {
+    this.#creditDelay.observe(Math.max(0, now - ledgerClosedAt.getTime()) / 1_000);
   }
 
   /** An event failed and will be tried again (not yet counted against it as `failed`). */

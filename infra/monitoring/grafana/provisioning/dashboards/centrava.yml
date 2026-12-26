@@ -1,0 +1,8 @@
+# The files are made by scripts/monitoring-dashboards.ts. Changes in the browser are not kept.
+apiVersion: 1
+providers:
+  - name: Centrava
+    folder: Centrava
+    type: file
+    allowUiUpdates: false
+    options: { path: /etc/grafana/dashboards }

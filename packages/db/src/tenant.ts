@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DomainError } from "@centrava/core";
 import { sql } from "drizzle-orm";
 import type { PgTransactionConfig } from "drizzle-orm/pg-core";
-import { createPool, type PoolOptions } from "./pool.js";
+import { createPool, type PoolOptions, type PoolStats, poolStats } from "./pool.js";
 import { type Database, pooledDatabase } from "./pooled-database.js";
 import * as schema from "./schema/index.js";
 
@@ -62,6 +62,8 @@ export interface AppDatabase {
   afterCommit(fn: () => Promise<void>): Promise<void>;
   /** Readiness check (`SELECT 1`); touches no tenant data. */
   ping(): Promise<void>;
+  /** How busy the connection pool is now. */
+  poolStats(): PoolStats;
   close(): Promise<void>;
 }
 
@@ -155,6 +157,7 @@ export function createAppDatabase(options: PoolOptions): AppDatabase {
     async ping() {
       await pool.query("select 1");
     },
+    poolStats: () => poolStats(pool),
     close: () => pool.end(),
   };
 }
@@ -164,6 +167,8 @@ export interface SystemDatabase {
   /** Runs `fn` in one transaction, for processing that spans all tenants (chain events, jobs). */
   systemTx<T>(fn: (tx: Tx) => Promise<T>, config?: PgTransactionConfig): Promise<T>;
   ping(): Promise<void>;
+  /** How busy the connection pool is now. */
+  poolStats(): PoolStats;
   close(): Promise<void>;
 }
 
@@ -175,6 +180,7 @@ export function createSystemDatabase(options: PoolOptions): SystemDatabase {
     async ping() {
       await pool.query("select 1");
     },
+    poolStats: () => poolStats(pool),
     close: () => pool.end(),
   };
 }

@@ -9,12 +9,12 @@ description: Run Centrava on your own server with Docker, for the Stellar testne
 </Callout>
 
 One script starts everything on one server: the website and dashboard, the API, the indexer, the worker, the
-documentation, PostgreSQL, HTTPS certificates and a daily backup.
+documentation, PostgreSQL, HTTPS certificates, a daily backup, and monitoring that writes to you when something is wrong.
 
 ## What you need
 
 - A Linux server, Intel/AMD or Arm, with 2 processors, 4 GB of memory and 20 GB of free disk. Building needs more than
-  running: a running Centrava uses about 500 MB.
+  running: a running Centrava uses about 1 GB, monitoring included.
 - [Docker](https://docs.docker.com/engine/install/) with Compose, and `git`, `curl` and `openssl`.
 - Two names that lead to the server, for example `centrava.example.com` and `api.centrava.example.com`.
 - Ports 80 and 443 open. Nothing else has to be, except your own SSH.
@@ -26,7 +26,8 @@ No server yet? [Try it on your own computer](#try-it-on-your-own-computer) first
 
 ```bash
 git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
-scripts/selfhost.sh init --domain centrava.example.com --api-domain api.centrava.example.com
+scripts/selfhost.sh init --domain centrava.example.com --api-domain api.centrava.example.com \
+  --alert-email you@example.com
 ```
 
 This writes `infra/compose/selfhost/selfhost.env` with new random passwords and keys. Open it and set `SMTP_URL`, for
@@ -53,6 +54,30 @@ The first time takes some minutes: it builds the images, creates the database an
 | `scripts/selfhost.sh down` | Stops everything. Data stays. `up` starts it again |
 
 After a restart of the server, everything starts by itself.
+
+## Monitoring
+
+When something needs you, an email comes to `ALERT_EMAIL_TO`: a part is down, the indexer cannot reach the network,
+a vault's balance differs from the ledger, the backup is missing, the disk is almost full, and so on. Each names what to do.
+Check once that the emails arrive:
+
+```bash
+scripts/selfhost.sh test-alert
+```
+
+One thing no server can report is that it is down itself. For that, create a check at a "dead man's switch" service (for
+example [healthchecks.io](https://healthchecks.io)) and set its address as `ALERT_HEARTBEAT_URL`. Centrava calls it
+every 5 minutes, and that service writes to you when the calls stop.
+
+The dashboards show deposits, delays, webhooks and errors. For safety they answer only on the server itself. From your
+computer, open a tunnel, then [http://localhost:3300](http://localhost:3300):
+
+```bash
+ssh -L 3300:127.0.0.1:3300 you@centrava.example.com
+```
+
+The user is `admin`, the password is `GRAFANA_PASSWORD` in `selfhost.env`. To save memory you can switch monitoring
+off: leave `COMPOSE_PROFILES` empty.
 
 ## Backups
 
@@ -96,7 +121,7 @@ and share one limit.
 
 ## How it is protected
 
-- Only Caddy can be reached, on ports 80 and 443. The database has no connection to the internet.
+- Only Caddy can be reached, on ports 80 and 443; the dashboards only from the server itself. The database has no connection to the internet.
 - Each part gets only the passwords it needs, does not run as administrator and cannot change its own files.
 - The API answers only over HTTPS. It refuses `http://` rather than redirect, so that a key is never sent
   unencrypted without anybody noticing.

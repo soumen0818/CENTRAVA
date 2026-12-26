@@ -40,6 +40,8 @@ jobs:
       - run: pnpm sdk:pack
       # Every link and #section in the documentation site built above must exist.
       - run: pnpm docs:links
+      - name: Alert rules, their tests, and dashboards
+        run: pnpm monitoring:check
 
   contracts:
     name: Contracts (Rust)

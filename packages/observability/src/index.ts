@@ -9,6 +9,7 @@ export {
   type Registry,
   startMetricsServer,
 } from "./metrics.js";
+export { type PoolStats, registerPoolMetrics } from "./pool-metrics.js";
 export {
   CLIENT_REQUEST_ID_HEADER,
   clientRequestId,

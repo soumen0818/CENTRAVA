@@ -126,7 +126,12 @@ One server with Docker Compose (P10-T06). The guide for whoever runs it is
 | [`scripts/check-selfhost.sh`](../../scripts/check-selfhost.sh) | installs it, uses it, loses data and restores it. Every night on clean amd64 and arm64 machines |
 
 - **Networks.** `edge` (Caddy, web, docs, api), `data` (PostgreSQL and its users, no route to the
-  internet), `outside` (calls to the RPC, mail and webhooks). Only Caddy publishes ports.
+  internet), `monitoring` (Prometheus and what it reads, no route either), `outside` (calls to the RPC,
+  mail and webhooks). Only Caddy publishes ports; Grafana answers on 127.0.0.1 only.
+- **Monitoring** (P10-T05) is the profile `monitoring`, on by default: Prometheus, Alertmanager and
+  Grafana with the files in [`infra/monitoring`](../../infra/monitoring); see
+  [observability §3](observability-and-runbooks.md#3-alerts). The backup container writes the age of the
+  last backup and the free disk space to a file, which Caddy shows to Prometheus on an unpublished port.
 - **Client addresses.** Caddy trusts no proxy, so it replaces `X-Forwarded-For`; `web` passes it on, and
   the API trusts private addresses only, which are Caddy and `web`.
 - **Unencrypted inside.** Traffic between the containers stays on this one machine (ASVS 12.3, accepted

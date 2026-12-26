@@ -1,0 +1,436 @@
+# `pnpm monitoring:check` runs these with promtool. The first test is a healthy hour with every metric: nothing
+# but the Watchdog may fire. Each of the others changes one thing, at one point per minute, and names exactly
+# the alerts that must be firing then.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: healthy
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api"}', values: "1+0x90" }
+      - { series: 'up{job="indexer"}', values: "1+0x90" }
+      - { series: 'up{job="worker"}', values: "1+0x90" }
+      - { series: 'up{job="server"}', values: "1+0x90" }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/v1/deposits",status="200"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/readyz",status="503"}',
+          values: "0+50x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="0.1"}',
+          values: "0+99x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="5"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="+Inf"}',
+          values: "0+100x90",
+        }
+      - { series: 'centrava_db_pool_busy_connections{service="api",pool="app"}', values: "2+0x90" }
+      - { series: 'centrava_db_pool_max_connections{service="api",pool="app"}', values: "10+0x90" }
+      - { series: 'centrava_stream_status{network="stellar:testnet",stream="0",status="live"}', values: "1+0x90" }
+      - { series: 'centrava_stream_status{network="stellar:testnet",stream="0",status="halted_gap"}', values: "0+0x90" }
+      - { series: 'centrava_indexer_lag_ledgers{network="stellar:testnet",stream="0"}', values: "2+0x90" }
+      - { series: 'centrava_indexer_dependency_up{network="stellar:testnet",dependency="rpc"}', values: "1+0x90" }
+      - { series: 'centrava_indexer_dependency_up{network="stellar:testnet",dependency="database"}', values: "1+0x90" }
+      - {
+          series: 'centrava_indexer_retention_headroom_ledgers{network="stellar:testnet",stream="0"}',
+          values: "120000+0x90",
+        }
+      - {
+          series: 'centrava_indexer_leases_held{instance="a",network="stellar:testnet",lease="processor"}',
+          values: "1+0x90",
+        }
+      - {
+          series: 'centrava_indexer_leases_held{instance="b",network="stellar:testnet",lease="processor"}',
+          values: "0+0x90",
+        }
+      - { series: 'centrava_processor_pending_events{network="stellar:testnet"}', values: "3+0x90" }
+      - { series: 'centrava_processor_events_total{result="processed"}', values: "0+30x90" }
+      - { series: 'centrava_processor_events_total{result="failed"}', values: "0+0x90" }
+      - { series: 'centrava_processor_replay_divergences_total{network="stellar:testnet"}', values: "0+0x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="3"}', values: "0+30x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="60"}', values: "0+30x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="+Inf"}', values: "0+30x90" }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="0.5"}',
+          values: "0+30x90",
+        }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="10"}',
+          values: "0+30x90",
+        }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="+Inf"}',
+          values: "0+30x90",
+        }
+      - { series: 'centrava_reconciliation_runs_total{result="matched"}', values: "0+1x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="discrepancy"}', values: "0+0x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="failed"}', values: "0+0x90" }
+      - { series: "centrava_reconciliation_errors_total", values: "0+0x90" }
+      - { series: "centrava_webhook_fanout_oldest_age_seconds", values: "1+0x90" }
+      - { series: "centrava_webhook_fanout_failures_total", values: "0+0x90" }
+      - { series: 'centrava_webhook_delivery_attempts_total{result="succeeded"}', values: "0+30x90" }
+      - { series: 'centrava_webhook_delivery_attempts_total{result="retrying"}', values: "0+5x90" }
+      - { series: "centrava_webhook_dispatch_claim_failures_total", values: "0+0x90" }
+      - { series: "centrava_webhook_delivery_record_failures_total", values: "0+0x90" }
+      - { series: 'centrava_housekeeping_runs_total{job_name="idempotency",result="completed"}', values: "0+1x90" }
+      - { series: 'centrava_housekeeping_runs_total{job_name="idempotency",result="failed"}', values: "0 1+0x89" }
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: "centrava_disk_free_bytes", values: "50+0x90" }
+      - { series: "centrava_disk_size_bytes", values: "100+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 90m
+        exp_samples:
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ServiceDown
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'up{job="api"}', values: "1+0x90" }
+      - { series: 'up{job="indexer"}', values: "1 0+0x90" }
+      - { series: 'up{job="worker"}', values: "1+0x90" }
+      - { series: 'up{job="server"}', values: "1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples:
+          - { labels: '{alertname="ServiceDown"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: API5xxRate
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/v1/deposits",status="200"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/readyz",status="503"}',
+          values: "0+50x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="0.1"}',
+          values: "0+99x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="5"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="+Inf"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/v1/deposits",status="500"}',
+          values: "0+5x90",
+        }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="API5xxRate"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ApiSlow
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/v1/deposits",status="200"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_count{service="api",method="GET",route="/readyz",status="503"}',
+          values: "0+50x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="0.1"}',
+          values: "0+50x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="5"}',
+          values: "0+100x90",
+        }
+      - {
+          series: 'centrava_http_request_duration_seconds_bucket{service="api",method="GET",route="/v1/deposits",status="200",le="+Inf"}',
+          values: "0+100x90",
+        }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="ApiSlow"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: DBConnectionsSaturated
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_db_pool_busy_connections{service="api",pool="app"}', values: "9+0x90" }
+      - { series: 'centrava_db_pool_max_connections{service="api",pool="app"}', values: "10+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="DBConnectionsSaturated"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: IndexerStreamHalted
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_stream_status{network="stellar:testnet",stream="0",status="live"}', values: "1+0x90" }
+      - { series: 'centrava_stream_status{network="stellar:testnet",stream="0",status="halted_gap"}', values: "1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 2m
+        exp_samples:
+          - { labels: '{alertname="IndexerStreamHalted"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: IndexerLagHigh
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_indexer_lag_ledgers{network="stellar:testnet",stream="0"}', values: "61+1x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="IndexerLagHigh"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: IndexerDependencyDown
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_indexer_dependency_up{network="stellar:testnet",dependency="rpc"}', values: "0+0x90" }
+      - { series: 'centrava_indexer_dependency_up{network="stellar:testnet",dependency="database"}', values: "1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples:
+          - { labels: '{alertname="IndexerDependencyDown"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: RetentionHeadroomLow
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - {
+          series: 'centrava_indexer_retention_headroom_ledgers{network="stellar:testnet",stream="0"}',
+          values: "17000-10x90",
+        }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 2m
+        exp_samples:
+          - { labels: '{alertname="RetentionHeadroomLow"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: IndexerNoProcessor
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - {
+          series: 'centrava_indexer_leases_held{instance="a",network="stellar:testnet",lease="processor"}',
+          values: "0+0x90",
+        }
+      - {
+          series: 'centrava_indexer_leases_held{instance="b",network="stellar:testnet",lease="processor"}',
+          values: "0+0x90",
+        }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples:
+          - { labels: '{alertname="IndexerNoProcessor"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ProcessorBacklog
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_processor_pending_events{network="stellar:testnet"}', values: "1001+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="ProcessorBacklog"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ProcessorFailures
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_processor_events_total{result="processed"}', values: "0+30x90" }
+      - { series: 'centrava_processor_events_total{result="failed"}', values: "0 0 0 1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="ProcessorFailures"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ReplayDivergence
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_processor_replay_divergences_total{network="stellar:testnet"}', values: "0 0 0 1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="ReplayDivergence"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: DepositsCreditedLate
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="3"}', values: "0+5x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="60"}', values: "0+30x90" }
+      - { series: 'centrava_deposit_credit_delay_seconds_bucket{le="+Inf"}', values: "0+30x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="DepositsCreditedLate"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: RpcSlow
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="0.5"}',
+          values: "0+5x90",
+        }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="10"}',
+          values: "0+30x90",
+        }
+      - {
+          series: 'centrava_rpc_request_duration_seconds_bucket{method="getEvents",outcome="ok",le="+Inf"}',
+          values: "0+30x90",
+        }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="RpcSlow"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ReconciliationDiscrepancy
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="matched"}', values: "0+1x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="discrepancy"}', values: "0 0 0 1+0x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="failed"}', values: "0+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="ReconciliationDiscrepancy"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: ReconciliationNotChecking
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="matched"}', values: "0+1x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="discrepancy"}', values: "0+0x90" }
+      - { series: 'centrava_reconciliation_runs_total{result="failed"}', values: "0 0 0 1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="ReconciliationNotChecking"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: WebhookFanOutStuck
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: "centrava_webhook_fanout_oldest_age_seconds", values: "0+60x90" }
+      - { series: "centrava_webhook_fanout_failures_total", values: "0+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+          - { labels: '{alertname="WebhookFanOutStuck"}', value: 1 }
+  - name: WebhookFanOutFailures
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: "centrava_webhook_fanout_oldest_age_seconds", values: "1+0x90" }
+      - { series: "centrava_webhook_fanout_failures_total", values: "0 0 0 1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+          - { labels: '{alertname="WebhookFanOutFailures"}', value: 1 }
+  - name: WebhookFailureRate
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_webhook_delivery_attempts_total{result="succeeded"}', values: "0+30x90" }
+      - { series: 'centrava_webhook_delivery_attempts_total{result="retrying"}', values: "0+40x90" }
+      - { series: "centrava_webhook_delivery_record_failures_total", values: "0+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+          - { labels: '{alertname="WebhookFailureRate"}', value: 1 }
+  - name: WebhookDispatchFailures
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: "centrava_webhook_dispatch_claim_failures_total", values: "0 0 0 1+0x90" }
+      - { series: "centrava_webhook_delivery_record_failures_total", values: "0+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 6m
+        exp_samples:
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+          - { labels: '{alertname="WebhookDispatchFailures"}', value: 1 }
+  - name: HousekeepingFailing
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: 'centrava_housekeeping_runs_total{job_name="idempotency",result="completed"}', values: "0+0x90" }
+      - { series: 'centrava_housekeeping_runs_total{job_name="idempotency",result="failed"}', values: "0 1+0x89" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="HousekeepingFailing"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: BackupMissing
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "-100000+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="BackupMissing"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: DiskAlmostFull
+    interval: 1m
+    input_series:
+      - { series: "centrava_backup_last_success_timestamp_seconds", values: "0+60x90" }
+      - { series: "centrava_disk_free_bytes", values: "9+0x90" }
+      - { series: "centrava_disk_size_bytes", values: "100+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="DiskAlmostFull"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }
+  - name: BackupMissing when the backup container never reported
+    interval: 1m
+    input_series:
+      - { series: 'up{job="server"}', values: "1+0x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="BackupMissing"}', value: 1 }
+          - { labels: '{alertname="Watchdog"}', value: 1 }

@@ -395,6 +395,8 @@ There is no command to close a platform exception yet.
   the lag series is absent, so `IndexerLagHigh` cannot fire; while the database does not answer, the
   other gauges keep their last values. `centrava_indexer_dependency_up` turns 0 at the next sample
   and has its own alert (`IndexerDependencyDown`). Found by the reliability suite (P10-T01).
+- **Time to credit.** `centrava_deposit_credit_delay_seconds` measures each new deposit from its ledger's
+  close to its commit. After an outage, a replay or a new vault it shows the delay that really was.
 - **Liveness** (`/healthz`) only says the process runs: a slow database must never get it
   restarted.
 - **Readiness** (`/readyz`, 200 or 503, JSON with `checks`, `role` and `lagLedgers`): the last

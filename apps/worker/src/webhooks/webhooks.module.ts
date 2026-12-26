@@ -11,7 +11,7 @@ import {
   type SystemDatabase,
   WEBHOOK_FANOUT_CHANNEL,
 } from "@centrava/db";
-import type { Registry } from "@centrava/observability";
+import { type Registry, registerPoolMetrics } from "@centrava/observability";
 import {
   type DynamicModule,
   Inject,
@@ -160,8 +160,15 @@ export class WebhooksModule {
       providers: [
         {
           provide: SYSTEM_DATABASE,
-          useFactory: () =>
-            createSystemDatabase({ url: env.DATABASE_URL_SYSTEM, applicationName: "centrava-worker", max: 10 }),
+          useFactory: () => {
+            const database = createSystemDatabase({
+              url: env.DATABASE_URL_SYSTEM,
+              applicationName: "centrava-worker",
+              max: 10,
+            });
+            registerPoolMetrics(registry, { webhooks: () => database.poolStats() });
+            return database;
+          },
         },
         {
           provide: WEBHOOK_METRICS,

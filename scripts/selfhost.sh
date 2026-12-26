@@ -2,11 +2,12 @@
 # Runs Centrava on one server with Docker (infra/compose/docker-compose.selfhost.yml). Needs only Docker
 # with Compose, git, curl and openssl. Guide: apps/docs/content/docs/self-hosting.mdx
 #
-#   scripts/selfhost.sh init --domain D --api-domain D [--smtp-url URL] [--email-from TEXT]
+#   scripts/selfhost.sh init --domain D --api-domain D [--smtp-url URL] [--email-from TEXT] [--alert-email ADDRESS]
 #   scripts/selfhost.sh init --try      on your own computer: https://localhost, emails in the log
 #   scripts/selfhost.sh up              builds this version, updates the database, starts everything
 #   scripts/selfhost.sh status          is everything healthy, and is the indexer keeping up?
 #   scripts/selfhost.sh emails          the last emails of a try-out, which are only logged
+#   scripts/selfhost.sh test-alert      sends one alert, to see that it reaches you
 #   scripts/selfhost.sh backup          one database backup now (one a day is made anyway)
 #   scripts/selfhost.sh restore FILE    replaces the database with a backup
 #   scripts/selfhost.sh down            stops everything; data stays
@@ -25,13 +26,14 @@ setting() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | sed "s/^'\(.*\)'$/\1/";
 random() { openssl rand -hex 32; }
 
 init() {
-  local domain="" api_domain="" smtp_url="" email_from="" node_env=production try=false
+  local domain="" api_domain="" smtp_url="" email_from="" alert_email="" node_env=production try=false
   while [ $# -gt 0 ]; do
     case "$1" in
       --domain) domain="${2:?}"; shift 2 ;;
       --api-domain) api_domain="${2:?}"; shift 2 ;;
       --smtp-url) smtp_url="${2:?}"; shift 2 ;;
       --email-from) email_from="${2:?}"; shift 2 ;;
+      --alert-email) alert_email="${2:?}"; shift 2 ;;
       --try) try=true; shift ;;
       *) fail "unknown option $1" ;;
     esac
@@ -45,9 +47,9 @@ init() {
   [[ "$domain" =~ $name && "$api_domain" =~ $name ]] ||
     fail "give both names, without https://: --domain centrava.example.com --api-domain api.centrava.example.com"
   [ "$domain" != "$api_domain" ] || fail "the website and the API need two different names"
-  case "$smtp_url$email_from" in *"'"*) fail "the email settings cannot contain a single quote (write %27 in the URL)" ;; esac
+  case "$smtp_url$email_from$alert_email" in *"'"*) fail "the email settings cannot contain a single quote (write %27 in the URL)" ;; esac
 
-  mkdir -p "$here/backups"
+  mkdir -p "$here/backups" "$here/metrics"
   # Readable by you only; written in one step, never over an existing file.
   (umask 077; set -o noclobber; cat > "$env_file") <<SETTINGS
 # Settings and secrets of this server, made by scripts/selfhost.sh init. Never share or commit this file.
@@ -67,6 +69,19 @@ SMTP_URL='$smtp_url'
 EMAIL_FROM='${email_from:-Centrava (testnet) <no-reply@$domain>}'
 # "development" prints emails in the log instead of sending them. For a try-out only.
 API_NODE_ENV=$node_env
+
+# ------------------------------------------------------------ monitoring
+# Dashboards and alerts. Empty: none (saves about 400 MB of memory).
+COMPOSE_PROFILES=monitoring
+# Who gets the alerts, through SMTP_URL. Try it: scripts/selfhost.sh test-alert
+ALERT_EMAIL_TO='$alert_email'
+# Also possible: an address that receives alerts as JSON (Alertmanager's webhook format).
+ALERT_WEBHOOK_URL=
+# If the whole server is down, it cannot send an alert. An address of a "dead man's switch" service, such as
+# healthchecks.io, is called every 5 minutes; when the calls stop, that service tells you.
+ALERT_HEARTBEAT_URL=
+# For Grafana (user: admin). Read when Grafana starts for the first time.
+GRAFANA_PASSWORD=$(openssl rand -hex 16)
 
 # ------------------------------------------------------------ Stellar
 STELLAR_NETWORK=testnet
@@ -96,6 +111,7 @@ SETTINGS
 }
 
 up() {
+  mkdir -p "$here/backups" "$here/metrics"
   if [ -z "$(setting SMTP_URL)" ] && [ "$(setting API_NODE_ENV)" != development ]; then
     fail "SMTP_URL in $env_file is empty: nobody could sign up without the verification email"
   fi
@@ -117,6 +133,7 @@ up() {
 }
 
 services=(postgres api indexer worker docs web caddy)
+monitored() { case ",$(setting COMPOSE_PROFILES)," in *,monitoring,*) return 0 ;; *) return 1 ;; esac; }
 
 # From outside, with a valid certificate. A try-out on localhost has one that only Caddy knows.
 reachable() {
@@ -127,6 +144,7 @@ reachable() {
 
 wait_healthy() {
   local waited=0 service state
+  if monitored; then services+=(prometheus alertmanager grafana); fi
   for service in "${services[@]}"; do
     while :; do
       state="$(compose ps --all --format '{{.State}} {{.Health}}' "$service")"
@@ -149,13 +167,29 @@ status() {
     printf '%-8s ' "${service%%:*}"
     compose exec -T "${service%%:*}" node -e \
       "fetch('http://127.0.0.1:$port/readyz').then(async r=>{console.log(r.ok?'ready':'NOT READY',await r.text());process.exit(r.ok?0:1)},e=>{console.log('NOT READY',e.message);process.exit(1)})" ||
-      failed=true
+      { failed=true; echo "         (see: scripts/selfhost.sh compose logs ${service%%:*})"; }
   done
+  if monitored; then
+    if [ -z "$(setting ALERT_EMAIL_TO)$(setting ALERT_WEBHOOK_URL)" ]; then echo "alerts go to nobody: set ALERT_EMAIL_TO"; fi
+    echo "alerts now:"
+    compose exec -T alertmanager amtool --alertmanager.url=http://127.0.0.1:9093 alert query 'severity!="heartbeat"' ||
+      failed=true
+  fi
   local url
   for url in "$(setting APP_URL)" "$(setting API_URL)"; do
     if reachable "$url"; then echo "$url answers"; else echo "$url DOES NOT ANSWER"; failed=true; fi
   done
   [ "${failed:-false}" = false ]
+}
+
+test_alert() {
+  monitored || fail "monitoring is off (COMPOSE_PROFILES in $env_file)"
+  [ -n "$(setting ALERT_EMAIL_TO)$(setting ALERT_WEBHOOK_URL)" ] || fail "set ALERT_EMAIL_TO in $env_file, then run 'scripts/selfhost.sh up'"
+  # Ends by itself after a minute, which sends a second message ("Resolved").
+  compose exec -T alertmanager amtool --alertmanager.url=http://127.0.0.1:9093 alert add TestAlert severity=page \
+    --annotation="summary=\"This is a test: alerts from $(setting APP_DOMAIN) reach you\"" \
+    --end="$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Sent. It should arrive within a minute. If it does not: scripts/selfhost.sh compose logs alertmanager"
 }
 
 restore() {
@@ -180,7 +214,7 @@ restore() {
 command="${1:-help}"
 [ $# -eq 0 ] || shift
 case "$command" in
-  up | status | emails | backup | restore | down | compose)
+  up | status | emails | test-alert | backup | restore | down | compose)
     [ -f "$env_file" ] || fail "no settings yet: run 'scripts/selfhost.sh init' first"
     ;;
 esac
@@ -189,9 +223,10 @@ case "$command" in
   up) up ;;
   status) status ;;
   emails) compose logs --no-log-prefix api | grep -A 8 "email not sent" | tail -n 40 ;;
+  test-alert) test_alert ;;
   backup) compose exec -T backup sh /backup.sh once ;;
   restore) restore "$@" ;;
   down) compose down ;;
   compose) compose "$@" ;;
-  *) sed -n '2,15s/^# \{0,1\}//p' "$0"; [ "$command" = help ] ;;
+  *) sed -n '2,16s/^# \{0,1\}//p' "$0"; [ "$command" = help ] ;;
 esac

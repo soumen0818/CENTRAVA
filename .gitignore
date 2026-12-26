@@ -53,3 +53,4 @@ next-env.d.ts
 # Self-hosting: this server's secrets and database backups
 infra/compose/selfhost/selfhost.env
 infra/compose/selfhost/backups/
+infra/compose/selfhost/metrics/

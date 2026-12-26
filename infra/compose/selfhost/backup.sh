@@ -8,6 +8,25 @@
 set -eu
 umask 077
 
+# For Prometheus (through Caddy): when the last good backup was made, and how full the disk is.
+report() {
+  newest="$(ls -1r /backups | grep -E '^centrava-[0-9]{8}T[0-9]{6}Z\.dump$' | head -n 1 || true)"
+  {
+    if [ -n "$newest" ]; then
+      echo "# TYPE centrava_backup_last_success_timestamp_seconds gauge"
+      echo "centrava_backup_last_success_timestamp_seconds $(stat -c %Y "/backups/$newest")"
+      echo "# TYPE centrava_backup_size_bytes gauge"
+      echo "centrava_backup_size_bytes $(stat -c %s "/backups/$newest")"
+    fi
+    echo "# TYPE centrava_disk_size_bytes gauge"
+    echo "centrava_disk_size_bytes $(df -P -B1 /backups | awk 'NR == 2 { print $2 }')"
+    echo "# TYPE centrava_disk_free_bytes gauge"
+    echo "centrava_disk_free_bytes $(df -P -B1 /backups | awk 'NR == 2 { print $4 }')"
+  } > /metrics/.server.prom
+  chmod 644 /metrics/.server.prom
+  mv /metrics/.server.prom /metrics/server.prom
+}
+
 dump() {
   # One at a time, so that two never choose the same name.
   exec 9> /backups/.lock
@@ -35,16 +54,17 @@ remove_old() {
 }
 
 case "${1:-}" in
-  once) dump; remove_old ;;
-  extra) dump ;;
+  once) dump; remove_old; report ;;
+  extra) dump; report ;;
   loop)
     while true; do
       # A restart does not make another one: only when the newest is a day old.
       if [ -z "$(find /backups -name 'centrava-*.dump' -mmin -1430 | head -n 1)" ]; then
         # Its own process: `set -e` does not stop a function called on the left of `||`.
-        sh /backup.sh once || echo "backup: FAILED; trying again in 10 minutes" >&2
+        sh /backup.sh once || echo "backup: FAILED; trying again in 5 minutes" >&2
       fi
-      sleep 600 &
+      report || true
+      sleep 300 &
       wait $!
     done
     ;;

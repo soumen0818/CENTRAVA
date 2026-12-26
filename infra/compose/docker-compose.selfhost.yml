@@ -4,7 +4,7 @@
 #   scripts/selfhost.sh init --domain centrava.example.com --api-domain api.centrava.example.com
 #   scripts/selfhost.sh up
 #
-# - Only Caddy has ports. The database's network has no way out to the internet.
+# - Only Caddy can be reached from outside. Grafana answers on this machine only (127.0.0.1). The database's network has no way out to the internet.
 # - Each service gets only the secrets it needs, from selfhost/selfhost.env (made by `init`, git-ignored).
 # - Services cannot write to their own files, gain rights or fill the disk with logs.
 name: centrava-selfhost
@@ -53,7 +53,8 @@ services:
       - ./selfhost/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # certificates: keep them, Let's Encrypt limits how many it issues
       - caddy-config:/config
-    networks: [edge]
+      - "${METRICS_DIR:-./selfhost/metrics}:/srv/metrics:ro"
+    networks: [edge, monitoring]
     depends_on:
       web: { condition: service_healthy }
       api: { condition: service_healthy }
@@ -101,7 +102,7 @@ services:
       # Only Caddy and `web` can reach this container, and Caddy replaces what a visitor sends.
       TRUST_PROXY: uniquelocal
     mem_limit: 768m
-    networks: [edge, data, outside]
+    networks: [edge, data, outside, monitoring]
     depends_on: *ready
 
   indexer:
@@ -113,7 +114,7 @@ services:
       LOG_LEVEL: "${LOG_LEVEL:-info}"
       DATABASE_URL_SYSTEM: "postgresql://centrava_system:${DB_SYSTEM_PASSWORD:?}@postgres:5432/centrava"
     mem_limit: 768m
-    networks: [data, outside]
+    networks: [data, outside, monitoring]
     depends_on: *ready
 
   worker:
@@ -126,7 +127,7 @@ services:
       DATABASE_URL_SYSTEM: "postgresql://centrava_system:${DB_SYSTEM_PASSWORD:?}@postgres:5432/centrava"
       WEBHOOK_SECRET_KEK: "${WEBHOOK_SECRET_KEK:?}"
     mem_limit: 768m
-    networks: [data, outside]
+    networks: [data, outside, monitoring]
     depends_on: *ready
 
   # Runs before the services at every `up`: brings the database to this version, then ends.
@@ -187,6 +188,7 @@ services:
     volumes:
       - ./selfhost/backup.sh:/backup.sh:ro
       - "${BACKUP_DIR:-./selfhost/backups}:/backups"
+      - "${METRICS_DIR:-./selfhost/metrics}:/metrics"
     networks: [data]
     depends_on: *ready
     # Unhealthy in `status` when there is no backup younger than 25 hours.
@@ -196,7 +198,82 @@ services:
       timeout: 5s
       start_period: 5m
 
+  # Monitoring (infra/monitoring): COMPOSE_PROFILES=monitoring in selfhost.env, which `init` sets.
+  prometheus:
+    <<: *hardened
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    networks: [monitoring]
+    healthcheck: &web-healthcheck
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+
+  alertmanager:
+    <<: *hardened
+    profiles: [monitoring]
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    entrypoint: ["sh", "/alertmanager.sh"]
+    environment:
+      ALERT_EMAIL_TO: "${ALERT_EMAIL_TO:-}"
+      ALERT_WEBHOOK_URL: "${ALERT_WEBHOOK_URL:-}"
+      ALERT_HEARTBEAT_URL: "${ALERT_HEARTBEAT_URL:-}"
+      SMTP_URL: "${SMTP_URL:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-}"
+    volumes:
+      - ../monitoring/alertmanager.sh:/alertmanager.sh:ro
+      - alertmanager-data:/alertmanager
+    mem_limit: 128m
+    networks: [monitoring, outside]
+    healthcheck:
+      <<: *web-healthcheck
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:9093/-/ready"]
+
+  grafana:
+    <<: *hardened
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_PASSWORD:-}" # read when its database is created
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Nothing is sent to or loaded from Grafana's makers.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      # The alerts are Prometheus's; two places to define them would be one too many.
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
+    # Only from this machine: open it through SSH (the guide says how).
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    mem_limit: 512m
+    # A port can only be published from a network that is not internal.
+    networks: [monitoring, outside]
+    healthcheck:
+      <<: *web-healthcheck
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/health"]
+
 networks:
+  # Prometheus and what it reads; no way in or out.
+  monitoring:
+    internal: true
   # Caddy, web, docs, api.
   edge:
   # PostgreSQL and its users; no route to the internet.
@@ -209,3 +286,6 @@ volumes:
   postgres-data:
   caddy-data:
   caddy-config:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

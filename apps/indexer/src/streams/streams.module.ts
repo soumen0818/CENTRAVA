@@ -1,5 +1,5 @@
 import { createSystemDatabase, readIndexerSnapshot, StreamSupervisor, type SystemDatabase } from "@centrava/db";
-import type { Registry } from "@centrava/observability";
+import { type Registry, registerPoolMetrics } from "@centrava/observability";
 import {
   type ChainSource,
   createRpcEventSource,
@@ -89,7 +89,14 @@ export class StreamsModule {
         },
         {
           provide: SYSTEM_DATABASE,
-          useFactory: () => createSystemDatabase({ url: env.DATABASE_URL_SYSTEM, applicationName: "centrava-indexer" }),
+          useFactory: () => {
+            const database = createSystemDatabase({
+              url: env.DATABASE_URL_SYSTEM,
+              applicationName: "centrava-indexer",
+            });
+            registerPoolMetrics(registry, { indexer: () => database.poolStats() });
+            return database;
+          },
         },
         {
           provide: STREAM_MANAGER,
@@ -132,6 +139,7 @@ export class StreamsModule {
                 if (event.type === "retry") metrics.recordRetry();
                 logProcessorEvent(logger, event);
               },
+              onDeposits: (ledgerClosedAt) => metrics.recordCredit(ledgerClosedAt),
               onReplay: (run) => logger.log({ msg: "replay carried out: events queued again", ...run }),
             });
           },

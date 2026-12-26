@@ -13,5 +13,6 @@ private/
 spikes/
 docs/
 infra/compose/
+infra/monitoring/
 **/target
 **/*.wasm
