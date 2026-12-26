@@ -42,6 +42,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_PASSWORD: "The password is not right.",
   INVALID_EMAIL: "Enter a valid email address.",
   INVALID_CODE: "That code is not right. Try again.",
+  CODE_ALREADY_USED: "This code was already used. Wait for the next one in your app.",
   INVALID_BACKUP_CODE: "That code is not right. Try again.",
   INVALID_TWO_FACTOR_COOKIE: "This sign-in took too long. Start again.",
   ACCOUNT_TEMPORARILY_LOCKED: "Too many wrong codes. Wait 15 minutes, then try again.",

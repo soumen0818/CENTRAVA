@@ -20,6 +20,17 @@ describe("email settings", () => {
   });
 });
 
+describe("unencrypted addresses", () => {
+  const production = { NODE_ENV: "production", SMTP_URL: "smtp://mail.internal:587" };
+
+  it.each(["APP_URL", "API_URL", "BETTER_AUTH_URL", "STELLAR_RPC_URLS"])("%s must be https in production", (name) => {
+    expect(() => testApiEnv({ ...production, [name]: "http://centrava.example" })).toThrow(new RegExp(name));
+    expect(() => testApiEnv({ ...production, [name]: "http://localhost.evil.example" })).toThrow(new RegExp(name));
+    expect(testApiEnv({ ...production, [name]: "https://centrava.example" }).NODE_ENV).toBe("production");
+    expect(testApiEnv({ [name]: "http://centrava.example" }).NODE_ENV).toBe("test");
+  });
+});
+
 describe("webhooks", () => {
   it("require the key-encryption key for webhook secrets", () => {
     expect(() => testApiEnv({ WEBHOOK_SECRET_KEK: "" })).toThrow(/WEBHOOK_SECRET_KEK/);

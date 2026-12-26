@@ -1,8 +1,9 @@
 // P7-T04 acceptance: from sign-up to a credited deposit on the local network, only through the
 // dashboard. The payment too: "Send test deposit" makes a real one on the local network (P9-T04). The
 // commands the page offers instead are run by developers.spec.ts.
-import { expect, test } from "@playwright/test";
+
 import { createOrganization, fromStack, newPerson, signIn, signUp } from "./support/people.js";
+import { expect, test } from "./support/test.js";
 
 test("a new business goes from sign-up to its first credited deposit", async ({ page }) => {
   const person = newPerson();

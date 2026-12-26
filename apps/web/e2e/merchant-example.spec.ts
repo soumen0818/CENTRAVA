@@ -8,9 +8,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createOrganization, fromStack, newPerson, signIn, signUp } from "./support/people.js";
 import { API_URL } from "./support/ports.js";
+import { expect, test } from "./support/test.js";
 
 const run = promisify(execFile);
 const example = resolve(import.meta.dirname, "../../../examples/merchant-node");

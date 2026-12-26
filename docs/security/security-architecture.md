@@ -1,8 +1,8 @@
 # Security Architecture
 
 > **Status:** Proposed · **Related:** threat-model.md, ADR-0009 (auth), spec §16
-> **Baseline:** OWASP ASVS 4.x Level 2 as the target checklist; OWASP API Security Top 10 reviewed
-> per release.
+> **Baseline:** OWASP ASVS 5.0 level 2; the last review is in [asvs-l2-review.md](asvs-l2-review.md)
+> (2026-12-26). OWASP API Security Top 10 reviewed per release.
 
 ## 1. Authentication
 
@@ -11,7 +11,9 @@
 Implemented in `apps/api/src/auth` (P5-T02) with Better Auth 1.7.31 under `/v1/auth`; the
 verified behaviour behind each choice is in the verification log (V59).
 
-- Email + password: 12–128 characters, hashed with **scrypt** (Better Auth's default). The email
+- Email + password: 12–128 characters, hashed with **scrypt** (N=2^15, r=8, p=3, one of OWASP's
+  recommended settings, stored with each hash; `password-hash.ts`). Any characters are allowed; a password
+  made mostly of "centrava", "stellar", the person's name or email address is refused. The email
   address must be verified before the first session, and before creating an organization.
   Verification and password-reset links are valid for 1 hour. Sign-up answers the same way
   whether or not the address is already registered.
@@ -30,7 +32,8 @@ verified behaviour behind each choice is in the verification log (V59).
   (`apps/api/src/auth/password-breach.ts`)
 - TOTP 2FA (issuer "Centrava (testnet)" outside mainnet) with backup codes. The TOTP secret and
   the backup codes are stored **encrypted** with `BETTER_AUTH_SECRET` (Better Auth stores backup
-  codes in plain text by default). 5 wrong codes lock 2FA verification for 15 minutes. The org
+  codes in plain text by default). Each code works **once**, also under concurrent requests
+  (`one-time-codes.ts`), and "trust this device" is refused. 5 wrong codes lock 2FA verification for 15 minutes. The org
   setting `require_2fa` refuses members without 2FA on every request (`two_factor_required`,
   principal resolution, P5-T03); owners and admins change it with `PATCH /v1/organization`
   (P5-T12). The dashboard's Security page manages all of this, and a member who is refused sets up
@@ -69,7 +72,8 @@ verified behaviour behind each choice is in the verification log (V59).
   The signed-out pages send no `Referer`, because a reset link carries a token.
 - Tokens in URLs never reach the logs: request logs keep query keys but not their values, and
   the reset link's token path and redirect `Location` are redacted (`@centrava/observability`).
-- Email: SMTP (`SMTP_URL`) in production, required there; in development the message, with its
+- A person may be signed in on any number of devices; Settings → Security lists them all and ends any.
+- Email: SMTP (`SMTP_URL`) in production, required there and sent only over TLS; in development the message, with its
   link, is written to the API log instead.
 - Later: passkeys (WebAuthn), SSO/SAML for enterprise.
 
@@ -286,16 +290,82 @@ none), and IDs in metadata are public IDs (`dst_…`, `usr_…`), never database
 |---|---|
 | Input validation | Zod at every boundary (HTTP, env config, RPC responses, webhook payload building); `strict()` objects |
 | Output encoding | React escaping; no `dangerouslySetInnerHTML` except sanitized docs MDX |
-| CSRF | SameSite cookies + `Origin`/`Sec-Fetch-Site` check + double-submit token on mutating dashboard calls |
+| CSRF | `SameSite=Lax` cookie, and changes with it only from the dashboard's `Origin` (§2.1) |
 | Dashboard proxy | `apps/web/lib/api-proxy.ts`: only `/api/v1/…`, no dot segments; an allow-list of request headers (never `Authorization` or internal headers); redirects are not followed; 30 s timeout. The web server holds no secrets. **Deployment:** put the dashboard behind an edge proxy that sets or appends `X-Forwarded-For` (Next keeps a value the client sent), and list only the web server in the API's `TRUST_PROXY`; otherwise clients could fake their address or all share one sign-in limit |
 | Dashboard guard | `proxy.ts` only checks that a session cookie exists; the `[org]/[env]` layout asks the API for the session, membership and permissions. Unknown and foreign organizations both answer 404. `?next=` accepts same-origin paths only (no open redirect). Hidden navigation is a convenience: the API enforces every permission |
 | CORS | API: no CORS for cookie routes (same-origin via proxy); API-key routes allow server-to-server (no browser usage promoted) |
-| Security headers (web) | strict CSP with nonces, `frame-ancestors 'none'`, HSTS (preload after launch), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Content-Type-Options: nosniff` |
+| Security headers (web) | Content-Security-Policy with a nonce per request, `strict-dynamic`, `frame-ancestors 'none'` (`apps/web/proxy.ts`); HSTS, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `nosniff` (`next.config.ts`). Every page renders per request because of the nonce. The documentation is built in advance, so its policy allows its own inline scripts. Every browser test fails when a page breaks the policy |
 | DB safety | parameterised queries only (Drizzle); `statement_timeout` per role; least-privilege roles |
-| Dependency hygiene | Renovate, OSV-Scanner / `pnpm audit` in CI, CodeQL (TS + Rust), cargo-audit, OpenSSF Scorecard, SBOM (CycloneDX) on release |
+| Dependency hygiene | OSV-Scanner over the npm and Rust lockfiles, daily and on each change (`dependencies.yml`; accepted ones with reason and end date in `osv-scanner.toml`), CodeQL, OpenSSF Scorecard, Renovate configuration (the app is not installed yet), SBOM (CycloneDX) with each release (P10-T08) |
 | CI/CD hardening | GitHub Actions pinned by commit SHA, least-privilege `GITHUB_TOKEN`, OIDC for cloud deploys (no long-lived cloud keys), protected branches, required reviews, signed tags |
 | Logging | structured, with redaction; PII minimised (customers are referenced by `external_ref`) |
 | Privacy | no end-user PII required; `metadata` documentation warns against storing PII; data export and deletion requests for dashboard users (GDPR-style) planned for Beta |
+
+### 5.1 Deadlines for updates
+
+Counted from the day a fix exists. Longer only with an entry in `osv-scanner.toml`: a reason, and the date
+it ends.
+
+| Severity | In something that runs | In build and test tools |
+|---|---|---|
+| Critical | 2 days | 7 days |
+| High | 7 days | 30 days |
+| Medium | 30 days | 90 days |
+| Low, and ordinary updates | 90 days | 90 days |
+
+A new version is installed at the earliest one day after it was published (`minimumReleaseAge`).
+
+### 5.2 Cryptography in use
+
+| Purpose | Algorithm | Key | Changing it |
+|---|---|---|---|
+| Passwords | scrypt N=2^15, r=8, p=3, 128-bit salt | none | settings stored per hash; new ones at the next password change |
+| API keys | HMAC-SHA256 of a 256-bit random key | `API_KEY_PEPPER_V1` / `_V2`: API only | version stored per key (§3) |
+| Webhook secrets at rest | AES-256-GCM, a data key per secret, HKDF-SHA256 | `WEBHOOK_SECRET_KEK`: API and worker only | version stored per secret |
+| Webhook signatures | HMAC-SHA256 (Standard Webhooks) | one per endpoint, shared with the customer | rotation with an overlap |
+| Sessions, signed cookies, 2FA secrets, links | random session tokens of 32 characters (about 190 bits); HMAC-SHA256; XChaCha20-Poly1305 | `BETTER_AUTH_SECRET`: API only | on an incident; signs everybody out and 2FA must be set up again |
+| 2FA codes | TOTP, SHA-1, 6 digits (what authenticator apps support) | one per person | turn off and on |
+| Randomness | Node's `crypto`, never `Math.random` for anything secret | | |
+
+Keys are made by `pnpm env:init` locally and by the host's secret store later. Nobody shares one between
+environments. A key that may have leaked is replaced the same day (runbook RB-06 for API keys).
+
+### 5.3 Data and how it is protected
+
+| Class | What | Rules |
+|---|---|---|
+| Secret | password hashes, sessions, 2FA secrets, API key hashes, webhook secrets, environment secrets | hashed or encrypted; readable by one database role; never in logs, URLs or answers (an API key and a webhook secret: once, when made) |
+| Confidential | customers, addresses and balances per customer, members' names and emails, audit log, client addresses | one organization only (row-level security); `Cache-Control: no-store`; not sent to third parties; no analytics or trackers |
+| Public | chain events, vault addresses, amounts on the network | already public on Stellar; the link to a customer is confidential |
+
+Ledger, deposits, evidence, webhook events and audit entries are kept without end: they are the record.
+Stored responses of `Idempotency-Key` are deleted after 24 hours. Deleting accounts comes with P11.
+
+### 5.4 What is logged
+
+JSON lines on standard output, times in UTC, one format in all services. They stay with the container
+until P10-T05 copies them to a second place.
+
+| Source | Content |
+|---|---|
+| API, each request | method, path (query values removed), status, duration, request ID, client address, organization, actor (`user` or `api_key` with its ID); refused requests too |
+| API, security events (`"event": "auth.…"`) | sign-up, password sign-in, 2FA code, backup code, sign-out, password reset and change, 2FA on and off: outcome, client address, and the account as a keyed hash (many tries on one account show, the address does not) |
+| Indexer, worker | streams, halts, deliveries, reconciliation, errors |
+| Audit log (database) | who changed what (§4); for the organization, not for operators |
+
+Never logged: bodies, passwords, tokens, keys, cookies.
+
+### 5.5 Who talks to whom
+
+| From | To | Why |
+|---|---|---|
+| browser | web | pages; the API through `/api/v1` |
+| merchant's server | API | with an API key |
+| web | API, documentation server | the visitor's cookie goes to the API only |
+| API, indexer, worker | PostgreSQL | one role each |
+| API, indexer, worker | the Stellar RPC in `STELLAR_RPC_URLS` | https in production |
+| API | the mail server in `SMTP_URL`; `api.pwnedpasswords.com` | 5 characters of a hash (§1.1) |
+| worker | addresses customers enter for webhooks | https, public addresses only (webhooks.md §6) |
 
 ## 6. Security process
 

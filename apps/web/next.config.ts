@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { STATIC_SECURITY_HEADERS } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   // Self-contained server bundle for small Docker images (infra/docker).
@@ -10,6 +11,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Next's round "N" badge in development sits on top of the page and looks like a part of it.
   devIndicators: false,
+  headers: async () => [
+    // Not the API proxy (the API sends its own) and not the documentation (its server does).
+    { source: "/((?!api/|docs(?:/|$)).*)", headers: [...STATIC_SECURITY_HEADERS] },
+  ],
   // Tailwind CSS v4 (design tokens from @centrava/ui/theme.css).
   turbopack: {
     rules: {

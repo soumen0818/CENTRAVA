@@ -1,4 +1,5 @@
 // Options for pino-http (used directly or through nestjs-pino in the NestJS apps).
+import type { IncomingMessage } from "node:http";
 import type { Options } from "pino-http";
 import { type LoggerConfig, loggerOptions, REDACTED } from "./logger.js";
 import { CLIENT_REQUEST_ID_HEADER, clientRequestId, genRequestId } from "./request-id.js";
@@ -12,6 +13,8 @@ export interface HttpLoggerConfig extends LoggerConfig {
    * path): everything after the prefix is logged as [REDACTED].
    */
   secretPathPrefixes?: readonly string[];
+  /** Fields the application knows about a request, such as who made it. Read again when it ends. */
+  context?: (req: IncomingMessage) => Record<string, unknown>;
 }
 
 /**
@@ -63,7 +66,11 @@ export function httpLoggerOptions(config: HttpLoggerConfig): Options {
     // followed across log lines (and, later, across services).
     customProps: (req) => {
       const client = clientRequestId(req.headers[CLIENT_REQUEST_ID_HEADER]);
-      return client === undefined ? { requestId: req.id } : { requestId: req.id, clientRequestId: client };
+      return {
+        requestId: req.id,
+        ...(client === undefined ? {} : { clientRequestId: client }),
+        ...config.context?.(req),
+      };
     },
     autoLogging: { ignore: (req) => QUIET_PATHS.has((req.url ?? "").split("?")[0] ?? "") },
     customLogLevel: (_req, res, err) => {

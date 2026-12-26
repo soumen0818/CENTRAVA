@@ -33,6 +33,12 @@ export function httpUrl() {
   return z.url({ protocol: /^https?$/, error: "must be an absolute http(s) URL" });
 }
 
+/** Plain http to another machine: anyone in between can read and change it. This machine is fine. */
+export function isUnencrypted(url: string): boolean {
+  const { protocol, hostname } = new URL(url);
+  return protocol === "http:" && !/^(localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(hostname);
+}
+
 /** A PostgreSQL connection URL. Credentials inside it are treated as secrets. */
 export function postgresUrl() {
   return z

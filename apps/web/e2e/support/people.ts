@@ -87,13 +87,13 @@ export async function withinLimit(page: Page, action: () => Promise<void>, done:
 }
 
 /** The code an authenticator app shows now (RFC 6238: SHA-1, 6 digits, 30 s). */
-export function authenticatorCode(setupKey: string): string {
+export function authenticatorCode(setupKey: string, now = Date.now()): string {
   const bits = [...setupKey.replace(/=+$/, "").toUpperCase()]
     .map((char) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(char).toString(2).padStart(5, "0"))
     .join("");
   const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
   const digest = createHmac("sha1", key).update(counter).digest();
   const offset = digest.readUInt8(digest.length - 1) & 0x0f;
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");

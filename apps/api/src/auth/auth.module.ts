@@ -51,7 +51,9 @@ export class AuthModule {
           provide: EMAIL_SENDER,
           useFactory: (): EmailSender =>
             options.emailSender ??
-            (env.SMTP_URL === undefined ? new LogEmailSender() : new SmtpEmailSender(env.SMTP_URL, env.EMAIL_FROM)),
+            (env.SMTP_URL === undefined
+              ? new LogEmailSender()
+              : new SmtpEmailSender(env.SMTP_URL, env.EMAIL_FROM, { requireTls: env.NODE_ENV === "production" })),
         },
         {
           provide: AUTH,

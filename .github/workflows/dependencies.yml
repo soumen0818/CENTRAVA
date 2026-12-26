@@ -1,0 +1,38 @@
+# Known vulnerabilities in npm and Rust dependencies, every day (new ones are found in old versions)
+# and whenever a lockfile changes. Apart from ci.yml, so that a vulnerability published today does not
+# stop an unrelated fix. What we accept, and until when, is in osv-scanner.toml.
+name: Dependencies
+
+on:
+  schedule:
+    - cron: "43 5 * * *" # 05:43 UTC
+  push:
+    branches: [main]
+    paths: [pnpm-lock.yaml, contracts/Cargo.lock, osv-scanner.toml, .github/workflows/dependencies.yml]
+  pull_request:
+    paths: [pnpm-lock.yaml, contracts/Cargo.lock, osv-scanner.toml, .github/workflows/dependencies.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Known vulnerabilities (OSV)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OSV_SCANNER_VERSION: 2.8.1
+      OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner (checksum verified)
+        run: |
+          curl -fsSL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  osv-scanner" | sha256sum --check -
+          chmod +x osv-scanner
+      - name: Scan the lockfiles
+        run: ./osv-scanner scan source --config osv-scanner.toml -L pnpm-lock.yaml -L contracts/Cargo.lock

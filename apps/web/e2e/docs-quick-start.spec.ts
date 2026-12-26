@@ -5,9 +5,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { expect, test } from "@playwright/test";
 import { createOrganization, newPerson, signIn, signUp } from "./support/people.js";
 import { API_URL } from "./support/ports.js";
+import { expect, test } from "./support/test.js";
 
 const run = promisify(execFile);
 const repository = resolve(import.meta.dirname, "../../..");

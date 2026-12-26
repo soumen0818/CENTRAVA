@@ -43,8 +43,15 @@ export const PROXY_TIMEOUT_MS = 30_000;
 
 function problem(status: number, code: string, title: string, detail: string): Response {
   return Response.json(
-    { type: `https://docs.centrava.dev/errors/${code}`, title, status, detail, code },
-    { status, headers: { "content-type": "application/problem+json", "cache-control": "no-store" } },
+    { type: "about:blank", title, status, detail, code },
+    {
+      status,
+      headers: {
+        "content-type": "application/problem+json",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      },
+    },
   );
 }
 

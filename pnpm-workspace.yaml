@@ -28,3 +28,14 @@ allowBuilds:
 permissions:
   tsdown:
     skills: false
+
+# Security fixes that a dependency has not picked up yet. Remove an entry when `pnpm why` shows that
+# the packages above it ask for the fixed version themselves.
+overrides:
+  # @stellar/stellar-sdk 17.5.0 pins 1.20.0 (GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r). Its default
+  # build, which we use, does not load axios.
+  axios@1.20.0: 1.23.0
+  # Build tools only: @hey-api/openapi-ts's exact pins (GHSA-ghv9-86vm-4v8m and others).
+  cross-spawn@7.0.6: 7.1.2
+  js-yaml@4.2.0: 4.3.3
+  semver@7.8.4: 7.8.6

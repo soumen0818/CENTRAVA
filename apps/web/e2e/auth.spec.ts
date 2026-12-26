@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { createOrganization, emailedLink, newPerson, signIn, signUp } from "./support/people.js";
 import { WEB_URL } from "./support/ports.js";
+import { expect, test } from "./support/test.js";
 
 test("a forgotten password is replaced through the emailed link, which works once", async ({ page }) => {
   const person = newPerson();

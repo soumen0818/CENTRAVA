@@ -117,7 +117,7 @@ private URL. If 4xx, it is likely a signature verification bug on the customer s
 to the docs and test-event tool. Retry after the fix.
 
 ### RB-06 Leaked API key
-Revoke immediately → search logs by `key_id` for usage since creation → identify affected
+Revoke immediately → search the API's logs for `"actor":{"type":"api_key","id":"<UUID of the key>"}` for usage since creation → identify affected
 resources → notify the org owner with findings → recommend rotation of related secrets.
 
 ### RB-07 Database restore

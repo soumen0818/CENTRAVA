@@ -1,6 +1,6 @@
 # Threat Model
 
-> **Status:** v0.1 (design-time) · **Method:** STRIDE per component + abuse cases · **Review:**
+> **Status:** v0.2, checked against the code on 2026-12-26 ([review](asvs-l2-review.md)) · **Method:** STRIDE per component + abuse cases · **Review:**
 > before Beta, before the mainnet gate, and after any architecture change.
 > Security is a product requirement, not a final sprint task (spec §16).
 
@@ -51,32 +51,33 @@ flowchart LR
 
 | # | Threat | Component | Mitigation | Status |
 |---|---|---|---|---|
-| S1 | Credential stuffing or phishing of dashboard users | auth | Better Auth rate limits per client address (sign-in 3 per 10 s), 12-character minimum, required email verification, TOTP 2FA with encrypted backup codes and lockout, session revocation, 30-day absolute session cap (P5-T02, V59). Our own per-address limits on failed authentication (P5-T06). Per-account sign-in limits rejected (they let anyone lock a victim out). Still open: org-enforced 2FA (P5-T03), limits shared across replicas (when the API runs more than one), login notifications (Beta). Breached passwords refused at sign-up, change and reset (HIBP k-anonymity, P5-T05 follow-up) | partly done P5-T02 |
+| S1 | Credential stuffing or phishing of dashboard users | auth | Better Auth rate limits per client address (sign-in 3 per 10 s), 12-character minimum, required email verification, TOTP 2FA with encrypted backup codes and lockout, session revocation, 30-day absolute session cap (P5-T02, V59). Our own per-address limits on failed authentication (P5-T06). Per-account sign-in limits rejected (they let anyone lock a victim out). Still open: org-enforced 2FA (P5-T03), limits shared across replicas (when the API runs more than one), login notifications (Beta). Breached and predictable passwords refused at sign-up, change and reset; each 2FA code works once and 2FA cannot be skipped with a "trusted device" (P10-T03); every try is logged with the client address | done, except login notifications and shared limits |
 | S2 | Stolen API key used from attacker infrastructure | api | prefixed keys with a checksum (ready for GitHub secret scanning, post-launch), last-used display, revocation on the next request, scoped permissions no wider than the creator's, keys never shown again after creation, audit entries, expiry (P5-T04); optional IP allow-list (Beta) | done P5-T04 (IP allow-list: Beta) |
-| S3 | **Forged deposit via fake token events** (malicious contract emits `transfer` to our vault with a victim's routing ID) | indexer | only allow-listed contract IDs count; classic-asset contract IDs are derived deterministically from code + issuer + passphrase; reconciliation R1 backstop | **critical**, P3/P4 |
-| S4 | Forged webhooks to merchants | merchant side | Standard Webhooks HMAC signatures, timestamp tolerance, SDK verification helper, docs warn to verify raw body | P6 |
-| S5 | RPC provider returns fabricated or stale events | indexer | verify network passphrase at start; sanity checks (ledger monotonicity, close-time plausibility); reconciliation against `balance()`; mainnet: cross-check a second provider for balance reads (Phase 12) | P4 / P12 |
+| S3 | **Forged deposit via fake token events** (malicious contract emits `transfer` to our vault with a victim's routing ID) | indexer | only allow-listed contract IDs count; classic-asset contract IDs are derived deterministically from code + issuer + passphrase; reconciliation R1 backstop | **critical**, done P3/P4 |
+| S4 | Forged webhooks to merchants | merchant side | Standard Webhooks HMAC signatures, timestamp tolerance, SDK verification helper, docs warn to verify raw body | done P6 |
+| S5 | RPC provider returns fabricated or stale events | indexer | verify network passphrase at start; sanity checks (ledger monotonicity, close-time plausibility); reconciliation against `balance()`; https only in production (P10-T03); mainnet: cross-check a second provider for balance reads (Phase 12) | done P4, second provider P12 |
 | S6 | Cross-site request forgery: a malicious page makes a signed-in member's browser change data | api | `SameSite=Lax` cookie; the API accepts data-changing requests with the session cookie only from the dashboard's `Origin` (`origin_not_allowed`); API keys are not browser credentials (P5-T03) | done P5-T03 |
 | S7 | A route shipped without any access check | api | contracts must declare `access` (no default); global deny-by-default guard; route-table meta-test fails CI on any undeclared handler (P5-T03) | done P5-T03 |
 | S8 | Registering an address one does not control: another business's vault (to watch its deposits, or to block its owner), a token contract, or a contract on another network | api | the RPC must hold a contract at the address on this environment's network, and token contracts (SACs) are refused; each RPC proves its network passphrase first; one organization per address (global unique key, the refusal never names the other organization), so deposits are never shown to two tenants; registering moves no money (non-custodial). Squatting an address blocks its real owner: support case today, proof of control by signed challenge in Beta | P5-T08 / Beta |
-| T1 | Tampering with ledger rows (bug or insider) | db | immutable triggers, revoked UPDATE/DELETE grants, balanced-entry constraint, reconciliation R2, audit log; later: hash-chained journal entries for tamper evidence | P2 |
-| T2 | Mass assignment or parameter tampering (changing `org_id`, `customer` across tenants) | api | Zod strict schemas (unknown keys rejected); org and env from auth context only, never from the body; RLS `WITH CHECK` | P5 |
-| T3 | Replay or double-processing causing double credit | indexer | DB unique constraints (three levels), idempotent processing, property tests | P4 |
+| T1 | Tampering with ledger rows (bug or insider) | db | immutable triggers, revoked UPDATE/DELETE grants, balanced-entry constraint, reconciliation R2, audit log; later: hash-chained journal entries for tamper evidence | done P2 |
+| T2 | Mass assignment or parameter tampering (changing `org_id`, `customer` across tenants) | api | Zod strict schemas (unknown keys rejected); org and env from auth context only, never from the body; RLS `WITH CHECK` | done P5 |
+| T3 | Replay or double-processing causing double credit | indexer | DB unique constraints (three levels), idempotent processing, property tests | done P4 |
 | T4 | A client retry (network timeout) repeats a write, or a key is reused to fetch another request's stored response | api | `Idempotency-Key`: the key row, the request's changes and the stored response commit in one transaction; per-key advisory lock refuses a concurrent duplicate; fingerprint of method, path, query and body refuses reuse with another request (422); keys scoped to organization + environment; access checked again before a replay; responses holding secrets are never stored (the route refuses the header) | done P5-T05 |
-| R1 | Operator denies a manual attribution or key revocation | api | append-only audit log with actor, IP, request ID; exception trails | P5 |
-| I1 | **Cross-tenant data leak** (IDOR) | api / db | service-layer scoping + RLS with `FORCE`; 404 for foreign IDs; automated cross-tenant test suite over every endpoint (P5-T13: generated from the route table, other tenant, other tenant's key, other environment) | **critical**, P5 |
-| I2 | Secrets in logs or error reports | all | Pino redaction paths (`authorization`, `*secret*`, `cookie`, `set-cookie`); request bodies are never logged; query values, the password-reset token path and redirect `Location` values are redacted in request logs (P5-T02); Sentry/OTel scrubbing | P1 / P5 |
-| I3 | Webhook secret disclosure from DB dump | db | AES-256-GCM envelope encryption with KEK outside DB (KMS / env) | P6 |
-| I4 | Enumeration of customers via routing IDs | api / chain | random 63-bit routing IDs; addresses only returned to authorised callers. On-chain events are public by nature; we document that business volume is publicly observable on Stellar. | P3 |
-| D1 | API flooding / expensive queries | api | token-bucket rate limits per key, member and address, and per address for failed authentication before any credential lookup (P5-T06); pagination caps (max 100); query timeouts (`statement_timeout`), indexes | rate limits done P5-T06 |
-| D2 | Webhook endpoint that tarpits (slow responses) | worker | 10 s timeout, per-endpoint concurrency cap, auto-disable | P6 |
+| R1 | Operator denies a manual attribution or key revocation | api | append-only audit log with actor, IP, request ID; exception trails | done P5 |
+| I1 | **Cross-tenant data leak** (IDOR) | api / db | service-layer scoping + RLS with `FORCE`; 404 for foreign IDs; automated cross-tenant test suite over every endpoint (P5-T13: generated from the route table, other tenant, other tenant's key, other environment) | **critical**, done P5 |
+| I2 | Secrets in logs or error reports | all | Pino redaction paths (`authorization`, `*secret*`, `cookie`, `set-cookie`); request bodies are never logged; query values, the password-reset token path and redirect `Location` values are redacted in request logs (P5-T02); Sentry/OTel scrubbing when they are added | done P1 / P5 |
+| I3 | Webhook secret disclosure from DB dump | db | AES-256-GCM envelope encryption with KEK outside DB (KMS / env) | done P6 |
+| I4 | Enumeration of customers via routing IDs | api / chain | random 63-bit routing IDs; addresses only returned to authorised callers. On-chain events are public by nature; we document that business volume is publicly observable on Stellar. | done P3 |
+| D1 | API flooding / expensive queries | api | token-bucket rate limits per key, member and address, and per address for failed authentication before any credential lookup (P5-T06); pagination caps (max 100); query timeouts (`statement_timeout`), indexes; measured with 100,000 deposits every night (P10-T02) | done |
+| D2 | Webhook endpoint that tarpits (slow responses) | worker | 10 s timeout, per-endpoint concurrency cap, auto-disable | done P6 |
 | D3 | Event flood to a vault (dust attack: thousands of tiny transfers) | indexer | processing is O(1) per event; batching; per-destination **deduplication and aggregation** of exceptions: 20 separate ones per destination and type, then one collective exception that links every deposit (P8-T04); optional minimum-amount threshold for creating exceptions (still ledgered) in Beta | aggregation done P8-T04 / Beta |
-| D4 | RPC outage beyond retention → missed events | indexer | retention-headroom alerting, halt on gap, backfill path, second RPC provider | P4 / Beta |
+| D4 | RPC outage beyond retention → missed events | indexer | retention-headroom alerting, halt on gap, backfill path, second RPC provider | done P4; second provider Beta |
 | D5 | Test deposits used to exhaust friendbot, or to keep requests open | api | one at a time per organization, five per process, 25 s limit, no database transaction held; needs `deposit_addresses:write`; testnet only | P9-T04 |
-| E1 | Privilege escalation via role changes | api | only owners grant, change or remove the owner role; cannot demote last owner; re-auth for role changes; audit | P5 |
-| E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests: built in P6-T03 (`@centrava/core/webhooks` rules, `apps/worker/src/webhooks/http/safe-fetch.ts`, bypass suite against a live server) | **critical**, P6 |
-| E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge` *(verify option name)*, Renovate with review, no auto-merge for runtime deps, `npm audit`/OSV scanning, CodeQL, pinned GitHub Actions by SHA, SBOM, provenance | P1 |
-| E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | P1 / P10 |
+| E1 | Privilege escalation via role changes | api | only owners grant, change or remove the owner role; cannot demote last owner; re-auth for role changes; audit | done P5 |
+| E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests: built in P6-T03 (`@centrava/core/webhooks` rules, `apps/worker/src/webhooks/http/safe-fetch.ts`, bypass suite against a live server) | **critical**, done P6 |
+| E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge`, install scripts denied, daily OSV scan (P10-T03; until then none ran), CodeQL, GitHub Actions pinned by SHA; SBOM and provenance with releases (P10-T08) | done, except releases |
+| E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | defaults done P1; guide P10-T06 |
+| S9 | Clickjacking or script injection in the dashboard | web | Content-Security-Policy with a nonce per request, no framing by other sites, React escaping, no HTML from users (P10-T03) | done P10-T03 |
 
 ## 5. Vault contract threats (template)
 
@@ -87,7 +88,7 @@ flowchart LR
 | Malicious upgrade | admin-only upgrade; recommend timelock + multisig; publish Wasm hashes |
 | Withdrawal of an unexpected token | token allow-list |
 | Muxed address in storage key | host rejects it (CAP-84); covered by test |
-| State archival making the vault unusable | TTL extension guidance + monitoring *(verify P0)* |
+| State archival making the vault unusable | TTL extension guidance + monitoring  |
 
 ## 6. Abuse cases specific to deposits
 

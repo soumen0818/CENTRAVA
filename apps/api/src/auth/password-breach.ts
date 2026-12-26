@@ -70,10 +70,32 @@ export const PASSWORD_SETTING_PATHS = ["/sign-up/email", "/change-password", "/r
 
 export const PASSWORD_COMPROMISED = "PASSWORD_COMPROMISED";
 
-/** Better Auth plugin: runs the check just before a new password is hashed on those paths. */
-export function passwordBreachCheck(checker: PasswordBreachChecker) {
+export const PASSWORD_PREDICTABLE = "PASSWORD_PREDICTABLE";
+
+/** Words an attacker tries first here (ASVS 6.1.2, 6.2.11), besides the person's own address and name. */
+const CONTEXT_WORDS = ["centrava", "stellar"];
+/** What must be left of a password without those words; twelve characters are required in all. */
+const MIN_REMAINING = 8;
+
+/** True when the password is little more than words about us or about the person: `Centrava2026!`. */
+export function isPredictable(password: string, personal: readonly unknown[]): boolean {
+  const words = [...CONTEXT_WORDS, ...personal.flatMap((value) => String(value ?? "").split(/[^\p{L}\p{N}]+/u))]
+    .map((word) => word.toLowerCase())
+    .filter((word) => word.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  const lower = password.toLowerCase();
+  let remaining = lower;
+  for (const word of words) remaining = remaining.replaceAll(word, "");
+  return remaining !== lower && remaining.replace(/[^\p{L}\p{N}]/gu, "").length < MIN_REMAINING;
+}
+
+/**
+ * Better Auth plugin: runs just before a new password is hashed on those paths. Without a checker
+ * (`PASSWORD_BREACH_CHECK=off`) only the predictable ones are refused.
+ */
+export function passwordRules(checker: PasswordBreachChecker | undefined) {
   return {
-    id: "centrava-password-breach-check",
+    id: "centrava-password-rules",
     init(ctx) {
       const hash = ctx.password.hash;
       return {
@@ -81,9 +103,18 @@ export function passwordBreachCheck(checker: PasswordBreachChecker) {
           password: {
             ...ctx.password,
             async hash(password: string) {
-              const path = tryGetCurrentAuthEndpointContext()?.path;
+              const endpoint = tryGetCurrentAuthEndpointContext();
+              const path = endpoint?.path;
               if (path !== undefined && (PASSWORD_SETTING_PATHS as readonly string[]).includes(path)) {
-                if ((await checker.check(password)) === "breached") {
+                const user = endpoint?.context.session?.user ?? (endpoint?.body as Record<string, unknown> | undefined);
+                const [mailbox] = String(user?.["email"] ?? "").split("@");
+                if (isPredictable(password, [mailbox, user?.["name"]])) {
+                  throw APIError.from("BAD_REQUEST", {
+                    code: PASSWORD_PREDICTABLE,
+                    message: "This password is easy to guess: it is mostly your name, your email address or ours.",
+                  });
+                }
+                if ((await checker?.check(password)) === "breached") {
                   throw APIError.from("BAD_REQUEST", {
                     code: PASSWORD_COMPROMISED,
                     message:

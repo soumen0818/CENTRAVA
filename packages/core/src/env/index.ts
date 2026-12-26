@@ -3,6 +3,7 @@ export {
   httpUrl,
   httpUrlList,
   isPlaceholder,
+  isUnencrypted,
   logLevel,
   nodeEnv,
   optional,

@@ -29,6 +29,7 @@ import { ExceptionsService } from "./exceptions/exceptions.service.js";
 import { HealthController } from "./health/health.controller.js";
 import { IdempotencyService } from "./http/idempotency.js";
 import { ProblemDetailsFilter } from "./http/problem-details.filter.js";
+import { requestContext } from "./http/request-context.js";
 import { RequestValidationInterceptor } from "./http/request-validation.interceptor.js";
 import { IndexerStatusController } from "./indexer/indexer-status.controller.js";
 import { LedgerController } from "./ledger/ledger.controller.js";
@@ -79,6 +80,7 @@ export class AppModule {
               level: env.LOG_LEVEL,
               // Password-reset links carry their token in the path.
               secretPathPrefixes: [`${AUTH_BASE_PATH}/reset-password/`],
+              context: requestContext,
             }),
             options.logDestination ?? logDestination(),
           ],

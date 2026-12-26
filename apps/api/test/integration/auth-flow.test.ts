@@ -189,7 +189,7 @@ describe("sign-up → verify → sign-in → create organization", () => {
       [address],
     );
     expect(rows[0]?.password).not.toContain(PASSWORD);
-    expect(rows[0]?.password).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/); // salt:key
+    expect(rows[0]?.password).toMatch(/^scrypt\$32768\$8\$3\$/); // password-hash.ts
   });
 
   it("rejects passwords shorter than 12 characters", async () => {
@@ -422,6 +422,55 @@ describe("two-factor authentication (TOTP)", () => {
     const withCode = await post("/two-factor/verify-backup-code", { code: backupCodes[0] }, pending);
     expect(withCode.status).toBe(200);
     expect(cookiesOf(withCode)).toMatch(/centrava\.session_token=/);
+  });
+
+  it("accepts each code once, also when two requests send it at the same moment", async () => {
+    const { address, cookie } = await verifiedUser();
+    const enabled = await post("/two-factor/enable", { password: PASSWORD }, cookie);
+    const secret = new URL(enabled.body.totpURI as string).searchParams.get("secret") as string;
+    const setUpCode = totp(secret);
+    expect((await post("/two-factor/verify-totp", { code: setUpCode }, cookie)).status).toBe(200);
+
+    const pending = async () => cookiesOf(await post("/sign-in/email", { email: address, password: PASSWORD }));
+    // The code that turned 2FA on cannot sign in as well.
+    const reused = await post("/two-factor/verify-totp", { code: setUpCode }, await pending());
+    expect(reused.status).toBe(401);
+    expect(reused.body.code).toBe("CODE_ALREADY_USED");
+    expect(cookiesOf(reused)).not.toMatch(/session_token=[^;]+/);
+
+    const [first, second] = [await pending(), await pending()];
+    // Better Auth allows 3 codes per 10 seconds from one address.
+    await new Promise((resolve) => setTimeout(resolve, 10_500));
+    // The next code is accepted early (clocks differ a little): once, although two sign-ins send it.
+    const next = totp(secret, Date.now() + 30_000);
+    const results = await Promise.all([
+      post("/two-factor/verify-totp", { code: next, trustDevice: true }, first),
+      post("/two-factor/verify-totp", { code: next }, second),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
+    // "Trust this device" is not on offer: 2FA cannot be skipped next time.
+    for (const result of results) expect(cookiesOf(result)).not.toMatch(/trust_device/);
+  });
+});
+
+describe("the log", () => {
+  it("records each sign-in with its outcome and the client's address, never with the email or password", async () => {
+    const { address, cookie } = await verifiedUser();
+    await post("/sign-in/email", { email: address, password: "not the right password" });
+    await request(app.getHttpServer())
+      .get("/v1/whoami")
+      .set({ Cookie: cookie, "Centrava-Environment": "testnet", "X-Forwarded-For": "203.0.113.9" });
+    const lines = logs.flatMap((chunk) => chunk.trim().split("\n")).map((line) => JSON.parse(line));
+    const attempts = lines.filter((line) => line.event === "auth.password_sign_in");
+    expect(attempts.map((line) => line.outcome)).toEqual(["success", "failure"]);
+    expect(attempts[0].account).toMatch(/^[0-9a-f]{16}$/);
+    expect(attempts[1].account).toBe(attempts[0].account); // tries on one account can be counted
+    // No proxy is trusted here, so the address is the connection's, whatever the client claims.
+    const whoami = lines.find((line) => line.req?.url === "/v1/whoami");
+    expect(whoami.clientIp).toMatch(/127\.0\.0\.1|::1/);
+    expect(JSON.stringify(attempts)).not.toContain(address);
+    expect(logs.join("")).not.toContain(PASSWORD);
+    expect(logs.join("")).not.toContain("not the right password");
   });
 });
 

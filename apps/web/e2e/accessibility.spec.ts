@@ -1,9 +1,10 @@
 // P7-T08: the dashboard without a mouse, and the pages the other tests do not check: signed out,
 // before the first record, and the shell's own menus. Pages with records are checked where the
 // records are made (operations, developers and settings).
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expectAccessible, expectPagesAccessible, tabTo } from "./support/accessibility.js";
 import { createOrganization, newPerson, signIn, signUp } from "./support/people.js";
+import { expect, test } from "./support/test.js";
 
 test.describe.configure({ mode: "serial" });
 

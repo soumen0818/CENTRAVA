@@ -3,6 +3,7 @@ import {
   checkStellarEnv,
   flag,
   httpUrl,
+  isUnencrypted,
   loadEnvOrExit,
   logLevel,
   nodeEnv,
@@ -110,6 +111,12 @@ export const apiEnvSchema = z
         path: ["SMTP_URL"],
         message: "is required in production (without it, emails with sign-in links would only be logged)",
       });
+    }
+    // Over http the session cookie would travel readable, and Better Auth would not mark it `Secure`.
+    for (const name of ["APP_URL", "API_URL", "BETTER_AUTH_URL"] as const) {
+      if (env.NODE_ENV === "production" && isUnencrypted(env[name])) {
+        ctx.addIssue({ code: "custom", path: [name], message: "must use https:// in production" });
+      }
     }
     if (env.NODE_ENV === "production" && env.ALLOW_HTTP_WEBHOOKS) {
       ctx.addIssue({

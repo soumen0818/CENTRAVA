@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { expectAccessible, expectPagesAccessible } from "./support/accessibility.js";
 import { createOrganization, newPerson, signIn, signUp } from "./support/people.js";
+import { expect, test } from "./support/test.js";
 
 const PAGES = ["/", "/product", "/developers", "/security", "/about", "/terms", "/privacy"];
 
@@ -101,4 +101,17 @@ test("a theme chosen in the dashboard stays there: the website and sign-in follo
   await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
+});
+
+test("every page forbids framing and foreign scripts, and the documentation too", async ({ request }) => {
+  for (const path of ["/", "/sign-in", "/docs", "/no-such-page.html"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    expect(headers["content-security-policy"], path).toContain("object-src 'none'");
+    expect(headers["x-frame-options"], path).toBe("DENY");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["strict-transport-security"], path).toMatch(/max-age=31536000/);
+    expect(headers["x-powered-by"], path).toBeUndefined();
+  }
+  expect((await request.get("/")).headers()["content-security-policy"]).not.toMatch(/script-src[^;]*unsafe/);
 });

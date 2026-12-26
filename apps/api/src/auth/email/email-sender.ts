@@ -24,9 +24,12 @@ export class SmtpEmailSender implements EmailSender {
   constructor(
     smtpUrl: string,
     private readonly from: string,
+    options: { requireTls: boolean },
   ) {
-    // The URL holds the SMTP password; nodemailer never logs it (logger: false).
-    this.transport = createTransport(smtpUrl, { from });
+    // The URL holds the SMTP password; nodemailer never logs it (logger: false). On an `smtp://`
+    // connection encryption is only an offer of the server, which an attacker in between can remove:
+    // the emails carry reset links, so nothing is sent without it.
+    this.transport = createTransport({ url: smtpUrl, requireTLS: options.requireTls }, { from });
   }
 
   async send(message: EmailMessage): Promise<void> {

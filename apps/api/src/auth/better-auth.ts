@@ -16,8 +16,10 @@ import { type AuthAuditSink, auditDatabaseHooks } from "./auth-audit.js";
 import type { EmailSender } from "./email/email-sender.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
 import { invitationHooks } from "./invitation-hooks.js";
+import { oneTimeCodes } from "./one-time-codes.js";
 import { checkOrganizationSlug } from "./organization-slug-hook.js";
-import { type PasswordBreachChecker, passwordBreachCheck } from "./password-breach.js";
+import { type PasswordBreachChecker, passwordRules } from "./password-breach.js";
+import { hashPassword, verifyPassword } from "./password-hash.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
 import { TERMS_FIELDS, termsAcceptance } from "./terms-acceptance.js";
 
@@ -99,6 +101,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
       // ASVS 4 V2.1.1–2.1.2: at least 12 characters, long passphrases allowed.
       minPasswordLength: 12,
       maxPasswordLength: 128,
+      password: { hash: hashPassword, verify: verifyPassword },
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: async ({ user, url }) => {
@@ -173,7 +176,8 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
       }),
       termsAcceptance(),
-      ...(passwordBreachChecker === undefined ? [] : [passwordBreachCheck(passwordBreachChecker)]),
+      oneTimeCodes(database, env.BETTER_AUTH_SECRET),
+      passwordRules(passwordBreachChecker),
     ],
   });
 }

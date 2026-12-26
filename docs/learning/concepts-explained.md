@@ -1072,3 +1072,12 @@ with 50,000 customers and 100,000 deposits and measure there. That is how we fou
 customer of the business to find one: 15 payments per second instead of 153.
 **p95:** 95 of 100 requests are at least this fast. An average hides the few people who wait; p95 shows them.
 **In our code:** `pnpm test:performance`; `loadVolume` in `packages/db/src/testing/volume.ts`.
+
+### Why a browser needs to be told what is allowed
+**What:** a Content-Security-Policy is a list the server sends with a page: only these scripts may run, no other site
+may show this page in a frame.
+**Why:** if an attacker ever gets a script into a page, the browser refuses to run it, because it does not carry the
+random number (the "nonce") made for this one request. It is a second lock behind the first.
+**A lesson from our review:** our document said we had this, and we did not. A security document is a claim. A test
+turns it into a fact: now every browser test fails if a page breaks the policy.
+**In our code:** `apps/web/lib/security-headers.ts`, `apps/web/e2e/support/test.ts`.

@@ -3,10 +3,11 @@
 // tests then read those records in the dashboard. They share one signed-in browser context.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expectAccessible, expectPagesAccessible, firstRecord } from "./support/accessibility.js";
 import { createOrganization, fromStack, newPerson, signIn, signUp } from "./support/people.js";
 import { WEB_URL } from "./support/ports.js";
+import { expect, test } from "./support/test.js";
 
 const run = promisify(execFile);
 const CUSTOMER = "user_8842";

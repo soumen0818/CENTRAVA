@@ -1,6 +1,8 @@
-import { All, Controller, Inject, Req, Res } from "@nestjs/common";
+import { createHmac } from "node:crypto";
+import { All, Controller, Inject, Logger, Req, Res } from "@nestjs/common";
 import { toNodeHandler } from "better-auth/node";
 import type { Request, Response } from "express";
+import { API_ENV, type ApiEnv } from "../config/env.js";
 import { ApiError } from "../http/api-error.js";
 import { WithoutContract } from "../http/route.js";
 import { Public } from "./access.js";
@@ -9,6 +11,20 @@ import { isAllowedAuthEndpoint } from "./auth-endpoints.js";
 import { AUTH_BASE_PATH, type Auth, CLIENT_IP_HEADER } from "./better-auth.js";
 import { AUTH } from "./tokens.js";
 
+/** Endpoints whose use is a security event, with its name in the log (security-architecture.md §4.1). */
+const SECURITY_EVENTS: Readonly<Record<string, string>> = {
+  "/sign-up/email": "auth.sign_up",
+  "/sign-in/email": "auth.password_sign_in",
+  "/two-factor/verify-totp": "auth.totp",
+  "/two-factor/verify-backup-code": "auth.backup_code",
+  "/sign-out": "auth.sign_out",
+  "/request-password-reset": "auth.password_reset_requested",
+  "/reset-password": "auth.password_reset",
+  "/change-password": "auth.password_change",
+  "/two-factor/enable": "auth.two_factor_setup",
+  "/two-factor/disable": "auth.two_factor_disable",
+};
+
 /**
  * Serves Better Auth under /v1/auth inside Nest, so these requests get the same security headers,
  * request IDs, logging, body limit and 404 handling as the rest of the API. The responses follow
@@ -16,9 +32,13 @@ import { AUTH } from "./tokens.js";
  */
 @Controller()
 export class AuthController {
+  private readonly logger = new Logger("SecurityEvents");
   private readonly handler: (request: Request, response: Response) => Promise<void>;
 
-  constructor(@Inject(AUTH) auth: Auth) {
+  constructor(
+    @Inject(AUTH) auth: Auth,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {
     this.handler = toNodeHandler(auth);
   }
 
@@ -42,7 +62,37 @@ export class AuthController {
     if (path === "/change-password" && isPlainObject(request.body)) {
       request.body = { ...request.body, revokeOtherSessions: true };
     }
+    // "Trust this device" would let a stolen code skip 2FA for 30 days. The dashboard does not offer it.
+    if (path.startsWith("/two-factor/verify-") && isPlainObject(request.body)) {
+      const { trustDevice: _, ...body } = request.body;
+      request.body = body;
+    }
+    this.logSecurityEvent(path, request, response);
     await this.handler(request, response);
+  }
+
+  /**
+   * One line per sign-in, code, reset and so on, once its outcome is known. The account is a keyed hash
+   * of the address: enough to see many tries against one account, without addresses in the logs.
+   */
+  private logSecurityEvent(path: string, request: Request, response: Response): void {
+    const event = SECURITY_EVENTS[path];
+    if (event === undefined) return;
+    const email = isPlainObject(request.body) ? request.body["email"] : undefined;
+    const account =
+      typeof email === "string"
+        ? createHmac("sha256", this.env.BETTER_AUTH_SECRET)
+            .update(`log-account:${email.trim().toLowerCase()}`)
+            .digest("hex")
+            .slice(0, 16)
+        : undefined;
+    const clientIp = request.ip;
+    response.once("finish", () => {
+      const outcome = response.statusCode < 400 ? "success" : "failure";
+      const line = { msg: `${event} ${outcome}`, event, outcome, status: response.statusCode, account, clientIp };
+      if (outcome === "success") this.logger.log(line);
+      else this.logger.warn(line);
+    });
   }
 }
 

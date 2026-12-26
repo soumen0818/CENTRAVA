@@ -14,5 +14,6 @@ export interface ThemeScriptProps {
 export function ThemeScript({ nonce, choicePaths }: ThemeScriptProps) {
   const script = choicePaths ? themeInitScriptFor(choicePaths) : themeInitScript;
   // dangerouslySetInnerHTML is safe here: a fixed, constant script with no user input.
-  return <script nonce={nonce} dangerouslySetInnerHTML={{ __html: script }} />;
+  // Browsers hide the nonce from scripts, so React would find a different value when it hydrates.
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: script }} />;
 }

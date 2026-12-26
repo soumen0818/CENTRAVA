@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { breachCount, HIBP_RANGE_URL, HibpPasswordChecker } from "./password-breach.js";
+import { breachCount, HIBP_RANGE_URL, HibpPasswordChecker, isPredictable } from "./password-breach.js";
 
 const PASSWORD = "correct horse battery staple";
 const SHA1 = createHash("sha1").update(PASSWORD).digest("hex").toUpperCase();
@@ -23,6 +23,18 @@ describe("breachCount", () => {
   it("refuses a malformed count", () => {
     expect(() => breachCount(`${SUFFIX}:many`, SUFFIX)).toThrow(/malformed/);
   });
+});
+
+describe("isPredictable", () => {
+  it.each(["Centrava2026!", "centravacentrava", "soumen.das-1234", "StellarCentrava1"])("refuses %s", (password) => {
+    expect(isPredictable(password, ["soumen", "Soumen Das"])).toBe(true);
+  });
+  it.each(["correct horse battery staple", "my centrava login for monday", "zR8-qkLw92mPx"])(
+    "allows %s",
+    (password) => {
+      expect(isPredictable(password, ["soumen", undefined, "Al"])).toBe(false);
+    },
+  );
 });
 
 describe("HibpPasswordChecker", () => {

@@ -49,6 +49,7 @@ export class AccessGuard implements CanActivate {
       }
       throw error;
     }
+    request[PRINCIPAL] = principal; // also for the log line of a request refused below
     this.limits.principal(principal, response);
     if (!principal.permissions.has(access.permission)) {
       throw new ApiError(
@@ -56,7 +57,6 @@ export class AccessGuard implements CanActivate {
         `This needs the \`${access.permission}\` permission, which you do not have.`,
       );
     }
-    request[PRINCIPAL] = principal;
     return true;
   }
 }

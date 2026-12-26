@@ -3,6 +3,7 @@ import type { HostResolver } from "@centrava/core/webhooks";
 import type { Type } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
+import { Logger } from "nestjs-pino";
 import type { DestinationStream } from "pino";
 import { AppModule } from "../app.module.js";
 import type { EmailSender } from "../auth/email/email-sender.js";
@@ -41,6 +42,8 @@ export async function createTestApp(
     controllers: options.controllers ?? [],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);
+  // As in main.ts, for tests that read the log.
+  if (options.logDestination !== undefined) app.useLogger(app.get(Logger));
   configureApp(app, { trustProxy: env.TRUST_PROXY });
   await app.init();
   return app;

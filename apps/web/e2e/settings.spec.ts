@@ -1,5 +1,5 @@
 // P7-T07: an owner protects the organization and manages its people; a member meets the rule.
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expectAccessible, expectPagesAccessible } from "./support/accessibility.js";
 import {
   ageSignIns,
@@ -12,6 +12,7 @@ import {
   signUp,
   withinLimit,
 } from "./support/people.js";
+import { expect, test } from "./support/test.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -185,7 +186,7 @@ test("an old sign-in shows its sessions only after password and code, and ends t
   await withinLimit(
     page,
     async () => {
-      await page.getByLabel("Code from your authenticator app").fill(authenticatorCode(setupKey));
+      await page.getByLabel("Code from your authenticator app").fill(authenticatorCode(setupKey, Date.now() + 30_000));
       await page.getByRole("button", { name: "Continue" }).click();
     },
     () => sessions.waitFor(),
