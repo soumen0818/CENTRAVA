@@ -1096,3 +1096,19 @@ random number (the "nonce") made for this one request. It is a second lock behin
 **A lesson from our review:** our document said we had this, and we did not. A security document is a claim. A test
 turns it into a fact: now every browser test fails if a page breaks the policy.
 **In our code:** `apps/web/lib/security-headers.ts`, `apps/web/e2e/support/test.ts`.
+
+### "Done" needs evidence
+**What:** a Definition of Done is a list of promises written before the work. At the end each one needs a proof that
+somebody else can repeat: a test, a measurement or a recording. "I believe it works" does not count.
+**What our check found:** two promises that everybody thought were kept were not. The documents said that every log line has
+a trace ID, and none had. And "the indexer survives a crash" was tested by simulating failures inside it, never by killing
+the real program.
+**In our code:** [MVP acceptance](../product/mvp-acceptance.md); the crash test in
+`apps/indexer/test/integration/local-network.test.ts`.
+
+### Trace ID
+**What:** a number that travels with a request from one company's system to the next, in the header `traceparent`. Each
+system writes it in its logs.
+**Why:** a customer says "my call at 10:42 failed". With the same number in their logs and in ours, both look at the same
+request. Our own request ID does this too, but only inside Centrava.
+**In our code:** `packages/observability/src/request-tracing.ts`.

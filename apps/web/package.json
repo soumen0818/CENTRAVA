@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
     "clean": "rm -rf .next .turbo",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "demo:record": "playwright test --config e2e/demo/playwright.config.ts"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",
@@ -32,6 +33,7 @@
     "@axe-core/playwright": "4.14.1",
     "@centrava/config": "workspace:*",
     "@centrava/db": "workspace:*",
+    "@centrava/stellar": "workspace:*",
     "@playwright/test": "1.66.0",
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/dom": "10.4.2",

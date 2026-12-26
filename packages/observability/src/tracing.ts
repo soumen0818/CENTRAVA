@@ -1,6 +1,6 @@
 // Optional OpenTelemetry tracing: off unless an OTLP endpoint is configured. The SDK is loaded
-// lazily, so services without tracing pay no startup cost. Instrumentations are added per
-// service as they become useful; none are enabled by default.
+// lazily, so services without tracing pay no startup cost. The API makes one span per request
+// (request-tracing.ts); automatic instrumentations are added when they become useful.
 export interface TracingConfig {
   serviceName: string;
   /** OTLP/HTTP base endpoint, e.g. http://localhost:4318. Undefined disables tracing. */

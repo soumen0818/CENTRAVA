@@ -9,7 +9,9 @@
 //   with its ledger entry within 10 s → the ledger equals the vault's on-chain balance → every event
 //   reaches the endpoint, and its signature verifies with the Standard Webhooks reference library
 //   (`standardwebhooks`) → the worker's reconciliation matches the vault, and after a fake posting is
-//   injected into the ledger it reports exactly that difference (P8-T02) → SIGTERM stops both processes cleanly.
+//   injected into the ledger it reports exactly that difference (P8-T02) → the indexer's process is killed
+//   three times while payments arrive, and all ledgers are replayed: every payment is booked once
+//   (P10-T07) → SIGTERM stops both processes cleanly.
 //
 // Needs the local network (`pnpm dev:infra`), Docker, stellar-cli and the release Wasm. Run with
 // `pnpm test:chain` (CI job "Chain integration (local network)"). Play money only.
@@ -185,6 +187,38 @@ async function balance(type: string, ref: { destinationId?: string; customerId?:
   return BigInt(row?.balance ?? "0");
 }
 
+/** The indexer, as deployed: the built app in its own process. Resolves when it holds the stream. */
+async function startIndexer(): Promise<void> {
+  const port = await freePort();
+  indexerUrl = `http://127.0.0.1:${port}`;
+  indexer = spawn("node", [resolve(repoRoot, "apps/indexer/dist/main.js")], {
+    env: {
+      PATH: process.env["PATH"],
+      NODE_ENV: "production",
+      LOG_LEVEL: "info",
+      INDEXER_PORT: String(port),
+      DATABASE_URL_SYSTEM: database.urls.system,
+      STELLAR_NETWORK: "local",
+      STELLAR_RPC_URLS: RPC_URL,
+      STELLAR_NETWORK_PASSPHRASE: PASSPHRASE,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  indexer.stdout?.on("data", (chunk: Buffer) => logs.push(chunk.toString()));
+  indexer.stderr?.on("data", (chunk: Buffer) => logs.push(chunk.toString()));
+  // Ready and holding the stream (the vault is watched from its registration ledger).
+  await waitFor(
+    "the indexer to be ready and hold the stream",
+    async () => {
+      const response = await fetch(`${indexerUrl}/readyz`).catch(() => undefined);
+      if (response?.status !== 200) return undefined;
+      const body = (await response.json()) as { role: { streams: number[]; processor: boolean } };
+      return body.role.streams.includes(0) && body.role.processor ? body : undefined;
+    },
+    60_000,
+  );
+}
+
 // ---------------------------------------------------------------- setup
 
 beforeAll(async () => {
@@ -314,35 +348,7 @@ beforeAll(async () => {
     60_000,
   );
 
-  // The indexer, as deployed: the built app in its own process.
-  const port = await freePort();
-  indexerUrl = `http://127.0.0.1:${port}`;
-  indexer = spawn("node", [resolve(repoRoot, "apps/indexer/dist/main.js")], {
-    env: {
-      PATH: process.env["PATH"],
-      NODE_ENV: "production",
-      LOG_LEVEL: "info",
-      INDEXER_PORT: String(port),
-      DATABASE_URL_SYSTEM: database.urls.system,
-      STELLAR_NETWORK: "local",
-      STELLAR_RPC_URLS: RPC_URL,
-      STELLAR_NETWORK_PASSPHRASE: PASSPHRASE,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  indexer.stdout?.on("data", (chunk: Buffer) => logs.push(chunk.toString()));
-  indexer.stderr?.on("data", (chunk: Buffer) => logs.push(chunk.toString()));
-  // Ready and holding the stream (the vault is watched from its registration ledger).
-  await waitFor(
-    "the indexer to be ready and hold the stream",
-    async () => {
-      const response = await fetch(`${indexerUrl}/readyz`).catch(() => undefined);
-      if (response?.status !== 200) return undefined;
-      const body = (await response.json()) as { role: { streams: number[]; processor: boolean } };
-      return body.role.streams.includes(0) && body.role.processor ? body : undefined;
-    },
-    60_000,
-  );
+  await startIndexer();
 }, 600_000);
 
 afterAll(async () => {
@@ -616,7 +622,7 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     await waitFor("their webhooks", async () => (received.length >= 10 ? true : undefined), 30_000);
   });
 
-  it("reports it in metrics and readiness, and shuts down cleanly on SIGTERM", async () => {
+  it("reports it in metrics and readiness", async () => {
     const metrics = await (await fetch(`${indexerUrl}/metrics`)).text();
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="attributed"[^}]*\} 2\b/);
     expect(metrics).toMatch(/centrava_deposits_total\{[^}]*attribution="unmatched"[^}]*\} 2\b/);
@@ -625,8 +631,6 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     expect(metrics).toMatch(/centrava_indexer_leases_held\{[^}]*lease="processor"[^}]*\} 1\b/);
     expect((await fetch(`${indexerUrl}/readyz`)).status).toBe(200);
 
-    // The worker counted its deliveries and stops cleanly; first, so that its short-lived
-    // transaction locks cannot show up in the advisory-lock check below.
     // A delivery is counted after its answer is stored, a moment after the receiver got it.
     const { value: workerMetrics } = await waitFor(
       "the tenth delivery to be counted",
@@ -640,6 +644,122 @@ describe("end to end on the local network (P4-T11, P6-T08)", () => {
     );
     expect(workerMetrics).toMatch(/centrava_reconciliation_runs_total\{[^}]*result="matched"[^}]*\} 1\b/);
     expect(workerMetrics).toMatch(/centrava_reconciliation_discrepancies_total\{[^}]*\} 1\b/);
+  });
+
+  it("is killed again and again while payments arrive: nothing is lost or booked twice, also after a replay", async () => {
+    const [customer] = customers;
+    const { encodedAddress } = muxedContractStrategy.encode(
+      { kind: "vault_contract", address: vault },
+      customer.routingId,
+    );
+    const books = async () => {
+      const row = await one<{ events: number; deposits: number; entries: number; postings: number; outbox: number }>(
+        `select (select count(*)::int from chain_events) as events,
+                (select count(*)::int from deposits where org_id = $1) as deposits,
+                (select count(*)::int from journal_entries where org_id = $1) as entries,
+                (select count(*)::int from ledger_postings where org_id = $1) as postings,
+                (select count(*)::int from outbox_events where org_id = $1) as outbox`,
+        [orgId],
+      );
+      if (row === undefined) throw new Error("no counts");
+      return {
+        ...row,
+        held: await balance("vault_holdings", { destinationId }),
+        owed: await balance("customer_liability", { customerId: customer.id }),
+      };
+    };
+    const kill = async () => {
+      const exited = new Promise<unknown>((done) => indexer.once("exit", (_code, signal) => done(signal)));
+      indexer.kill("SIGKILL");
+      expect(await exited).toBe("SIGKILL");
+    };
+    const before = await books();
+
+    // Every amount is different, so a lost, repeated or changed payment cannot hide in a sum.
+    const amounts = Array.from({ length: 12 }, (_, n) => 1_000_000n + BigInt(n));
+    let sent = 0;
+    const paying = (async () => {
+      for (const amount of amounts) {
+        await payTo(encodedAddress, amount);
+        sent += 1;
+      }
+    })();
+    paying.catch(() => undefined); // awaited below
+    const pendingAtKill: number[] = [];
+    for (let round = 0; round < 3; round++) {
+      // The moment a new event is stored: the indexer is between storing and booking it, or right after.
+      const { events } = await books();
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline && (await books()).events === events) await sleep(2);
+      await kill();
+      const pending = await one<{ n: number }>(
+        "select count(*)::int as n from chain_events where processing_status = 'pending'",
+      );
+      pendingAtKill.push(pending?.n ?? 0);
+      // At least one payment arrives while nobody is reading.
+      const missed = sent + 1;
+      await waitFor("a payment during the outage", async () => (sent >= missed ? true : undefined), 30_000);
+      await startIndexer();
+    }
+    await paying;
+    const total = amounts.reduce((sum, amount) => sum + amount, 0n);
+    const { value: after } = await waitFor(
+      "every payment to be booked",
+      async () => {
+        const now = await books();
+        return now.deposits >= before.deposits + amounts.length ? now : undefined;
+      },
+      30_000,
+    );
+    report(`killed 3 times during ${amounts.length} payments; stored but not yet booked at the kill: ${pendingAtKill}`);
+    const booked = await admin.query<{ amount: string }>(
+      "select amount::text from deposits where customer_id = $1 and amount between 1000000 and 1000011 order by amount",
+      [customer.id],
+    );
+    expect(booked.rows.map((row) => row.amount)).toEqual(amounts.map(String));
+    expect(after).toEqual({
+      events: before.events + amounts.length,
+      deposits: before.deposits + amounts.length,
+      entries: before.entries + amounts.length,
+      postings: before.postings + 2 * amounts.length,
+      outbox: before.outbox + amounts.length,
+      held: before.held + total,
+      owed: before.owed - total,
+    });
+
+    // The same ledgers once more, asked for with the operators' command: nothing changes.
+    const range = await one<{ from: number; to: number }>(
+      'select min(ledger)::int as "from", max(ledger)::int as "to" from chain_events',
+    );
+    await run(
+      "node",
+      [
+        resolve(repoRoot, "packages/db/dist/cli/replay.js"),
+        ...["--network", "local", "--from", String(range?.from), "--to", String(range?.to)],
+        ...["--requested-by", newUuid(), "--actor", "ops@example.test", "--reason", "end-to-end check"],
+      ],
+      { env: { PATH: process.env["PATH"], DATABASE_URL_SYSTEM: database.urls.system } },
+    );
+    await waitFor(
+      "the replay",
+      async () => {
+        const replay = await one<{ status: string }>("select status from replay_requests");
+        return replay?.status === "completed" ? true : undefined;
+      },
+      30_000,
+    );
+    expect(await books()).toEqual(after);
+
+    // One webhook for each event, although its producer died three times.
+    await waitFor("their webhooks", async () => (received.length >= after.outbox ? true : undefined), 30_000);
+    const ids = received.map((webhook) => String(webhook.headers["webhook-id"]));
+    expect(ids).toHaveLength(after.outbox);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("shuts down cleanly on SIGTERM", async () => {
+    // The worker first, so that its short-lived transaction locks cannot show up in the
+    // advisory-lock check below.
     const workerExited = new Promise<string>((done) =>
       worker.once("exit", (code, signal) => done(signal ?? `code ${code}`)),
     );

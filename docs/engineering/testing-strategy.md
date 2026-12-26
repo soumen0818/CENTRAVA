@@ -113,6 +113,10 @@ empty, error and stale states · role-based action visibility · confirmation di
 `SecretReveal` shows once · responsive at 1024 px · keyboard-only run of critical flows ·
 axe: zero violations of any severity (WCAG 2.2 A and AA) in both themes.
 
+**Browsers (PRD NFR-10).** Every change is tested in Chromium. `nightly.yml` runs the same tests in Firefox
+and in WebKit, Safari's engine; locally with `E2E_BROWSER=firefox pnpm test:e2e` (first
+`pnpm --filter @centrava/web exec playwright install firefox`).
+
 ### 2.5 Reliability (spec §17.5)
 Implemented with `FakeChain` / `FakeChainSource` from `@centrava/stellar/testing` (an in-memory
 RPC with programmable gaps, resets, failures, latency, lagging nodes, repeated and hidden events;
@@ -212,8 +216,8 @@ deposits with everything the processor writes for them, next to a second busines
 | 63 API reads, every list with its filters, 8 requests at once (`apps/api/test/performance`) | p95 < 250 ms each (500 in the nightly run: GitHub's machines are 2 to 3 times slower) | **p95 55 ms** over all; the slowest 172 ms |
 
 The simulated RPC shows a ledger the moment it closes. The public testnet RPC showed 15 ledgers in a
-row at most 1.4 s after their close time (V95), so on the testnet expect a p95 of about 3.5 s. That
-sum is an estimate, not an end-to-end measurement on the testnet.
+row at most 1.4 s after their close time (V95). Measured end to end on the public testnet (V99, 122
+payments, an empty database): p50 1.7 s, **p95 2.8 s**, slowest 2.8 s.
 
 What it found, now fixed:
 

@@ -1,6 +1,15 @@
-// Browser tests against the real stack (support/stack.ts starts it). Run with `pnpm test:e2e`.
+// Browser tests against the real stack (support/stack.ts starts it). Run with `pnpm test:e2e`, in
+// another browser engine with `E2E_BROWSER=firefox` or `webkit` (Safari's engine).
 import { defineConfig, devices } from "@playwright/test";
 import { WEB_URL } from "./support/ports.js";
+
+const DEVICES = {
+  chromium: devices["Desktop Chrome"], // and Edge, which has the same engine
+  firefox: devices["Desktop Firefox"],
+  webkit: devices["Desktop Safari"],
+};
+const browser = process.env["E2E_BROWSER"] ?? "chromium";
+if (!Object.hasOwn(DEVICES, browser)) throw new Error(`E2E_BROWSER must be one of: ${Object.keys(DEVICES).join(", ")}`);
 
 const ci = process.env["CI"] !== undefined;
 
@@ -15,5 +24,10 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   reporter: "list",
-  use: { ...devices["Desktop Chrome"], baseURL: WEB_URL, actionTimeout: 30_000, screenshot: "only-on-failure" },
+  use: {
+    ...DEVICES[browser as keyof typeof DEVICES],
+    baseURL: WEB_URL,
+    actionTimeout: 30_000,
+    screenshot: "only-on-failure",
+  },
 });

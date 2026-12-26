@@ -50,6 +50,9 @@ next-env.d.ts
 # Playwright output (screenshots of failed browser tests)
 .playwright/
 
+# The recorded demo (pnpm demo:record): attached to releases, not kept in git
+/demo-output/
+
 # Self-hosting: this server's secrets and database backups
 infra/compose/selfhost/selfhost.env
 infra/compose/selfhost/backups/

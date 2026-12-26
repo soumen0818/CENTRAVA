@@ -23,7 +23,8 @@ export function fromStack(
     | "E2E_SHOP_VAULT"
     | "E2E_DATABASE_URL"
     | "E2E_API_LOG"
-    | "E2E_STELLAR_HOME",
+    | "E2E_STELLAR_HOME"
+    | "E2E_INDEXER",
 ): string {
   const value = process.env[name];
   if (value === undefined) throw new Error(`${name} is not set: run through playwright.config.ts`);

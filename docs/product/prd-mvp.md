@@ -154,18 +154,19 @@ apps; SDKs other than TypeScript; compliance certification of any kind.
 
 ## 7. Definition of Done (MVP)
 
-Spec §22 checklist, extended. All items MUST be true and demonstrated in a recorded demo:
+Spec §22 checklist, extended. All items MUST be true and demonstrated in a recorded demo.
+**Met on 2026-12-26:** the evidence for each is in [MVP acceptance](mvp-acceptance.md).
 
-- [ ] Organization, environment, destination, customer and deposit address can be created through UI and API.
-- [ ] The W address decodes back to the intended contract and routing ID (unit + testnet-verified fixtures).
-- [ ] A testnet SAC transfer to the address is detected, validated (network, contract, asset, successful tx) and credited to the right customer.
-- [ ] Replaying the same ledger range creates no duplicate deposit, posting or webhook event.
-- [ ] Killing the indexer mid-stream and restarting it loses and duplicates nothing.
-- [ ] A transfer with an unknown routing ID appears as unmatched, posted to suspense, with an exception.
-- [ ] An outflow from the vault is captured; reconciliation passes after it.
-- [ ] A deliberately introduced mismatch is detected by reconciliation.
-- [ ] The sample app receives and verifies a signed webhook; a retried delivery keeps the same event ID.
-- [ ] Tenant-isolation and API-key-scope tests pass in CI.
-- [ ] No secrets in the repo (gitleaks in CI); `.env.example` only.
-- [ ] Testnet is unmistakable in the UI; no copy implies production readiness.
-- [ ] A new developer can follow `local-development.md` and the quick start to a first credited deposit.
+- [x] Organization, environment, destination, customer and deposit address can be created through UI and API.
+- [x] The W address decodes back to the intended contract and routing ID (unit + testnet-verified fixtures).
+- [x] A testnet SAC transfer to the address is detected, validated (network, contract, asset, successful tx) and credited to the right customer.
+- [x] Replaying the same ledger range creates no duplicate deposit, posting or webhook event.
+- [x] Killing the indexer mid-stream and restarting it loses and duplicates nothing.
+- [x] A transfer with an unknown routing ID appears as unmatched, posted to suspense, with an exception.
+- [x] An outflow from the vault is captured; reconciliation passes after it.
+- [x] A deliberately introduced mismatch is detected by reconciliation.
+- [x] The sample app receives and verifies a signed webhook; a retried delivery keeps the same event ID.
+- [x] Tenant-isolation and API-key-scope tests pass in CI.
+- [x] No secrets in the repo (gitleaks in CI); `.env.example` only.
+- [x] Testnet is unmistakable in the UI; no copy implies production readiness.
+- [x] A new developer can follow `local-development.md` and the quick start to a first credited deposit.

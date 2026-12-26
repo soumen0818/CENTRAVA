@@ -3,6 +3,13 @@
 import { Histogram, METRIC_PREFIX, type Registry } from "@centrava/observability";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
+/** `/v1/deposits/:id`; undefined when no route of ours answered. */
+export function routeTemplate(request: Request): string | undefined {
+  const route: unknown = request.route?.path;
+  // Nest's own 404 handler has a catch-all route.
+  return typeof route === "string" && route !== "/{*splat}" ? route : undefined;
+}
+
 export function httpMetrics(registry: Registry): RequestHandler {
   const duration = new Histogram({
     name: `${METRIC_PREFIX}http_request_duration_seconds`,
@@ -15,13 +22,11 @@ export function httpMetrics(registry: Registry): RequestHandler {
     const started = performance.now();
     // `close` comes after `finish`, and also when the client goes away before the answer.
     response.once("close", () => {
-      const route: unknown = request.route?.path;
       duration.observe(
         {
           // Anybody can send any method; only the usual ones get a series.
           method: /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(request.method) ? request.method : "other",
-          // Nest's own 404 handler has a catch-all route.
-          route: typeof route === "string" && route !== "/{*splat}" ? route : "unmatched",
+          route: routeTemplate(request) ?? "unmatched",
           status: response.writableFinished ? String(response.statusCode) : "aborted",
         },
         (performance.now() - started) / 1_000,

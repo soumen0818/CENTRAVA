@@ -184,12 +184,12 @@ as long as it likes.
 
 | Header | Direction | Purpose |
 |---|---|---|
-| `Centrava-Request-Id` | response | unique per request, also in logs and errors. Clients may send `X-Request-Id`, which is echoed and logged as `client_request_id`. |
+| `Centrava-Request-Id` | response | unique per request, also in logs and errors. Clients may send `X-Request-Id`, which is echoed and logged as `clientRequestId`. |
 | `Idempotency-Key` | request | see §8 |
 | `Idempotent-Replayed` | response | `true` on replay |
 | `Centrava-Environment` | request (dashboard) | environment selection |
 | `Centrava-Organization` | request (dashboard) | organization selection; membership is still checked |
-| `traceparent` | both | W3C trace context (OpenTelemetry) |
+| `traceparent` | both | W3C trace context: the caller's trace ID, or a new one, comes back and is in our logs |
 
 ## 11. Design checklist for every new endpoint
 

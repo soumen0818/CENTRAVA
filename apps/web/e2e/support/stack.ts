@@ -86,7 +86,7 @@ export default async function startStack(): Promise<() => Promise<void>> {
   const stop = async () => {
     await Promise.all(
       children.map(async (child) => {
-        if (child.exitCode !== null) return;
+        if (child.exitCode !== null || child.signalCode !== null) return;
         const exited = new Promise((done) => child.once("exit", done));
         child.kill("SIGTERM");
         const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
@@ -157,19 +157,15 @@ export default async function startStack(): Promise<() => Promise<void>> {
       },
       `${API_URL}/readyz`,
     );
-    await start(
-      "indexer",
-      "apps/indexer",
-      ["dist/main.js"],
-      {
-        ...stellar,
-        NODE_ENV: "production",
-        LOG_LEVEL: "info",
-        INDEXER_PORT: portOf(INDEXER_URL),
-        DATABASE_URL_SYSTEM: database.urls.system,
-      },
-      `${INDEXER_URL}/readyz`,
-    );
+    const indexerEnv = {
+      ...stellar,
+      NODE_ENV: "production",
+      LOG_LEVEL: "info",
+      INDEXER_PORT: portOf(INDEXER_URL),
+      DATABASE_URL_SYSTEM: database.urls.system,
+    };
+    await start("indexer", "apps/indexer", ["dist/main.js"], indexerEnv, `${INDEXER_URL}/readyz`);
+    const indexerPid = children.at(-1)?.pid;
     await start(
       "worker",
       "apps/worker",
@@ -208,6 +204,8 @@ export default async function startStack(): Promise<() => Promise<void>> {
     process.env["E2E_DATABASE_URL"] = database.urls.owner;
     process.env["E2E_API_LOG"] = apiLog;
     process.env["E2E_STELLAR_HOME"] = home;
+    // The demo kills the indexer and starts it again (demo/mvp.demo.ts).
+    process.env["E2E_INDEXER"] = JSON.stringify({ pid: indexerPid, env: indexerEnv });
     return stop;
   } catch (error) {
     await stop();

@@ -1,12 +1,13 @@
 import type { AppDatabase, AuthDatabase } from "@centrava/db";
-import { type Registry, registerPoolMetrics } from "@centrava/observability";
+import { type Registry, registerPoolMetrics, requestTracing } from "@centrava/observability";
 import type { NestApplicationOptions } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { Request } from "express";
 import { AUTH_DATABASE } from "./auth/tokens.js";
 import { APP_DATABASE } from "./database/database.module.js";
 import { securityHeaders } from "./http/security-headers.js";
 
-import { httpMetrics } from "./metrics/http-metrics.js";
+import { httpMetrics, routeTemplate } from "./metrics/http-metrics.js";
 import { METRICS_REGISTRY } from "./metrics/tokens.js";
 
 /** Largest accepted request body (docs/api/errors.md, `payload_too_large`). */
@@ -24,7 +25,11 @@ export function configureApp(app: NestExpressApplication, options: { trustProxy:
   // Express 5's default, set explicitly: `created[gte]=…` stays one flat key, never a nested object.
   app.set("query parser", "simple");
   const registry = app.get<Registry>(METRICS_REGISTRY);
-  app.use(httpMetrics(registry), ...securityHeaders());
+  app.use(
+    requestTracing({ route: (request) => routeTemplate(request as Request) }),
+    httpMetrics(registry),
+    ...securityHeaders(),
+  );
   registerPoolMetrics(registry, {
     app: () => app.get<AppDatabase>(APP_DATABASE).poolStats(),
     auth: () => app.get<AuthDatabase>(AUTH_DATABASE, { strict: false }).poolStats(),

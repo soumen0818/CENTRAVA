@@ -1,14 +1,14 @@
 # Observability and Runbooks
 
-> **Status:** built (P10-T05) except traces, errors and uptime checks · **Related:** indexer-and-processing §8 (metrics), spec §16.1.6
+> **Status:** built (P10-T05) except detailed traces, errors and uptime checks · **Related:** indexer-and-processing §8 (metrics), spec §16.1.6
 
 ## 1. Signals
 
 | Signal | Tool | Standard |
 |---|---|---|
-| Logs | Pino → stdout (JSON) → platform log store | fields: `time, level, service, env, request_id, trace_id, org_id, environment, msg, err` |
+| Logs | Pino → stdout (JSON) → platform log store | every line: `time`, `level`, `service`, `msg`, `err`; every line of a request also `requestId`, `traceId`, `clientIp`, `orgId`, `environment`, `actor` once known |
 | Metrics | prom-client → `/metrics` (internal port) → Prometheus-compatible backend | names `centrava_*`, low-cardinality labels (never `org_id` on high-volume metrics) |
-| Traces | OpenTelemetry → OTLP collector (optional) | `traceparent` propagated api → db; indexer spans per batch |
+| Traces | OpenTelemetry → OTLP collector (optional) | one span per API request, named by its route template, sent when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The trace ID comes from the caller's `traceparent` or is new; it is in the logs and in the answer even without a collector. Not yet: spans of database queries, the indexer and the worker |
 | Errors | Sentry (optional) | scrubbed, sampled |
 | Uptime | `ALERT_HEARTBEAT_URL` (a dead man's switch); external HTTP checks on `/readyz` + public status page (Beta) | |
 

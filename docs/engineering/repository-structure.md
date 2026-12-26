@@ -88,7 +88,7 @@ packages/db   → core, ledger (types and its pure checks)
 packages/ui   → core (formatting)                 (never db, stellar, or node-only modules)
 examples/*    → sdk                               (what a customer could write; nothing imports them)
 apps/web      → ui, schemas (types), core, sdk    (never db, ledger, stellar server code; only its
-                                                   browser tests in e2e/ may use db to start a database)
+                                                   browser tests in e2e/ may use db and stellar)
 ```
 
 Within NestJS apps: feature modules communicate through their exported services, never by

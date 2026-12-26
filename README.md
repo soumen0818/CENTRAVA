@@ -15,8 +15,9 @@ actually held on-chain.
 
 > [!IMPORTANT]
 > **Project status: early development, testnet only.** Deposits, the ledger, webhooks,
-> reconciliation and the dashboard work (Phases 0 to 8). The TypeScript SDK is built but not yet
-> published, and the documentation site and the example shop run locally. Nothing here is production-ready, audited or certified.
+> reconciliation and the dashboard work, and each feature promised for the MVP has
+> [evidence behind it](docs/product/mvp-acceptance.md). Nothing is hosted or published yet: everything, the SDK
+> included, runs from this repository. Nothing here is production-ready, audited or certified.
 > Centrava never holds customer funds or keys that move funds.
 
 ---
@@ -70,7 +71,7 @@ flowchart LR
 | **Verify** | Only genuine tokens from an allow-list are accepted; fake tokens are rejected | a look-alike "USDC" contract is ignored |
 | **Attribute** | The routing ID inside the address identifies the customer | ID `7771…` → customer *Alice* |
 | **Record** | A double-entry ledger records it exactly once, immutably | vault holdings +100, Alice's balance +100 |
-| **Notify** | A signed webhook tells the business's app | `deposit.confirmed` sent to PayX |
+| **Notify** | A signed webhook tells the business's app | `deposit.credited` sent to PayX |
 | **Reconcile** | Ledger totals are compared with on-chain balances | 1,250,000 owed = 1,250,000 held ✅ |
 | **Investigate** | Anything that does not fit becomes an exception for a human | memo missing → "unmatched deposit" queue |
 
@@ -89,7 +90,7 @@ flowchart LR
 - **Reconciliation and exceptions are first-class.** They are core features, not reports bolted
   on later.
 - **Honest and open.** Every claim about Stellar is verified on testnet and recorded with a
-  source and date. The code will be open source; see [§12](#12-contributing-and-license).
+  source and date. The code is open source; see [§12](#12-contributing-and-license).
 
 ## 4. Key ideas in two minutes
 
@@ -155,7 +156,7 @@ Details: [architecture overview](docs/architecture/overview.md).
 | Auth | Better Auth (self-hosted) |
 | API | REST, Zod-first OpenAPI, RFC 9457 errors, TypeID identifiers |
 | Blockchain | `@stellar/stellar-sdk` 17.5.0, `soroban-sdk` 30.0.0, `stellar-cli` ≥ 30.0.1 |
-| Observability | Pino JSON logs (secrets redacted), Prometheus metrics, OpenTelemetry traces |
+| Observability | Pino JSON logs (secrets redacted), Prometheus metrics, a trace ID per request, OpenTelemetry spans of the API (optional) |
 | Tooling | pnpm 12, Turborepo, Biome, dependency-cruiser, knip, Vitest, Playwright, Testcontainers |
 | Infrastructure | Docker (multi-stage, non-root images), Docker Compose, GitHub Actions, Renovate |
 
@@ -176,7 +177,7 @@ Every choice, pinned version and reason: [tech stack](docs/engineering/tech-stac
 | **P7** | Dashboard | ✅ Done (design tokens for light and dark themes, checked against WCAG AA by tests; a theme switcher with no flash; self-hosted fonts; the component library: accessible primitives and the domain components for statuses, exact amounts, addresses and hashes, once-only secrets, confirmations, permissions and empty/error/stale states, with a `/dev/ui` gallery; the app shell: sign-in, organization and environment in the URL, permission-aware navigation, a permanent testnet banner, a ⌘K menu that jumps to a pasted ID, hash or address, and indexer health; sign-up, password reset, invitations and a setup guide to the first credited deposit, proven by a browser test on a local network; the operations pages: overview, deposits and outflows with shareable filters, each deposit's history, ledger entry, webhook deliveries and on-chain evidence, customers with deposit addresses and QR codes, and balances; the developer pages: a quick start that ticks itself, API keys shown once, destinations and their accepted assets, webhook endpoints with test events, a delivery log and retries, and the event log; the settings pages: organization, members and invitations, two-factor authentication, sessions, password and the audit log; automated WCAG 2.2 AA checks of every page in both themes, and keyboard-only tests of the main flows) |
 | **P8** | Reconciliation and exception workflows | ✅ Done (on-chain balance reader: the exact balance of a vault at a known ledger; the reconciliation job: compares every vault with the ledger, and reports each difference as an exception and a webhook; the API to start runs and read their results; exceptions that stay manageable: a flood of tiny payments becomes one collective exception, and organizations are told when the indexer stops or a payment of theirs could not be processed; the dashboard pages: start a reconciliation, see each difference in plain words with links to the payments behind it, and work through a queue of exceptions with notes, a history and actions by role) |
 | **P9** | SDK, documentation site, sample app | ✅ Done (the [TypeScript SDK](packages/sdk/README.md) with typed resources, automatic paging, safe retries, exact money helpers and webhook verification, tested against the real API; not yet on npm; the [documentation site](apps/docs/README.md): concepts, guides, a quick start whose commands are tested, the API reference and the error catalogue; the [example shop](examples/merchant-node/README.md), a small Express app that uses only the SDK, tested against the whole system; a "Send test deposit" button that makes a real payment on the test network; the quick start [tested on an empty computer](docs/research/fresh-developer-test.md): under 9 minutes to a credited deposit, plus reading time) |
-| **P10** | Hardening and **Testnet MVP** release | In progress (done: the [reliability suite](docs/engineering/testing-strategy.md#25-reliability-spec-175), every night in CI: the RPC and the database fail in every way we could list, and the books must still be exact; and the [speed check](docs/engineering/testing-strategy.md#26-performance-prd-nfr-3): with 50,000 customers and 100,000 past deposits, 95 of 100 payments were credited within 2.1 s of the ledger closing on a simulated network); and our own [security review](docs/security/asvs-l2-review.md) against OWASP ASVS 5.0 level 2, which is not an independent audit; and [self-hosting](apps/docs/content/docs/self-hosting.mdx) on one server with one script, installed, broken and restored on clean machines every night; [monitoring](docs/operations/observability-and-runbooks.md#3-alerts) with 24 tested alerts and dashboards |
+| **P10** | Hardening and **Testnet MVP** release | In progress (done: the [reliability suite](docs/engineering/testing-strategy.md#25-reliability-spec-175), every night in CI: the RPC and the database fail in every way we could list, and the books must still be exact; and the [speed check](docs/engineering/testing-strategy.md#26-performance-prd-nfr-3): with 50,000 customers and 100,000 past deposits, 95 of 100 payments were credited within 2.1 s of the ledger closing on a simulated network); and our own [security review](docs/security/asvs-l2-review.md) against OWASP ASVS 5.0 level 2, which is not an independent audit; and [self-hosting](apps/docs/content/docs/self-hosting.mdx) on one server with one script, installed, broken and restored on clean machines every night; [monitoring](docs/operations/observability-and-runbooks.md#3-alerts) with 24 tested alerts and dashboards; and [every MVP promise checked](docs/product/mvp-acceptance.md), with evidence and a recorded demo. Next: hosting, then the release |
 | **P11** | Beta: M addresses and memos, pilots | Planned |
 | **P12** | Mainnet readiness gate | Planned |
 
@@ -304,6 +305,7 @@ pnpm test:integration       # database and API auth tests against a throw-away P
 pnpm test:reliability      # the indexer while its RPC and database fail, plus a 100k backlog (needs Docker, long)
 pnpm test:performance      # deposit and API speed on a large database (needs Docker, 3 minutes)
 pnpm test:e2e              # browser tests, sign-up to credited deposit (needs pnpm dev:infra)
+pnpm demo:record           # records the demo video of the MVP (needs pnpm dev:infra, ffmpeg, gitleaks)
 ```
 
 Ports, environment variables, networks, Docker images and troubleshooting:
@@ -344,6 +346,7 @@ docs/
 ├── product/
 │   ├── vision.md                      ← why Centrava exists, who it is for, how it is different
 │   ├── prd-mvp.md                     ← MVP requirements, user stories, acceptance criteria
+│   ├── mvp-acceptance.md              ← every MVP promise with its evidence, and the demo
 │   └── glossary.md                    ← every domain term, defined once
 ├── architecture/
 │   ├── overview.md                    ← system context, processes, trust boundaries, data flow

@@ -2,10 +2,9 @@
 import type { IncomingMessage } from "node:http";
 import type { Options } from "pino-http";
 import { type LoggerConfig, loggerOptions, REDACTED } from "./logger.js";
+import { isProbe } from "./probes.js";
 import { CLIENT_REQUEST_ID_HEADER, clientRequestId, genRequestId } from "./request-id.js";
-
-/** Probe and metrics endpoints are polled constantly; logging them would only add noise. */
-const QUIET_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
+import { requestTraceId } from "./request-tracing.js";
 
 export interface HttpLoggerConfig extends LoggerConfig {
   /**
@@ -62,17 +61,19 @@ export function httpLoggerOptions(config: HttpLoggerConfig): Options {
       },
     },
     genReqId: genRequestId,
-    // Every log line written while handling a request carries its ID, so one request can be
-    // followed across log lines (and, later, across services).
+    // Every log line written while handling a request carries its IDs, so one request can be
+    // followed across log lines, and with the trace ID across services.
     customProps: (req) => {
       const client = clientRequestId(req.headers[CLIENT_REQUEST_ID_HEADER]);
+      const traceId = requestTraceId(req);
       return {
         requestId: req.id,
+        ...(traceId === undefined ? {} : { traceId }),
         ...(client === undefined ? {} : { clientRequestId: client }),
         ...config.context?.(req),
       };
     },
-    autoLogging: { ignore: (req) => QUIET_PATHS.has((req.url ?? "").split("?")[0] ?? "") },
+    autoLogging: { ignore: (req) => isProbe(req.url) },
     customLogLevel: (_req, res, err) => {
       if (err !== undefined || res.statusCode >= 500) return "error";
       if (res.statusCode >= 400) return "warn";

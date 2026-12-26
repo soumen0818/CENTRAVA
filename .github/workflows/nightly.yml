@@ -96,3 +96,44 @@ jobs:
         run: pnpm --filter @centrava/db test:integration crash-injection lost-connections
       - name: Webhook endpoints that fail, and an injected reconciliation mismatch
         run: pnpm --filter @centrava/worker test:integration dispatch reconciliation
+
+  browsers:
+    name: Browser tests in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit] # Chromium is tested with every change (ci.yml)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install the Rust toolchain from contracts/rust-toolchain.toml
+        working-directory: contracts
+        run: rustup toolchain install
+      - uses: ./.github/actions/stellar-cli
+      # Same digest-pinned image as infra/compose (one source of truth). Service containers cannot
+      # take the `--local` arguments, so it is started here.
+      - name: Start the local Stellar network
+        run: |
+          image="$(grep -oE 'stellar/quickstart:[^ ]+@sha256:[0-9a-f]{64}' infra/compose/docker-compose.yml)"
+          docker run -d --name stellar -p 127.0.0.1:8000:8000 "$image" --local --enable core,rpc
+          for _ in $(seq 90); do
+            if curl -fsS -X POST -H 'content-type: application/json' \
+              -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://localhost:8000/rpc | grep -q '"status":"healthy"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs --tail 100 stellar
+          exit 1
+      - name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: pnpm --filter @centrava/web exec playwright install --with-deps "$BROWSER"
+      - name: Every browser test
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+        run: pnpm test:e2e
