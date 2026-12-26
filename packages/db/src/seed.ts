@@ -12,6 +12,7 @@
 // that vault with each customer's routing ID.
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { ASSET_CATALOGUE } from "./asset-catalogue.js";
 import { createPool } from "./pool.js";
 import * as schema from "./schema/index.js";
 
@@ -27,18 +28,8 @@ export const DEMO_ORGANIZATION = {
 const DEMO = { orgId: DEMO_ORGANIZATION.id, environment: "testnet" } as const;
 
 /** Native XLM on the networks local development uses. Mainnet is never seeded. */
-const CATALOGUE = [
-  {
-    id: "019414c0-0000-7000-8000-00000000a001",
-    network: "stellar:testnet",
-    contractId: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-  },
-  {
-    id: "019414c0-0000-7000-8000-00000000a002",
-    network: "stellar:local",
-    contractId: "CDMLFMKMMD7MWZP3FKUBZPVHTUEDLSX4BYGYKH4GCESXYHS3IHQ4EIG4",
-  },
-] as const;
+const CATALOGUE = ASSET_CATALOGUE.filter((asset) => asset.code === "XLM");
+const TESTNET_XLM = ASSET_CATALOGUE[0].contractId;
 
 const VAULT = {
   id: "019414c0-0000-7000-8000-00000000b001",
@@ -118,17 +109,7 @@ export async function seedDemo(ownerUrl: string): Promise<SeedResult> {
       inserted.assets = await count(
         tx
           .insert(assets)
-          .values(
-            CATALOGUE.map((asset) => ({
-              ...asset,
-              kind: "sac_native" as const,
-              code: "XLM",
-              decimals: 7,
-              displaySymbol: "XLM",
-              displayName: "Stellar Lumens",
-              verified: true,
-            })),
-          )
+          .values(CATALOGUE.map((asset) => ({ ...asset, verified: true })))
           .onConflictDoNothing()
           .returning({ id: assets.id }),
       );
@@ -136,7 +117,7 @@ export async function seedDemo(ownerUrl: string): Promise<SeedResult> {
       const [xlm] = await tx
         .select({ id: assets.id })
         .from(assets)
-        .where(sql`${assets.network} = 'stellar:testnet' AND ${assets.contractId} = ${CATALOGUE[0].contractId}`);
+        .where(sql`${assets.network} = 'stellar:testnet' AND ${assets.contractId} = ${TESTNET_XLM}`);
       if (xlm === undefined) throw new SeedError("testnet XLM is missing from the asset catalogue");
 
       inserted.destinations = await count(

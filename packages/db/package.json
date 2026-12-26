@@ -25,6 +25,7 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "migrate": "node --env-file-if-exists=../../.env dist/cli/migrate.js",
+    "assets": "node --env-file-if-exists=../../.env dist/cli/assets.js",
     "seed": "node --env-file-if-exists=../../.env dist/cli/seed.js",
     "replay": "node --env-file-if-exists=../../.env dist/cli/replay.js",
     "resume-stream": "node --env-file-if-exists=../../.env dist/cli/resume-stream.js",

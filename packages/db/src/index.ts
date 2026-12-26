@@ -19,6 +19,7 @@ export {
   recordApiKeyUse,
   revokeApiKey,
 } from "./api-keys.js";
+export { ASSET_CATALOGUE, addCatalogueAssets, type CatalogueResult } from "./asset-catalogue.js";
 export { type AuditLogRecord, listAuditLogs } from "./audit-logs.js";
 export { type AuthDatabase, createAuthDatabase } from "./auth-database.js";
 export {

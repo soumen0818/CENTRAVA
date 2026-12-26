@@ -1,50 +1,125 @@
 ---
 title: Self-hosting (draft)
-description: What Centrava consists of, and what running it on a server takes.
+description: Run Centrava on your own server with Docker, for the Stellar testnet.
 ---
 
-<Callout type="warn" title="A draft">
-  A ready-made server setup does not exist yet. This page describes the parts, so that you can plan. To try
-  Centrava, use the [quick start](/quick-start).
+<Callout type="warn" title="A draft, for the testnet">
+  This setup is tested on clean machines, but nobody runs it in production yet, and Centrava is not audited. It
+  works with the Stellar testnet only. To develop or just look around, the [quick start](/quick-start) is easier.
 </Callout>
 
-## The parts
+One script starts everything on one server: the website and dashboard, the API, the indexer, the worker, the
+documentation, PostgreSQL, HTTPS certificates and a daily backup.
 
-| Part | What it does | Port |
-|---|---|---|
-| `web` | The website and the dashboard | 3000 |
-| `api` | The API | 4000 |
-| `indexer` | Reads the network and books deposits | 4100, internal |
-| `worker` | Sends webhooks, runs reconciliations | 4200, internal |
-| `docs` | This site | 3001 |
-| PostgreSQL 18 | All data | 5432, internal |
+## What you need
 
-You also need the address of a Stellar RPC server. Each part has a
-[Docker image you can build](https://github.com/soumen0818/CENTRAVA/blob/main/infra/README.md#images).
+- A Linux server, Intel/AMD or Arm, with 2 processors, 4 GB of memory and 20 GB of free disk. Building needs more than
+  running: a running Centrava uses about 500 MB.
+- [Docker](https://docs.docker.com/engine/install/) with Compose, and `git`, `curl` and `openssl`.
+- Two names that lead to the server, for example `centrava.example.com` and `api.centrava.example.com`.
+- Ports 80 and 443 open. Nothing else has to be, except your own SSH.
+- An account at a mail provider, as an `smtps://` address. People confirm their email address when they sign up.
+
+No server yet? [Try it on your own computer](#try-it-on-your-own-computer) first.
+
+## Start
+
+```bash
+git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
+scripts/selfhost.sh init --domain centrava.example.com --api-domain api.centrava.example.com
+```
+
+This writes `infra/compose/selfhost/selfhost.env` with new random passwords and keys. Open it and set `SMTP_URL`, for
+example `smtps://user:password@smtp.example.com:465`. Then:
+
+```bash
+scripts/selfhost.sh up
+```
+
+The first time takes some minutes: it builds the images, creates the database and gets the certificates. When it says
+**Centrava is running**, open your address and create an account.
+
+<Callout type="warn" title="Keep a copy of selfhost.env">
+  Store it somewhere else, for example in a password manager, and **not** together with the database backups. Without its
+  keys, a restored database cannot sign webhooks, no API key works, and two-factor codes stop working.
+</Callout>
+
+## Every day
+
+| Command | What it does |
+|---|---|
+| `scripts/selfhost.sh status` | Shows whether every part is healthy, the indexer keeps up, and both addresses answer |
+| `scripts/selfhost.sh compose logs -f indexer` | Follows the log of one part |
+| `scripts/selfhost.sh down` | Stops everything. Data stays. `up` starts it again |
+
+After a restart of the server, everything starts by itself.
+
+## Backups
+
+One backup a day is written to `infra/compose/selfhost/backups`; the newest 14 are kept. `status` shows the `backup`
+part as unhealthy when the last one is older than 25 hours.
+
+**Copy them to another place.** A backup on the same disk does not help when the disk is lost. They contain your
+customers' data, so encrypt them, or copy them only to a place that is as safe as the server.
+
+```bash
+scripts/selfhost.sh backup                                  # one now
+scripts/selfhost.sh restore centrava-20261226T060149Z.dump  # replaces the database
+```
+
+A restore saves the current database first. Afterwards the indexer reads the ledgers since that backup again, so
+deposits of the last days come back by themselves. What people did in the dashboard since then does not.
+
+To move to another server: copy `selfhost.env` to the same place there, run `up`, put the backup file in the `backups`
+folder and restore it.
+
+## A new version
+
+```bash
+scripts/selfhost.sh backup
+git pull
+scripts/selfhost.sh up
+```
+
+`up` brings the database to the new version before it starts the services. Going back to an older version means
+restoring the backup from before.
 
 ## Settings
 
-All settings are environment variables, described in
-[`.env.example`](https://github.com/soumen0818/CENTRAVA/blob/main/.env.example). Each part checks them when it starts and
-lists what is wrong. Keep these safe, and back them up **separately from the database**:
+They are in `selfhost.env`, each with a comment. Run `up` after a change. Two of them are not enough to change there:
+a database password is set when the database is created, and a new `WEBHOOK_SECRET_KEK` makes stored webhook secrets
+unreadable.
 
-| Variable | If you lose it |
-|---|---|
-| `WEBHOOK_SECRET_KEK` | Webhook secrets cannot be read, and webhooks stop |
-| `API_KEY_PEPPER_V1` | Every API key stops working |
-| `BETTER_AUTH_SECRET` | Everyone must sign in again, and two-factor codes stop working |
+If you put a CDN or another proxy in front, tell Caddy about it in `infra/compose/selfhost/Caddyfile`
+([trusted proxies](https://caddyserver.com/docs/caddyfile/options#trusted-proxies)). Otherwise all visitors look like one,
+and share one limit.
 
-## Before you open it to others
+## How it is protected
 
-- Put `web` and `api` behind HTTPS. Keep the database, the internal ports and the API's metrics port (9464) private.
-- Set `TRUST_PROXY` to your proxy's address, or all visitors share one rate limit.
-- Set `SMTP_URL`. In production, emails are not written to the log.
-- Leave `ALLOW_HTTP_WEBHOOKS` off.
-- Run the database migrations before each new version.
-- Back up the database, and try restoring it.
+- Only Caddy can be reached, on ports 80 and 443. The database has no connection to the internet.
+- Each part gets only the passwords it needs, does not run as administrator and cannot change its own files.
+- The API answers only over HTTPS. It refuses `http://` rather than redirect, so that a key is never sent
+  unencrypted without anybody noticing.
 
-## If the indexer was off
+Still yours: updates of the server and Docker, SSH with keys only, a firewall, and the copies of the backups.
+
+## If the server was off
 
 A Stellar RPC server keeps about 7 days of history by default. After a shorter pause, the indexer continues where it
 stopped and misses nothing. After a longer one it stops and says so, rather than skip payments
 silently.
+
+## Try it on your own computer
+
+No names, server or mail account needed:
+
+```bash
+scripts/selfhost.sh init --try
+scripts/selfhost.sh up
+```
+
+Open [https://localhost](https://localhost). The browser warns, because nobody can confirm a certificate for
+`localhost`; continue anyway. Emails are not sent: `scripts/selfhost.sh emails` shows them, with the link to confirm your
+address. Never use `--try` on a server that others can reach.
+
+To remove it with all its data: `scripts/selfhost.sh compose down --volumes`, then delete `selfhost.env`.

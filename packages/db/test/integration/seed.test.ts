@@ -1,6 +1,7 @@
 // The development seed (P2-T09): valid, clearly labelled, and safe to run again.
 import { newUuid } from "@centrava/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addCatalogueAssets } from "../../src/asset-catalogue.js";
 import { runMigrations } from "../../src/migrate.js";
 import * as schema from "../../src/schema/index.js";
 import { DEMO_ORGANIZATION, SeedError, seedDemo } from "../../src/seed.js";
@@ -24,6 +25,20 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await database?.stop();
+});
+
+describe("addCatalogueAssets", () => {
+  it("gives an empty installation its network's assets, once, and no sample data", async () => {
+    expect(await addCatalogueAssets(database.urls.owner, "stellar:testnet")).toEqual({ inserted: 2, total: 2 });
+    expect(await addCatalogueAssets(database.urls.owner, "stellar:testnet")).toEqual({ inserted: 0, total: 2 });
+    expect(await addCatalogueAssets(database.urls.owner, "stellar:mainnet")).toEqual({ inserted: 0, total: 0 });
+    const { rows } = await asOwner(database, "select code, verified from assets order by code");
+    expect(rows).toEqual([
+      { code: "USDC", verified: true },
+      { code: "XLM", verified: true },
+    ]);
+    await asOwner(database, "delete from assets");
+  });
 });
 
 describe("seedDemo", () => {

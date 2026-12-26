@@ -39,3 +39,10 @@ overrides:
   cross-spawn@7.0.6: 7.1.2
   js-yaml@4.2.0: 4.3.3
   semver@7.8.4: 7.8.6
+  # Optional integrations of better-auth that the API does not use. pnpm links them because other apps
+  # here have them, and they would end up in the API's production image (330 MB more to attack).
+  better-auth>next: "-"
+  better-auth>react: "-"
+  better-auth>react-dom: "-"
+  better-auth>drizzle-kit: "-"
+  better-auth>vitest: "-"

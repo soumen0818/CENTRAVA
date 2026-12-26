@@ -81,9 +81,9 @@ accounts cannot be disabled or deleted yet) · 9.2.3, 9.2.4 (one service issues 
 | Requirement | What is needed |
 |---|---|
 | 12.1.1, 12.1.2, 12.2.1, 12.2.2 | TLS 1.2 or newer with a public certificate in front of web and API, nothing over plain http |
-| 12.3.1, 12.3.3, 12.3.4 | Encryption between the services and to the database, unless all of them run on one machine on a private container network |
-| 4.1.2 | The API's address answers only over https and does not redirect from http |
-| 4.1.3 | The proxy in front **replaces** `X-Forwarded-For`; `TRUST_PROXY` lists only our own servers |
+| 12.3.1, 12.3.3, 12.3.4 | Encryption between the services and to the database, unless all of them run on one machine on a private container network (the self-hosted setup does) |
+| 4.1.2 | The API's address answers only over https and does not redirect from http. Prepared and tested: the self-hosted setup (P10-T06) |
+| 4.1.3 | The proxy in front **replaces** `X-Forwarded-For`; `TRUST_PROXY` lists only our own servers. Prepared and tested with Caddy (P10-T06) |
 | 4.2.1 | One maintained proxy in front that rejects ambiguous requests (request smuggling) |
 | 13.3.1 | Secrets in the host's secret store, not in files next to the code |
 | 16.4.2, 16.4.3 | Logs copied to a second place that the application cannot change |

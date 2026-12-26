@@ -23,6 +23,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "env:init": "node scripts/init-env.ts",
     "db:migrate": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db migrate",
+    "db:assets": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db assets",
     "db:seed": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db seed",
     "db:replay": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db replay",
     "db:resume-stream": "turbo run build --filter=@centrava/db --output-logs=errors-only && pnpm --filter @centrava/db resume-stream",

@@ -1,0 +1,211 @@
+# Centrava on one server: everything in containers, TLS included. Draft quality, testnet only.
+# Guide: apps/docs/content/docs/self-hosting.mdx. Use it through scripts/selfhost.sh:
+#
+#   scripts/selfhost.sh init --domain centrava.example.com --api-domain api.centrava.example.com
+#   scripts/selfhost.sh up
+#
+# - Only Caddy has ports. The database's network has no way out to the internet.
+# - Each service gets only the secrets it needs, from selfhost/selfhost.env (made by `init`, git-ignored).
+# - Services cannot write to their own files, gain rights or fill the disk with logs.
+name: centrava-selfhost
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-nest-build: &nest-build
+  context: ../..
+  dockerfile: infra/docker/nest-app.Dockerfile
+
+x-next-build: &next-build
+  context: ../..
+  dockerfile: infra/docker/next-app.Dockerfile
+
+x-stellar: &stellar
+  STELLAR_NETWORK: "${STELLAR_NETWORK:-testnet}"
+  STELLAR_RPC_URLS: "${STELLAR_RPC_URLS:-https://soroban-testnet.stellar.org}"
+  STELLAR_NETWORK_PASSPHRASE: "${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
+
+x-ready: &ready
+  migrate: { condition: service_completed_successfully }
+  postgres: { condition: service_healthy }
+
+services:
+  caddy:
+    <<: *hardened
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      APP_DOMAIN: "${APP_DOMAIN:?run scripts/selfhost.sh init}"
+      API_DOMAIN: "${API_DOMAIN:?run scripts/selfhost.sh init}"
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./selfhost/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates: keep them, Let's Encrypt limits how many it issues
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+
+  web:
+    <<: *hardened
+    image: "centrava-web:${CENTRAVA_VERSION:-local}"
+    build: { <<: *next-build, args: { APP: web, PORT: "3000" } }
+    environment:
+      APP_URL: "${APP_URL:?run scripts/selfhost.sh init}"
+      API_URL: http://api:4000
+      API_PUBLIC_URL: "${API_URL:?run scripts/selfhost.sh init}"
+      DOCS_URL: http://docs:3001
+    mem_limit: 768m
+    networks: [edge]
+
+  docs:
+    <<: *hardened
+    image: "centrava-docs:${CENTRAVA_VERSION:-local}"
+    build: { <<: *next-build, args: { APP: docs, PORT: "3001" } }
+    mem_limit: 512m
+    networks: [edge]
+
+  api:
+    <<: *hardened
+    image: "centrava-api:${CENTRAVA_VERSION:-local}"
+    build: { <<: *nest-build, args: { APP: api, PORT: "4000" } }
+    environment:
+      <<: *stellar
+      # `development` only for a try-out without a mail server: emails go to the log (`init --try`).
+      NODE_ENV: "${API_NODE_ENV:-production}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      APP_URL: "${APP_URL:?run scripts/selfhost.sh init}"
+      API_URL: "${API_URL:?run scripts/selfhost.sh init}"
+      BETTER_AUTH_URL: "${API_URL:?run scripts/selfhost.sh init}"
+      DATABASE_URL_APP: "postgresql://centrava_app:${DB_APP_PASSWORD:?}@postgres:5432/centrava"
+      DATABASE_URL_AUTH: "postgresql://centrava_auth:${DB_AUTH_PASSWORD:?}@postgres:5432/centrava"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?}"
+      API_KEY_PEPPER_V1: "${API_KEY_PEPPER_V1:?}"
+      API_KEY_PEPPER_V2: "${API_KEY_PEPPER_V2:-}"
+      WEBHOOK_SECRET_KEK: "${WEBHOOK_SECRET_KEK:?}"
+      EMAIL_FROM: "${EMAIL_FROM:-Centrava (testnet) <no-reply@localhost>}"
+      SMTP_URL: "${SMTP_URL:-}"
+      PASSWORD_BREACH_CHECK: "${PASSWORD_BREACH_CHECK:-hibp}"
+      # Only Caddy and `web` can reach this container, and Caddy replaces what a visitor sends.
+      TRUST_PROXY: uniquelocal
+    mem_limit: 768m
+    networks: [edge, data, outside]
+    depends_on: *ready
+
+  indexer:
+    <<: *hardened
+    image: "centrava-indexer:${CENTRAVA_VERSION:-local}"
+    build: { <<: *nest-build, args: { APP: indexer, PORT: "4100" } }
+    environment:
+      <<: *stellar
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      DATABASE_URL_SYSTEM: "postgresql://centrava_system:${DB_SYSTEM_PASSWORD:?}@postgres:5432/centrava"
+    mem_limit: 768m
+    networks: [data, outside]
+    depends_on: *ready
+
+  worker:
+    <<: *hardened
+    image: "centrava-worker:${CENTRAVA_VERSION:-local}"
+    build: { <<: *nest-build, args: { APP: worker, PORT: "4200" } }
+    environment:
+      <<: *stellar
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      DATABASE_URL_SYSTEM: "postgresql://centrava_system:${DB_SYSTEM_PASSWORD:?}@postgres:5432/centrava"
+      WEBHOOK_SECRET_KEK: "${WEBHOOK_SECRET_KEK:?}"
+    mem_limit: 768m
+    networks: [data, outside]
+    depends_on: *ready
+
+  # Runs before the services at every `up`: brings the database to this version, then ends.
+  migrate:
+    <<: *hardened
+    image: "centrava-api:${CENTRAVA_VERSION:-local}"
+    pull_policy: never # built as `api`
+    restart: "no"
+    command: ["sh", "-c", "cd node_modules/@centrava/db/dist/cli && node migrate.js && node assets.js"]
+    healthcheck: { disable: true }
+    environment:
+      STELLAR_NETWORK: "${STELLAR_NETWORK:-testnet}"
+      DATABASE_URL_MIGRATE: "postgresql://centrava_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/centrava"
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *hardened
+    image: &postgres postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # Its entrypoint starts as root, prepares the volume and continues as `postgres`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /var/run/postgresql]
+    command: ["postgres", "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}"]
+    shm_size: 256m
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/selfhost.sh init}"
+      # Read only on the very first start, to create the roles (postgres/create-roles.sh).
+      DATABASE_URL_MIGRATE: "postgresql://centrava_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/centrava"
+      DATABASE_URL_APP: "postgresql://centrava_app:${DB_APP_PASSWORD:?}@postgres:5432/centrava"
+      DATABASE_URL_SYSTEM: "postgresql://centrava_system:${DB_SYSTEM_PASSWORD:?}@postgres:5432/centrava"
+      DATABASE_URL_AUTH: "postgresql://centrava_auth:${DB_AUTH_PASSWORD:?}@postgres:5432/centrava"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/create-roles.sh:/docker-entrypoint-initdb.d/create-roles.sh:ro
+    networks: [data]
+    healthcheck:
+      # Over TCP: during the first start PostgreSQL runs once without it, to create the roles.
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres", "--dbname", "centrava"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  backup:
+    <<: *hardened
+    image: *postgres
+    user: "${BACKUP_USER:?run scripts/selfhost.sh init}"
+    entrypoint: ["sh", "/backup.sh"]
+    command: ["loop"]
+    environment:
+      PGHOST: postgres
+      # A superuser: row-level security would hide the tenants' rows from the owner's dump.
+      PGUSER: postgres
+      PGPASSWORD: "${POSTGRES_PASSWORD:?run scripts/selfhost.sh init}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+    volumes:
+      - ./selfhost/backup.sh:/backup.sh:ro
+      - "${BACKUP_DIR:-./selfhost/backups}:/backups"
+    networks: [data]
+    depends_on: *ready
+    # Unhealthy in `status` when there is no backup younger than 25 hours.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'centrava-*.dump' -mmin -1500 | grep -q ."]
+      interval: 1m
+      timeout: 5s
+      start_period: 5m
+
+networks:
+  # Caddy, web, docs, api.
+  edge:
+  # PostgreSQL and its users; no route to the internet.
+  data:
+    internal: true
+  # For calls to the Stellar RPC, the mail server and webhook receivers.
+  outside:
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

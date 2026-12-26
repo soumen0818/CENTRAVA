@@ -49,3 +49,7 @@ next-env.d.ts
 
 # Playwright output (screenshots of failed browser tests)
 .playwright/
+
+# Self-hosting: this server's secrets and database backups
+infra/compose/selfhost/selfhost.env
+infra/compose/selfhost/backups/

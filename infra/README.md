@@ -6,6 +6,7 @@ Everything needed to run Centrava in containers.
 |---|---|
 | [`compose/docker-compose.yml`](compose/docker-compose.yml) | Local development infrastructure: PostgreSQL 18 and a private Stellar network |
 | [`compose/postgres/create-roles.sh`](compose/postgres/create-roles.sh) | Creates the four database roles and the `centrava` database on first start (local only) |
+| [`compose/docker-compose.selfhost.yml`](compose/docker-compose.selfhost.yml) | All of Centrava on one server, with TLS and backups. Use it through [`scripts/selfhost.sh`](../scripts/selfhost.sh); see the [guide](../apps/docs/content/docs/self-hosting.mdx) |
 | [`docker/nest-app.Dockerfile`](docker/nest-app.Dockerfile) | Image for the NestJS services: `api`, `indexer`, `worker` |
 | [`docker/next-app.Dockerfile`](docker/next-app.Dockerfile) | Image for the Next.js apps: `web`, `docs` |
 

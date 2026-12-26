@@ -76,7 +76,7 @@ flowchart LR
 | E1 | Privilege escalation via role changes | api | only owners grant, change or remove the owner role; cannot demote last owner; re-auth for role changes; audit | done P5 |
 | E2 | **SSRF** through webhook URLs into cloud metadata / internal services | worker | safe-fetch (DNS resolve + IP pinning + range blocklist + no redirects), dedicated tests: built in P6-T03 (`@centrava/core/webhooks` rules, `apps/worker/src/webhooks/http/safe-fetch.ts`, bypass suite against a live server) | **critical**, done P6 |
 | E3 | Supply-chain compromise (malicious npm or crate update) | build | lockfile + `pnpm` `minimumReleaseAge`, install scripts denied, daily OSV scan (P10-T03; until then none ran), CodeQL, GitHub Actions pinned by SHA; SBOM and provenance with releases (P10-T08) | done, except releases |
-| E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | defaults done P1; guide P10-T06 |
+| E4 | Self-hosted deployment exposes admin surfaces | ops | secure defaults: no default passwords, required secrets at boot (fail fast), internal metrics port not public, docs hardening guide | done P1; self-hosted setup and guide, with only the TLS proxy reachable, P10-T06 |
 | S9 | Clickjacking or script injection in the dashboard | web | Content-Security-Policy with a nonce per request, no framing by other sites, React escaping, no HTML from users (P10-T03) | done P10-T03 |
 
 ## 5. Vault contract threats (template)

@@ -140,7 +140,7 @@ export default function DevelopersPage() {
               text: "A small app that you can run and copy",
             },
             { href: docsUrl("/guides/deploying-a-vault"), label: "Deploy a vault", text: "The contract you own" },
-            { href: docsUrl("/self-hosting"), label: "Run it yourself", text: "What each part needs" },
+            { href: docsUrl("/self-hosting"), label: "Run it yourself", text: "On your own server, with one script" },
           ].map(({ href, label, text }) => (
             <li key={label} className="flex flex-col gap-1 border-b border-subtle py-5">
               <MoreLink href={href}>{label}</MoreLink>

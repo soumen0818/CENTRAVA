@@ -1065,6 +1065,13 @@ gives a chart whose first bar is half a day, which looks like a bad day although
 **In our code:** `barStarts` in `apps/web/lib/deposit-chart.ts`; the API adds up with `interval=day` in PostgreSQL, so
 that thousands of deposits need not travel to the browser.
 
+### A backup is only real after a restore
+**What:** a backup is a copy of the data. Whether it works is known only when somebody has restored it.
+**What our test found:** the safety copy made before a restore could get the same file name as the backup being
+restored, and overwrite it, and it could delete the oldest backup, perhaps the one needed. Nobody would have seen that
+by reading the backup files; the test that really loses data and brings it back did.
+**In our code:** `scripts/check-selfhost.sh`, every night.
+
 ### Why speed is measured on a full database
 **What:** a database index is like the index of a book: without it, PostgreSQL reads every page to find one line.
 **Why it hides:** with two customers, reading everything is instant, so slow code looks fast. We fill a test database

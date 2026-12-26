@@ -54,6 +54,24 @@ jobs:
           API_MAX_P95_MS: "500" # the laptop's limit is 250; these machines are 2 to 3 times slower
         run: pnpm test:performance
 
+  selfhost:
+    name: Self-hosting on a clean machine (${{ matrix.machine }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { machine: amd64, runner: ubuntu-24.04 }
+          - { machine: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Nothing is installed: the guide promises that Docker, git, curl and openssl are enough.
+      - name: Install, use, back up, restore, restart
+        run: scripts/check-selfhost.sh
+
   deep:
     name: Crashes, random histories, webhooks, reconciliation
     runs-on: ubuntu-24.04

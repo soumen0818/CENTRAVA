@@ -121,7 +121,10 @@ Revoke immediately → search the API's logs for `"actor":{"type":"api_key","id"
 resources → notify the org owner with findings → recommend rotation of related secrets.
 
 ### RB-07 Database restore
-Follow provider PITR procedure to a new instance → verify migrations version → point services
+**One server (§7 of environments-and-deployment.md):** `scripts/selfhost.sh restore FILE`, which stops the
+services, saves the current state first and starts them again. Then run a reconciliation for each vault.
+
+**A managed database:** Follow provider PITR procedure to a new instance → verify migrations version → point services
 (read-only first) → run reconciliation for all destinations → re-ingest from chain where within
 retention → switch traffic → post-incident review.
 
