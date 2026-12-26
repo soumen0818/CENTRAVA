@@ -60,14 +60,23 @@ const NAMES: Record<FilterName, string> = {
 
 function Field({ field, value }: { field: FilterField; value: string }) {
   const id = `filter-${field.name}`;
+  // Vaults and assets arrive after the page. The choice is kept here, so that new options change
+  // neither it nor what was typed in the other fields.
+  const [chosen, setChosen] = useState(value);
   let control: ReactNode;
   if (field.kind === "select") {
     // A value outside the list (say, an archived destination) stays selected instead of vanishing.
-    const known = value === "" || field.options.some(([option]) => option === value);
+    const known = chosen === "" || field.options.some(([option]) => option === chosen);
     control = (
-      <Select id={id} className="h-8" name={field.name} defaultValue={value}>
+      <Select
+        id={id}
+        className="h-8"
+        name={field.name}
+        value={chosen}
+        onChange={(event) => setChosen(event.target.value)}
+      >
         <option value="">{field.none ?? "All"}</option>
-        {known ? null : <option value={value}>{value}</option>}
+        {known ? null : <option value={chosen}>{chosen}</option>}
         {field.options.map(([option, label]) => (
           <option key={option} value={option}>
             {label}
@@ -142,7 +151,7 @@ export function FilterBar({ fields, moreFields = [], filters, shown = {}, resolv
   return (
     <form
       // New URL, new defaults: the fields always show what the list is filtered by.
-      key={JSON.stringify([values, fields.map((f) => (f.kind === "select" ? f.options.length : 0))])}
+      key={JSON.stringify(values)}
       method="post"
       onSubmit={onSubmit}
       // The browser cannot point at a wrong value in a field that is folded away.
