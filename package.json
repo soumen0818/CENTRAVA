@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "demo": "node scripts/demo.ts",
     "dev": "turbo run dev",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

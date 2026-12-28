@@ -16,7 +16,7 @@ an exact double-entry ledger, signed webhooks, and proof that the books match th
 [![License: Apache-2.0](https://img.shields.io/badge/SDK_%26_contract-Apache--2.0-0b5c61)](packages/sdk/LICENSE)
 ![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar_testnet-b45309)
 
-[**Watch the demo**](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) · [Why Stellar](#why-stellar) · [Contract on testnet](#smart-contract) · [Run it yourself](#run-it-yourself) · [Screenshots](#screenshots) · [How it works](#how-it-works)
+[**Watch the demo**](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) · [Why Stellar](#why-stellar) · [Contract on testnet](#smart-contract) · [How to run](#how-to-run) · [Screenshots](#screenshots) · [How it works](#how-it-works)
 
 <a href="https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
 
@@ -32,7 +32,49 @@ Filmed on the real system, with real transactions on a private Stellar network.*
 
 ## Contents
 
-[The problem](#the-problem) · [The solution](#the-solution) · [Why Stellar](#why-stellar) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Smart contract](#smart-contract) · [Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Architecture](#architecture) · [Run it yourself](#run-it-yourself) · [API and SDK](#api-and-sdk) · [Security](#security) · [Roadmap](#roadmap) · [Repository](#repository) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
+[How to run](#how-to-run) · [The problem](#the-problem) · [Who it is for](#who-it-is-for) · [The solution](#the-solution) · [Why Stellar](#why-stellar) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Smart contract](#smart-contract) · [Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Architecture](#architecture) · [API and SDK](#api-and-sdk) · [Security](#security) · [Roadmap](#roadmap) · [Repository](#repository) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
+
+## How to run
+
+You need [Node.js](https://nodejs.org) 26.15, pnpm (`npm install -g pnpm@12.29.0`) and Docker. No Rust, no Stellar
+CLI, no wallet, no account anywhere.
+
+```bash
+git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
+pnpm install
+pnpm demo
+```
+
+**`pnpm demo` is the one command.** It writes the settings, starts PostgreSQL in Docker, creates the tables, connects
+to the **public Stellar testnet** and starts every part. When it is ready, it prints these steps:
+
+1. Open http://localhost:3000/sign-up and create an account. No email is sent: the link to confirm the address
+   appears in the terminal.
+2. Sign in and name your organization. A setup guide opens.
+3. Paste our vault on the testnet as the vault address, tick **XLM**, and choose **Add vault**:
+   ```
+   CBR2UPRHU5NAOYNSJGY32MC5TRKCOGDN26I6ZN2ZYF77EMV7DWFJYHOW
+   ```
+4. Choose **Create customer and address**, then **Send test deposit**. Centrava creates a new testnet account and pays
+   1 XLM from it to your customer's own `W…` address. After 10 to 15 seconds it is **Credited**.
+5. Choose **Go to overview**, then open the deposit: its history, the two sides of the ledger entry, and a link to the
+   transaction on stellar.expert.
+
+**Good to try next:** run a reconciliation. It reports a **discrepancy, and that is correct**: this vault held money
+before you added it, and Centrava names the exact difference. Other people may use the same vault, so a payment
+that is not from your customers shows up as *unmatched*. A vault belongs to one organization
+per installation; to start again with a new account, use `pnpm demo --reset`. For books that match, [deploy your own vault](#deploy-your-own).
+
+| | |
+|---|---|
+| **Environment variables** | None to set. `pnpm demo` writes `.env` with random local secrets; [`.env.example`](.env.example) explains each one |
+| **Ports** | 3000, 3001, 4000, 4100, 4200 and 9464 must be free. The command says so when one is not |
+| **Stop, start again** | Ctrl+C, then `pnpm demo`. Your data stays |
+| **Delete everything** | `pnpm demo --reset`, then delete `.env` |
+| **Tested on** | Linux, from a fresh clone, on 28 December 2026, with Node.js 26.15; the demo also ran with 24.5 and 22.24, where pnpm shows a warning. On Windows, use WSL |
+| **pnpm does not start** | Corepack cannot run pnpm 12: `corepack disable pnpm`, then `npm install -g pnpm@12.29.0` |
+
+Something does not work? [Troubleshooting](docs/engineering/local-development.md#8-troubleshooting).
 
 ## The problem
 
@@ -47,6 +89,19 @@ payment the company must answer:
 
 Most businesses that accept such payments build this themselves. It is easy to build badly: the result is
 double credits, lost deposits and support tickets.
+
+## Who it is for
+
+| Who | Their day without Centrava | With it |
+|---|---|---|
+| **Apps and wallets** that hold balances for users | Weeks spent on watching the chain, crediting once, and recovering from crashes | An address per user, and a webhook when money arrives |
+| **Payment companies** that take USDC on Stellar | Support searches by hand for payments without a memo | Every payment has an owner, or waits in a list for a person |
+| **Exchanges and brokers** | Books and blockchain are compared in a spreadsheet, at the end of the month | A comparison to the last unit, whenever they want |
+| **Shops and platforms** with many paying customers | "I paid, where is my order?" | Proof for each payment, down to the transaction |
+
+They would use it because it fits next to what they have: they keep their keys and their app, run Centrava on their
+own server, and connect it with an API key and a webhook. We have no customers yet; talking to the first ones is the
+next step after the testnet release.
 
 ## The solution
 
@@ -219,7 +274,9 @@ the token contract credits the vault directly. The contract controls how money *
 | Withdrawals paused (the next one was refused) | [`fecc3603…61b87a`](https://stellar.expert/explorer/testnet/tx/fecc360336ffaff64b73fb4ff4041e6102481f4faf0530f4f9ec9eff4761b87a) |
 | Withdrawals allowed again | [`e36b293b…73fa55`](https://stellar.expert/explorer/testnet/tx/e36b293b97f63dddd0f2f3c5fb26d252f064e290b5c1dd322d173310e973fa55) |
 
-125 + 480 + 42.8 + 7 − 150 = 504.8 XLM, and the contract's own `balance` says the same. All transactions with
+125 + 480 + 42.8 + 7 − 150 = 504.8 XLM, and the contract's own `balance` said the same. After that, Centrava itself
+watched this vault from a fresh installation and credited a new customer's payment 2.6 seconds after the ledger closed:
+[`f388a77c…ba0cd0`](https://stellar.expert/explorer/testnet/tx/f388a77caa1c3740f6fa29db193f4e0b5422f7de3bd0c86928b6b4c57cba0cd0). All transactions with
 their events: [testnet deployment](docs/research/testnet-deployment.md). Stellar resets the testnet from time
 to time; these links then stop working.
 
@@ -306,17 +363,13 @@ flowchart TB
 Details: [architecture overview](docs/architecture/overview.md) · every technology and why:
 [tech stack](docs/engineering/tech-stack.md) · [decision records](docs/decisions/index.md).
 
-## Run it yourself
+## Develop on it
 
-| You need | Version |
-|---|---|
-| Node.js | 26.15.0 (`fnm install` or `nvm install` reads `.nvmrc`) |
-| pnpm | 12.29.0: `npm install -g pnpm@12.29.0` |
-| Docker | Engine 25 or newer, with Compose v2 |
-| Rust and Stellar CLI | [rustup](https://rustup.rs), a C compiler, [Stellar CLI 30.0.1](https://github.com/stellar/stellar-cli/releases): to deploy a vault |
+The demo above uses the public testnet. For development, use a private network on your own computer: it is faster
+and works offline. This also needs [Rust](https://rustup.rs), a C compiler and the
+[Stellar CLI 30.0.1](https://github.com/stellar/stellar-cli/releases), because you deploy your own vault there.
 
 ```bash
-git clone https://github.com/soumen0818/CENTRAVA.git centrava && cd centrava
 pnpm install          # dependencies and git hooks
 pnpm env:init         # writes .env with random local secrets
 pnpm dev:infra        # PostgreSQL and a private Stellar network
@@ -325,15 +378,9 @@ pnpm db:seed          # test assets and a demo organization
 pnpm dev              # starts everything
 ```
 
-| Open | Where |
-|---|---|
-| Website and dashboard | http://localhost:3000 (create an account at `/sign-up`) |
-| Documentation | http://localhost:3000/docs |
-| API reference | http://localhost:4000/v1/reference |
-
-Then follow the setup guide in the dashboard: add a vault, add a customer, press **Send test deposit**, and
-watch it being credited. Something does not work?
-[Troubleshooting](docs/engineering/local-development.md#8-troubleshooting).
+If you ran the demo in the same folder, stop it and delete its `.env` first. The
+[quick start](apps/docs/content/docs/quick-start.mdx) goes on from here: deploy a vault, add a customer, pay, and use
+the API.
 
 **On your own server:** one script sets up everything with HTTPS, backups, monitoring and alerts. It is installed,
 broken and restored on clean machines every night. See
@@ -343,6 +390,7 @@ broken and restored on clean machines every night. See
 <summary><strong>Tests, checks and the demo film</strong></summary>
 
 ```bash
+pnpm demo                  # the platform on the public testnet, with one command
 pnpm build && pnpm check   # lint, module boundaries, unused code, types, unit tests
 pnpm contracts:test        # the smart contract
 pnpm test:integration      # against a throw-away PostgreSQL (needs Docker)
@@ -419,9 +467,20 @@ We reviewed the code twice against OWASP ASVS 5.0 level 2 and wrote down what we
 | P11 | Older `M…` addresses and memos (for deposits from exchanges), first pilots | Planned |
 | P12 | Mainnet, after an independent audit | Planned |
 
-**Known limits today:** testnet only; payments must go to a `W…` address, which many wallets and exchanges cannot
-pay yet (that is P11); a deposit without a known customer number can be investigated but not yet assigned to a
-customer; Safari is tested only through its engine, not on a real Mac or iPhone.
+### What is not finished
+
+**Nothing in the demo is mocked:** the payments, the ledger, the webhooks and the reconciliation are real. The numbers
+on the public website are an example, and it says so. Still missing or limited:
+
+- **Testnet only,** not audited, and not hosted anywhere yet.
+- **Payments must go to a `W…` address.** This kind of address is weeks old, and many wallets and exchanges cannot pay it
+  yet. Support for the older `M…` addresses and memos is built in the library, but not switched on (P11).
+- **An unmatched deposit** can be investigated and explained, but not yet assigned to a customer.
+- **The SDK is not on npm.** It works from this repository.
+- **Safari** is tested only through its engine, not on a real Mac or iPhone.
+
+**When it was built:** all of it during Stellar Hacks: Full Orbit. The
+[first commit](https://github.com/soumen0818/CENTRAVA/commit/bf1a77b) is from 16 December 2026.
 
 Every task with its acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 

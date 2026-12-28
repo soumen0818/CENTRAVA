@@ -58,8 +58,11 @@ Implemented in P4-T02: TX1 is `storePage` in `@centrava/db` (events inserted in 
 commit). If the cursor or status no longer match, the whole transaction rolls back and the worker
 stops (`cursor_moved`: another instance is ahead; `not_running`: halted). The loop is
 `apps/indexer/src/ingest/ingest-worker.ts`:
-- A new stream (no cursor) starts at the **oldest ledger the RPC still keeps**, so nothing that
-  can still be fetched is missed. Afterwards it always continues from the stored cursor.
+- A new stream (no cursor) starts at the first ledger that any of its destinations needs
+  (`watch_from_ledger`; earlier payments are never booked). When one is not known, it starts at the **oldest ledger
+  the RPC still keeps**, so nothing is missed. On the public testnet, reading those seven days first
+  made the first deposit of a new installation wait a minute (2026-12-28). Afterwards the stream
+  always continues from the stored cursor.
 - After each fetch it checks the lease signal: a worker whose lease was lost never writes.
 - It fetches again at once until caught up (the RPC scans at most 10,000 ledgers per call), then
   polls every 2 s. A page that changes nothing (no events, same cursor) is not written; while new

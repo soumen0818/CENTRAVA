@@ -51,7 +51,13 @@ stroops: exactly the same. This sum is what Centrava's reconciliation compares.
 | 1102938475610293847 | `WBR2UPRHU5NAOYNSJGY32MC5TRKCOGDN26I6ZN2ZYF77EMV7DWFJYD2ONSZS7XGGK72DS` |
 | 5640192837465019283 | `WBR2UPRHU5NAOYNSJGY32MC5TRKCOGDN26I6ZN2ZYF77EMV7DWFJYTSF7WAK3TQTSOU4I` |
 
-These transactions show the contract and the addresses. That Centrava itself reads the public
+**Read by Centrava itself.** Later the same day, a fresh clone started with `pnpm demo` watched this vault on the public
+testnet, and its "Send test deposit" paid a new customer 1 XLM: transaction
+[`f388a77c…ba0cd0`](https://stellar.expert/explorer/testnet/tx/f388a77caa1c3740f6fa29db193f4e0b5422f7de3bd0c86928b6b4c57cba0cd0),
+ledger 6484797, booked 2.6 s after the ledger closed. A reconciliation then named what the vault had held before: exactly
+506.8 XLM (504.8, and 2 from two earlier trials). Everybody can use this vault for a demo, so its balance grows.
+
+These transactions show the contract and the addresses. That Centrava reads the public
 testnet and credits such payments is a separate measurement: 122 payments, half of them credited
 within 1.7 s and 95 of 100 within 2.8 s of the ledger closing ([verification log](verification-log.md), V99).
 

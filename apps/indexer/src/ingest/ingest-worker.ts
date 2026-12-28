@@ -214,7 +214,7 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
      * Catches new watches up: rewinds the cursor to just before the earliest first ledger when it is
      * already past it. Returns false when the worker must stop (halted, or the stream moved on).
      */
-    async function catchUp(pending: readonly StreamWatch[]): Promise<boolean> {
+    async function catchUp(watches: readonly StreamWatch[], pending: readonly StreamWatch[]): Promise<boolean> {
       const { oldestLedger } = await source.health();
       const known = pending.map((w) => w.watchFromLedger).filter((l): l is number => l !== null);
       const lost = known.filter((ledger) => ledger < oldestLedger);
@@ -232,7 +232,13 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
       const next = cursor === null ? null : (parseCursor(cursor)?.nextLedger ?? null);
       let to: { cursor: string | null; cursorLedger: number | null };
       if (cursor === null || next === null) {
-        to = { cursor: null, cursorLedger: null }; // a new stream starts at the oldest ledger anyway
+        // Nothing read yet: start at the first ledger any of its watches needs, also one that was marked before the
+        // worker stopped. When that is not known or not kept, read everything the RPC still has.
+        const first = Math.min(...watches.map((w) => w.watchFromLedger ?? 0));
+        to =
+          first >= 2 && first >= oldestLedger
+            ? { cursor: endOfLedgerCursor(first - 1), cursorLedger: first - 1 }
+            : { cursor: null, cursorLedger: null };
       } else if (start >= next) {
         to = { cursor, cursorLedger: next - 1 }; // not reached yet: nothing to re-read
       } else {
@@ -267,7 +273,7 @@ export function createIngestWorker(options: IngestWorkerOptions): StreamWorker {
         throw new Error(`a stream watches at most ${MAX_FILTERS_PER_REQUEST} destinations, got ${watches.length}`);
       }
       const pending = watches.filter((w) => w.status === "catching_up");
-      if (pending.length > 0 && !(await catchUp(pending))) return;
+      if (pending.length > 0 && !(await catchUp(watches, pending))) return;
       const filters = watches.map((w) => destinationFilter(w.address));
       let page: EventPage;
       try {

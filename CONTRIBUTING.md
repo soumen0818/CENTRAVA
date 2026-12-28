@@ -22,7 +22,7 @@ Everyone taking part follows our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
-Follow [Getting started](README.md#9-getting-started) in the README. In short:
+Follow [Develop on it](README.md#develop-on-it) in the README. In short:
 
 ```bash
 pnpm install       # also installs the git hooks

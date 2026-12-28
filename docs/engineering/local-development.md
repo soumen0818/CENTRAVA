@@ -120,7 +120,8 @@ lines, so you can open the link from there. Set `SMTP_URL` (for example a local 
 | local (default) | `local` | `http://localhost:8000/rpc` | Docker quickstart; instant friendbot funding; **resets on every restart** |
 | testnet | `testnet` | `https://soroban-testnet.stellar.org` | real testnet via SDF public RPC, for manual end-to-end checks |
 
-To use testnet, set in `.env`:
+`pnpm demo` starts everything on the testnet with one command, with a database of its own ([README](../../README.md#how-to-run));
+`pnpm env:init --testnet` writes only the settings. In an existing `.env`, set:
 `STELLAR_NETWORK=testnet`, `STELLAR_RPC_URLS=https://soroban-testnet.stellar.org` and
 `STELLAR_NETWORK_PASSPHRASE=Test SDF Network ; September 2015`. Mainnet is refused unless
 `FEATURE_MAINNET=true`, which stays off until the mainnet readiness gate (P12).

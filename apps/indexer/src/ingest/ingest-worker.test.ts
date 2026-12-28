@@ -583,16 +583,56 @@ describe("new destinations: watched at once, caught up, never missed (P4-T04)", 
     expect(store.catchUps).toEqual([]);
   });
 
-  it("a brand-new stream marks its watches caught up and reads from the oldest ledger", async () => {
-    const chain = new FakeChain({ latestLedger: 1_000, oldestLedger: 5 }).addEvents(pay(10, LATE));
+  /** A stream that never read anything, with only the given watches. */
+  function newStream(...watches: [address: string, from: number | null][]): MemoryStore {
     const store = new MemoryStore();
     store.watched = [];
-    store.addWatch(LATE, 8);
-    await runUntil(
+    for (const [address, from] of watches) store.addWatch(address, from);
+    return store;
+  }
+  const ledgersOf = (store: MemoryStore) =>
+    [...store.events.values()].map((event) => event.ledger).sort((a, b) => a - b);
+  const read = (chain: FakeChain, store: MemoryStore, events: number) =>
+    runUntil(
       createIngestWorker({ source: new FakeChainSource(chain), store, ...quickSleep }),
-      () => store.events.size === 1,
+      () => store.events.size === events,
     );
-    expect(store.catchUps[0]).toEqual({ to: null, ids: [expect.stringContaining(LATE)] });
+
+  it("a brand-new stream starts at the first ledger of its destinations, not days before it", async () => {
+    const chain = new FakeChain({ latestLedger: 50_000 }).addEvents(
+      pay(49_989, LATE), // before the destination was registered
+      pay(49_990, LATE),
+      pay(49_995, OTHER),
+    );
+    const store = newStream([OTHER, 49_993], [LATE, 49_990]);
+    await read(chain, store, 2);
+    expect(store.catchUps).toEqual([{ to: endOfLedgerCursor(49_989), ids: expect.any(Array) }]);
+    expect(store.catchUps[0]?.ids).toHaveLength(2);
+    expect(ledgersOf(store)).toEqual([49_990, 49_995]);
+  });
+
+  it("a brand-new stream reads from the oldest ledger when a first ledger is unknown", async () => {
+    const chain = new FakeChain({ latestLedger: 5_000, oldestLedger: 5 }).addEvents(pay(100, OTHER), pay(4_995, LATE));
+    const store = newStream([OTHER, null], [LATE, 4_990]);
+    await read(chain, store, 2);
+    expect(store.catchUps[0]?.to).toBeNull();
+    expect(ledgersOf(store)).toEqual([100, 4_995]);
+  });
+
+  it("a brand-new stream never skips what an older watch still waits for", async () => {
+    // Marked as caught up, but the worker stopped before it read anything: the cursor is still empty.
+    const chain = new FakeChain({ latestLedger: 5_000, oldestLedger: 5 }).addEvents(pay(100, OTHER), pay(4_995, LATE));
+    for (const [from, to] of [
+      [90, endOfLedgerCursor(89)],
+      [null, null],
+      [2, null], // older than the RPC keeps: as before, read all there is
+    ] as const) {
+      const store = newStream([OTHER, from], [LATE, 4_990]);
+      store.watchState.set(OTHER, { from, status: "watching" });
+      await read(chain, store, 2);
+      expect(store.catchUps[0]?.to).toBe(to);
+      expect(ledgersOf(store)).toEqual([100, 4_995]);
+    }
   });
 
   it("stops with StaleStreamError if another instance moved the cursor meanwhile", async () => {
