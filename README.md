@@ -479,8 +479,7 @@ on the public website are an example, and it says so. Still missing or limited:
 - **The SDK is not on npm.** It works from this repository.
 - **Safari** is tested only through its engine, not on a real Mac or iPhone.
 
-**When it was built:** all of it during Stellar Hacks: Full Orbit. The
-[first commit](https://github.com/soumen0818/CENTRAVA/commit/bf1a77b) is from 16 December 2026.
+Centrava is young: the [first commit](https://github.com/soumen0818/CENTRAVA/commit/bf1a77b) is from 16 December 2026.
 
 Every task with its acceptance criteria: [implementation plan](docs/plan/implementation-plan.md).
 
