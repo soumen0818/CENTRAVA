@@ -115,6 +115,7 @@ up() {
   if [ -z "$(setting SMTP_URL)" ] && [ "$(setting API_NODE_ENV)" != development ]; then
     fail "SMTP_URL in $env_file is empty: nobody could sign up without the verification email"
   fi
+  ports_free
   # One image after the other: several at once need more memory than a small server has.
   COMPOSE_PARALLEL_LIMIT=1 compose build
   compose up --detach --remove-orphans
@@ -130,6 +131,17 @@ up() {
   done
   compose logs --tail 15 caddy >&2
   fail "everything runs, but $(setting APP_URL) or $(setting API_URL) does not answer. Do both names lead to this server, and are ports 80 and 443 open? Caddy's log is above"
+}
+
+# Said before the long build, and in plain words: Docker's own message comes at the very end of it.
+ports_free() {
+  local port http="${HTTP_PORT:-$(setting HTTP_PORT)}" https="${HTTPS_PORT:-$(setting HTTPS_PORT)}"
+  [ -z "$(compose ps --quiet caddy)" ] || return 0 # ours has them already
+  for port in "${http:-80}" "${https:-443}"; do
+    if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
+      fail "another program on this server already uses port $port (perhaps nginx or apache2). 'sudo ss -ltnp' names it; stop it, then run this again"
+    fi
+  done
 }
 
 services=(postgres api indexer worker docs web caddy)

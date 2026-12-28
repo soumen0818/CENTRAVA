@@ -115,7 +115,9 @@ axe: zero violations of any severity (WCAG 2.2 A and AA) in both themes.
 
 **Browsers (PRD NFR-10).** Every change is tested in Chromium. `nightly.yml` runs the same tests in Firefox
 and in WebKit, Safari's engine; locally with `E2E_BROWSER=firefox pnpm test:e2e` (first
-`pnpm --filter @centrava/web exec playwright install firefox`).
+`pnpm --filter @centrava/web exec playwright install firefox`). Playwright's WebKit needs Ubuntu's or Debian's
+libraries; on another Linux, run `playwright run-server` in an Ubuntu container and set
+`PW_TEST_CONNECT_WS_ENDPOINT` to its address.
 
 ### 2.5 Reliability (spec §17.5)
 Implemented with `FakeChain` / `FakeChainSource` from `@centrava/stellar/testing` (an in-memory

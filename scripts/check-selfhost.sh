@@ -22,7 +22,7 @@ if [ -e "$settings" ] || [ -n "$(docker volume ls --quiet --filter name=^centrav
 fi
 
 cleanup() {
-  docker rm --force centrava-check-receiver > /dev/null 2>&1 || true
+  docker rm --force centrava-check-receiver centrava-check-port > /dev/null 2>&1 || true
   selfhost compose down --volumes --remove-orphans > /dev/null 2>&1 || true
   rm -f infra/compose/selfhost/selfhost.env
   find infra/compose/selfhost/backups -name 'centrava-*.dump' -delete 2> /dev/null || true
@@ -178,6 +178,10 @@ received "and its return" "resolved ServiceDown indexer" 420
 
 step "Stop, start again"
 selfhost down
+docker run --detach --rm --name centrava-check-port --publish 127.0.0.1:443:8080 --entrypoint node centrava-api:local \
+  --eval 'require("http").createServer().listen(8080)' > /dev/null
+expect "a port that is taken is named" "already uses port 443" "$(selfhost up 2>&1 || true)"
+docker rm --force centrava-check-port > /dev/null
 selfhost up > "$work/up.log" 2>&1 || { cat "$work/up.log"; fail "the second start"; }
 expect "the data is still there" "after-restore" "$(call GET /customers)"
 selfhost status

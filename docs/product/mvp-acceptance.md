@@ -99,4 +99,6 @@ It lasts 3 min 18 s; waiting times and secrets are cut out. The video is not kep
 | Browser tests ran in Chromium only (NFR-10) | Firefox and WebKit, every night |
 | The speed on the testnet was an estimate (NFR-3) | Measured |
 | The example shop's security policy blocked the browser's request for its icon (seen in Firefox) | Allowed from the shop itself |
+| WebKit's first nights failed 12 tests (2026-12-26 and 27). In 11 of them only the test was wrong: it counted a style that Playwright adds for its own picture | No such pictures in WebKit; the check of our policy is as strict as before |
+| The 12th was real: in the dark theme WebKit writes the example shop's buttons white on light grey | The shop sets its own button colours |
 | The README named a webhook event that does not exist (`deposit.confirmed`) | `deposit.credited` |

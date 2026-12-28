@@ -77,7 +77,14 @@ month, and our indexer asks every 2 seconds, so it would never rest. What fits i
 
 **Recommendation for the testnet MVP:** one Oracle Always Free machine with Docker Compose. Public testnet
 RPC, so no Stellar node of our own. The setup of §7 is what runs on it, and is tested on `arm64` every
-night. Not decided until P10-T04.
+night.
+
+**Chosen for the first testnet version (2026-12-28), free of charge:** that machine with 2 OCPUs and 4 GB of memory,
+two DuckDNS names, and a Gmail account of its own for the emails
+([how](../../apps/docs/content/docs/self-hosting.mdx)). 4 GB and not 12, because a running Centrava uses about
+1 GB: over the 20% below which an idle machine may be reclaimed. If Oracle has no machine, any server with
+2 processors and 4 GB works the same. Before Centrava is shown widely it needs its own domain and a mail provider:
+DuckDNS allows one TXT record for a name, and SPF, DKIM and DMARC need several.
 
 ## 4. CI/CD
 

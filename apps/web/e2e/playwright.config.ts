@@ -28,6 +28,8 @@ export default defineConfig({
     ...DEVICES[browser as keyof typeof DEVICES],
     baseURL: WEB_URL,
     actionTimeout: 30_000,
-    screenshot: "only-on-failure",
+    // Playwright takes this picture whenever a page closes, in case the test failed, and adds a style of its
+    // own for it. WebKit reports that our policy blocked it, which support/test.ts takes for a fault of the page.
+    screenshot: browser === "webkit" ? "off" : "only-on-failure",
   },
 });

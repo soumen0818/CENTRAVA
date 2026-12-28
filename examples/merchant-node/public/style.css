@@ -29,6 +29,13 @@ button {
   font: inherit;
   padding: 0.4rem 0.75rem;
 }
+/* Not the browser's own colours: Safari's engine on Linux writes white on light grey in the dark theme. */
+button {
+  color: Canvas;
+  background: CanvasText;
+  border: 1px solid CanvasText;
+  border-radius: 0.25rem;
+}
 table {
   width: 100%;
   border-collapse: collapse;

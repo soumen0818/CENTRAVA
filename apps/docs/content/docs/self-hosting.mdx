@@ -40,6 +40,27 @@ scripts/selfhost.sh up
 The first time takes some minutes: it builds the images, creates the database and gets the certificates. When it says
 **Centrava is running**, open your address and create an account.
 
+### Without paying for anything
+
+Enough to try Centrava with a few people:
+
+- **Server:** a free Arm machine of [Oracle Cloud](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)
+  with Ubuntu, 2 processors and 4 GB of memory. Oracle may take back a machine that hardly uses its processor, network
+  **and** memory; in a small one, Centrava uses enough of the memory. Open ports 80 and 443 in Oracle's security list,
+  and [do not use `ufw`](https://docs.oracle.com/en-us/iaas/Content/Compute/References/bestpracticescompute.htm) there: the machine might not start again.
+- **Names:** two free names of [DuckDNS](https://www.duckdns.org), such as `my-centrava.duckdns.org` and
+  `my-centrava-api.duckdns.org`, both with the address of the server.
+- **Email:** a new Gmail account used for nothing else, with an
+  [app password](https://support.google.com/accounts/answer/185833). Write the `@` of the user as `%40`, and the password without spaces:
+
+```bash
+SMTP_URL='smtps://my.centrava%40gmail.com:apppassword@smtp.gmail.com:465'
+EMAIL_FROM='Centrava (testnet) <my.centrava@gmail.com>'
+```
+
+Gmail stops after about 500 emails a day, and some may land in spam. For more than a trial, use your own domain and a
+mail provider: DuckDNS has no room for the records that prove where an email comes from.
+
 <Callout type="warn" title="Keep a copy of selfhost.env">
   Store it somewhere else, for example in a password manager, and **not** together with the database backups. Without its
   keys, a restored database cannot sign webhooks, no API key works, and two-factor codes stop working.
