@@ -16,11 +16,11 @@ an exact double-entry ledger, signed webhooks, and proof that the books match th
 [![License: Apache-2.0](https://img.shields.io/badge/SDK_%26_contract-Apache--2.0-0b5c61)](packages/sdk/LICENSE)
 ![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar_testnet-b45309)
 
-[**Watch the demo**](docs/media/centrava-demo.mp4) · [Contract on testnet](#smart-contract) · [Run it yourself](#run-it-yourself) · [Screenshots](#screenshots) · [How it works](#how-it-works)
+[**Get the demo film**](docs/media/centrava-demo.mp4?raw=true) · [Contract on testnet](#smart-contract) · [Run it yourself](#run-it-yourself) · [Screenshots](#screenshots) · [How it works](#how-it-works)
 
-<a href="docs/media/centrava-demo.mp4"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
+<a href="docs/media/centrava-demo.mp4?raw=true"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
 
-*The full demo, 3 min 13 s with music: sign-up to a credited deposit, a fake token, a reconciliation and a crash.
+*Above: a preview. The [full film](docs/media/centrava-demo.mp4?raw=true) (3 min 13 s, 9 MB, downloads) shows everything with music: sign-up to a credited deposit, a fake token, a reconciliation and a crash.
 Filmed on the real system, with real transactions on a private Stellar network.*
 
 </div>
