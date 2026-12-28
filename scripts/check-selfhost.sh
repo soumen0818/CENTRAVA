@@ -193,4 +193,30 @@ selfhost up > "$work/up.log" 2>&1 || { cat "$work/up.log"; fail "the second star
 expect "the data is still there" "after-restore" "$(call GET /customers)"
 selfhost status
 
+step "Behind Tailscale, without a public address"
+sed -i "s/^TUNNEL=.*/TUNNEL=tailscale/" "$settings"
+selfhost up > "$work/up.log" 2>&1 || { cat "$work/up.log"; fail "the start behind a tunnel"; }
+expect "only this computer can reach it" "127.0.0.1:8880->8080/tcp, 127.0.0.1:8881->8081/tcp" "$(selfhost compose ps --format '{{.Ports}}' caddy)"
+[[ "$(selfhost compose ps --format '{{.Ports}}')" != *"0.0.0.0:"* ]] || fail "a port is open to the network"
+expect "the API answers on its own port" "401" "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8881/v1/whoami)"
+expect "signing in through the tunnel" "$email" "$(curl -s --max-time 30 --header "Origin: $web" --header "Content-Type: application/json" \
+  --header "X-Forwarded-For: 203.0.113.7" --header "X-Forwarded-Proto: https" \
+  --data "{\"email\":\"$email\",\"password\":\"$password\"}" http://127.0.0.1:8880/api/v1/auth/sign-in/email)"
+expect "the visitor's address is known" "203.0.113.7" "$(selfhost compose exec -T postgres psql -U postgres -d centrava -Atc \
+  "SELECT ip_address FROM sessions ORDER BY created_at DESC LIMIT 1")"
+# Stands for Tailscale: writes down what it is told.
+mkdir "$work/bin"
+cat > "$work/bin/tailscale" <<FAKE
+#!/bin/sh
+if [ "\$1" = status ]; then printf '{\n  "Self": {\n    "DNSName": "%s.",\n' "\$FAKE_NAME"; else echo "\$*" >> "$work/tailscale.log"; fi
+FAKE
+chmod +x "$work/bin/tailscale"
+expect "another computer's name is refused" "calls this computer 'other.ts.net'" "$(PATH="$work/bin:$PATH" FAKE_NAME=other.ts.net selfhost share public 2>&1 || true)"
+[ ! -e "$work/tailscale.log" ] || fail "something was shared under the wrong name"
+expect "private is said" "Only devices signed in" "$(PATH="$work/bin:$PATH" FAKE_NAME=localhost selfhost share private)"
+! grep -E '^funnel --bg' "$work/tailscale.log" || fail "'share private' made it public"
+expect "private uses serve" "serve --bg --https=8443 http://127.0.0.1:8881" "$(cat "$work/tailscale.log")"
+expect "public is said" "Everybody" "$(PATH="$work/bin:$PATH" FAKE_NAME=localhost selfhost share public)"
+expect "public uses funnel" "funnel --bg --https=443 http://127.0.0.1:8880" "$(cat "$work/tailscale.log")"
+
 printf '\nself-hosting check passed (%s)\n' "$(uname -m)"

@@ -4,6 +4,8 @@
 #
 #   scripts/selfhost.sh init --domain D --api-domain D [--smtp-url URL] [--email-from TEXT] [--alert-email ADDRESS]
 #   scripts/selfhost.sh init --try      on your own computer: https://localhost, emails in the log
+#   scripts/selfhost.sh init --tailscale NAME.TAILNET.ts.net    on a computer without a public address
+#   scripts/selfhost.sh share HOW       with Tailscale: private (your own devices), public (everybody) or off
 #   scripts/selfhost.sh up              builds this version, updates the database, starts everything
 #   scripts/selfhost.sh status          is everything healthy, and is the indexer keeping up?
 #   scripts/selfhost.sh emails          the last emails of a try-out, which are only logged
@@ -20,13 +22,17 @@ env_file="${SELFHOST_ENV_FILE:-$here/selfhost.env}"
 
 fail() { echo "selfhost: $*" >&2; exit 1; }
 compose() {
-  docker compose --file "$root/infra/compose/docker-compose.selfhost.yml" --env-file "$env_file" "$@"
+  local files=(--file "$root/infra/compose/docker-compose.selfhost.yml")
+  if tunnelled; then files+=(--file "$root/infra/compose/docker-compose.tunnel.yml"); fi
+  docker compose "${files[@]}" --env-file "$env_file" "$@"
 }
+# Tailscale has the public address and the certificate, and Caddy answers on this computer only.
+tunnelled() { [ -n "$(setting TUNNEL)" ]; }
 setting() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | sed "s/^'\(.*\)'$/\1/"; }
 random() { openssl rand -hex 32; }
 
 init() {
-  local domain="" api_domain="" smtp_url="" email_from="" alert_email="" node_env=production try=false
+  local domain="" api_domain="" smtp_url="" email_from="" alert_email="" node_env=production try=false tunnel="" api_port=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --domain) domain="${2:?}"; shift 2 ;;
@@ -34,6 +40,7 @@ init() {
       --smtp-url) smtp_url="${2:?}"; shift 2 ;;
       --email-from) email_from="${2:?}"; shift 2 ;;
       --alert-email) alert_email="${2:?}"; shift 2 ;;
+      --tailscale) tunnel=tailscale domain="${2:?}"; shift 2 ;;
       --try) try=true; shift ;;
       *) fail "unknown option $1" ;;
     esac
@@ -43,10 +50,16 @@ init() {
   if [ "$try" = true ]; then
     domain=localhost api_domain=api.localhost node_env=development
   fi
+  if [ -n "$tunnel" ]; then
+    [ "$try" = false ] || fail "--try needs no tunnel"
+    [[ "$domain" == *.ts.net ]] || fail "give this computer's full Tailscale name, such as centrava.tail1234.ts.net ('tailscale status --json' shows it as DNSName)"
+    # A computer has one Tailscale name, so the API is on another port of it.
+    api_domain="$domain" api_port=:8443
+  fi
   local name='^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
   [[ "$domain" =~ $name && "$api_domain" =~ $name ]] ||
     fail "give both names, without https://: --domain centrava.example.com --api-domain api.centrava.example.com"
-  [ "$domain" != "$api_domain" ] || fail "the website and the API need two different names"
+  [ -n "$tunnel" ] || [ "$domain" != "$api_domain" ] || fail "the website and the API need two different names"
   case "$smtp_url$email_from$alert_email" in *"'"*) fail "the email settings cannot contain a single quote (write %27 in the URL)" ;; esac
 
   mkdir -p "$here/backups" "$here/metrics"
@@ -61,7 +74,9 @@ init() {
 APP_DOMAIN=$domain
 API_DOMAIN=$api_domain
 APP_URL=https://$domain
-API_URL=https://$api_domain
+API_URL=https://$api_domain$api_port
+# "tailscale": the public address belongs to Tailscale, and this computer opens no ports. See: scripts/selfhost.sh share
+TUNNEL=$tunnel
 
 # ------------------------------------------------------------ email
 # smtps://USER:PASSWORD@smtp.example.com:465 (write special characters in the password as %XX)
@@ -120,6 +135,12 @@ up() {
   COMPOSE_PARALLEL_LIMIT=1 compose build
   compose up --detach --remove-orphans
   wait_healthy
+  if tunnelled; then
+    answers_here || { compose logs --tail 15 caddy >&2; fail "everything runs, but Caddy does not answer; its log is above"; }
+    echo "Centrava is running on this computer. Who can open $(setting APP_URL)?"
+    echo "Decide with: scripts/selfhost.sh share private | public | off"
+    return
+  fi
   # The first start on a server waits here for its certificates.
   local attempt
   for attempt in $(seq 30); do
@@ -137,11 +158,42 @@ up() {
 ports_free() {
   local port http="${HTTP_PORT:-$(setting HTTP_PORT)}" https="${HTTPS_PORT:-$(setting HTTPS_PORT)}"
   [ -z "$(compose ps --quiet caddy)" ] || return 0 # ours has them already
+  if tunnelled; then http="$(app_port)" https="$(api_port)"; fi
   for port in "${http:-80}" "${https:-443}"; do
     if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
       fail "another program on this server already uses port $port (perhaps nginx or apache2). 'sudo ss -ltnp' names it; stop it, then run this again"
     fi
   done
+}
+
+app_port() { local port; port="$(setting TUNNEL_APP_PORT)"; echo "${port:-8880}"; }
+api_port() { local port; port="$(setting TUNNEL_API_PORT)"; echo "${port:-8881}"; }
+answers_here() { reachable "http://127.0.0.1:$(app_port)" && reachable "http://127.0.0.1:$(api_port)"; }
+
+# Tailscale keeps these two rules after a restart of the computer.
+share() {
+  tunnelled || fail "this Centrava has its own address: 'share' is for one made with 'init --tailscale'"
+  command -v tailscale > /dev/null || fail "Tailscale is not installed: https://tailscale.com/download"
+  local how="${1:-}" verb
+  case "$how" in private) verb=serve ;; public) verb=funnel ;; off) ;; *) fail "share private, share public or share off" ;; esac
+  if [ "$how" != off ]; then
+    answers_here || fail "Centrava does not run: 'scripts/selfhost.sh up' first"
+    local own
+    own="$(tailscale status --json | sed -n 's/^    "DNSName": "\(.*\)\.",$/\1/p' | head -n 1)"
+    [ "$own" = "$(setting APP_DOMAIN)" ] || fail "Tailscale calls this computer '$own', but Centrava was set up for '$(setting APP_DOMAIN)'"
+  fi
+  # From public to private, too: a port has one rule, so the old ones go first.
+  tailscale funnel --https=443 off > /dev/null 2>&1 || true
+  tailscale funnel --https=8443 off > /dev/null 2>&1 || true
+  tailscale serve --https=443 off > /dev/null 2>&1 || true
+  tailscale serve --https=8443 off > /dev/null 2>&1 || true
+  if [ "$how" = off ]; then echo "Nobody can open Centrava now. It still runs on this computer."; return; fi
+  tailscale "$verb" --bg --https=443 "http://127.0.0.1:$(app_port)"
+  tailscale "$verb" --bg --https=8443 "http://127.0.0.1:$(api_port)"
+  case "$how" in
+    private) echo "Only devices signed in to your Tailscale account can open $(setting APP_URL)" ;;
+    public) echo "Everybody on the internet can open $(setting APP_URL)" ;;
+  esac
 }
 
 services=(postgres api indexer worker docs web caddy)
@@ -187,6 +239,13 @@ status() {
     compose exec -T alertmanager amtool --alertmanager.url=http://127.0.0.1:9093 alert query 'severity!="heartbeat"' ||
       failed=true
   fi
+  if tunnelled; then
+    if answers_here; then echo "answers on this computer"; else echo "DOES NOT ANSWER on this computer"; failed=true; fi
+    echo "shared through Tailscale:"
+    tailscale funnel status || true
+    [ "${failed:-false}" = false ]
+    return
+  fi
   local url
   for url in "$(setting APP_URL)" "$(setting API_URL)"; do
     if reachable "$url"; then echo "$url answers"; else echo "$url DOES NOT ANSWER"; failed=true; fi
@@ -226,13 +285,14 @@ restore() {
 command="${1:-help}"
 [ $# -eq 0 ] || shift
 case "$command" in
-  up | status | emails | test-alert | backup | restore | down | compose)
+  up | share | status | emails | test-alert | backup | restore | down | compose)
     [ -f "$env_file" ] || fail "no settings yet: run 'scripts/selfhost.sh init' first"
     ;;
 esac
 case "$command" in
   init) init "$@" ;;
   up) up ;;
+  share) share "$@" ;;
   status) status ;;
   emails) compose logs --no-log-prefix api | grep -A 8 "email not sent" | tail -n 40 ;;
   test-alert) test_alert ;;
@@ -240,5 +300,5 @@ case "$command" in
   restore) restore "$@" ;;
   down) compose down ;;
   compose) compose "$@" ;;
-  *) sed -n '2,16s/^# \{0,1\}//p' "$0"; [ "$command" = help ] ;;
+  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; [ "$command" = help ] ;;
 esac

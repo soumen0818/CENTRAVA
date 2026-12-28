@@ -20,7 +20,8 @@ documentation, PostgreSQL, HTTPS certificates, a daily backup, and monitoring th
 - Ports 80 and 443 open. Nothing else has to be, except your own SSH.
 - An account at a mail provider, as an `smtps://` address. People confirm their email address when they sign up.
 
-No server yet? [Try it on your own computer](#try-it-on-your-own-computer) first.
+No server? [Try it on your own computer](#try-it-on-your-own-computer), or
+[let others reach it there](#on-your-own-computer-reachable-by-others).
 
 ## Start
 
@@ -154,6 +155,33 @@ Still yours: updates of the server and Docker, SSH with keys only, a firewall, a
 A Stellar RPC server keeps about 7 days of history by default. After a shorter pause, the indexer continues where it
 stopped and misses nothing. After a longer one it stops and says so, rather than skip payments
 silently.
+
+## On your own computer, reachable by others
+
+Without a server, a domain or open ports: [Tailscale](https://tailscale.com) gives your computer a public `https://`
+address and passes visitors on to Centrava, and to nothing else on the computer. The website works while the computer is on.
+Good for showing the testnet version; Tailscale's free plan is for non-commercial use, and its public addresses
+(Funnel) are in beta.
+
+1. Install Tailscale and sign in. In its [DNS settings](https://console.tailscale.com/admin/dns), switch on MagicDNS and HTTPS. The name of the
+   computer becomes public, so choose one that says nothing private.
+2. Set Centrava up with the full name of the computer, then add the [email settings](#without-paying-for-anything) and start it:
+
+```bash
+scripts/selfhost.sh init --tailscale centrava.tail1234.ts.net --alert-email you@example.com
+scripts/selfhost.sh up
+```
+
+3. Decide who can open it:
+
+```bash
+scripts/selfhost.sh share private   # only devices signed in to your Tailscale account
+scripts/selfhost.sh share public    # everybody
+scripts/selfhost.sh share off       # nobody
+```
+
+The API is at the same name with port 8443, for example `https://centrava.tail1234.ts.net:8443`. After a restart of the
+computer, everything comes back as it was. Switch off its automatic sleep while others use it.
 
 ## Try it on your own computer
 

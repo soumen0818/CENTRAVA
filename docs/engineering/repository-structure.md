@@ -63,7 +63,7 @@ centrava/
 │   └── p0-protocol-proof/           # Phase 0 throwaway scripts (kept for history, not built in CI)
 ├── infra/
 │   ├── docker/                      # Dockerfiles per app
-│   └── compose/                     # docker-compose.yml (dev), docker-compose.selfhost.yml
+│   └── compose/                     # docker-compose.yml (dev), docker-compose.selfhost.yml, docker-compose.tunnel.yml
 ├── scripts/                         # dev utilities (seed, testnet-fund, openapi-diff)
 ├── docs/                            # this documentation
 ├── .github/

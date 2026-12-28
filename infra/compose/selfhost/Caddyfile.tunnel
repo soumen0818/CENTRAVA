@@ -1,0 +1,31 @@
+# Used instead of Caddyfile when TUNNEL is set: something else on this computer (Tailscale) has the public
+# address and the certificate, and passes each request on to one of these two ports. They are published on
+# 127.0.0.1 only (docker-compose.tunnel.yml), so nobody can come past the tunnel.
+{
+	admin off
+	auto_https off
+	servers {
+		# The tunnel says who the visitor is. Without this, all visitors would share one rate limit.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+# The website, the dashboard and the documentation.
+http://:8080 {
+	reverse_proxy web:3000 {
+		# Names the documentation's container; nobody outside needs to know.
+		header_down -X-Middleware-Rewrite
+	}
+}
+
+# The API for your servers.
+http://:8081 {
+	reverse_proxy api:4000
+}
+
+# For Prometheus only: this port is not published.
+http://:9180 {
+	root * /srv/metrics
+	file_server
+}

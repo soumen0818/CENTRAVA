@@ -1,0 +1,12 @@
+# Added to docker-compose.selfhost.yml by scripts/selfhost.sh when TUNNEL is set in selfhost.env: for a
+# computer without a public address of its own. Nothing is open to the network, only to this computer.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${TUNNEL_APP_PORT:-8880}:8080"
+      - "127.0.0.1:${TUNNEL_API_PORT:-8881}:8081"
+    volumes: !override
+      - ./selfhost/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - "${METRICS_DIR:-./selfhost/metrics}:/srv/metrics:ro"

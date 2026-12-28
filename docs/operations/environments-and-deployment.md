@@ -79,12 +79,31 @@ month, and our indexer asks every 2 seconds, so it would never rest. What fits i
 RPC, so no Stellar node of our own. The setup of §7 is what runs on it, and is tested on `arm64` every
 night.
 
-**Chosen for the first testnet version (2026-12-28), free of charge:** that machine with 2 OCPUs and 4 GB of memory,
-two DuckDNS names, and a Gmail account of its own for the emails
-([how](../../apps/docs/content/docs/self-hosting.mdx)). 4 GB and not 12, because a running Centrava uses about
-1 GB: over the 20% below which an idle machine may be reclaimed. If Oracle has no machine, any server with
-2 processors and 4 GB works the same. Before Centrava is shown widely it needs its own domain and a mail provider:
-DuckDNS allows one TXT record for a name, and SPF, DKIM and DMARC need several.
+**Chosen for the first testnet version (2026-12-28):** one AWS EC2 machine in the founder's account, on the
+[free plan](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) with $100 of credit:
+`t3.small` (2 processors, 2 GB, Intel), 30 GB of disk, an Elastic IP, two DuckDNS names, and a Gmail account of its own for
+the emails ([how](../../apps/docs/content/docs/self-hosting.mdx)). The setup of §7 runs on it.
+
+- **Cost:** about $21 a month at US list prices ($15 machine, $4 address, $2 disk; Mumbai not confirmed), so the credit lasts
+  between four and five months. The 4 GB machine of the free plan (`c7i-flex.large`) would use it up in about six weeks.
+- **Memory:** all containers together used about 900 MB in the install check, monitoring included. Building needs more, so the
+  machine gets a swap file.
+- **End:** after six months, or when the credit is used, AWS closes a free-plan account and we lose the data. Backups must leave the
+  machine, and before that day it moves elsewhere or the plan is changed.
+
+**Without a server:** the founder's own computer behind [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) (`init
+--tailscale`). Caddy then answers on 127.0.0.1 only and Tailscale holds the certificate. Online while the computer is on. Oracle
+asks for a credit or debit card, which was not available.
+
+Also looked at that day: Render, Neon and Vercel together. Render blocks the
+[email ports](https://render.com/docs/free) and lets free services sleep, and 100 Neon compute hours are
+[400 hours of the smallest size](https://neon.com/docs/introduction/plans), of about 730 in a month. Supabase documents
+PostgreSQL 15 and 17, and Centrava uses `uuidv7()` of 18. A permanent Cloudflare Tunnel needs a domain.
+
+**Next steps when needed:** an own domain and a mail provider before Centrava is shown widely (DuckDNS allows one
+TXT record for a name; SPF, DKIM and DMARC need several), and any server with 2 processors and 4 GB when it must
+always be online. On Oracle take 4 GB, not 12: a running Centrava uses about 1 GB, over the 20% below which an idle
+machine may be reclaimed. A backup and `selfhost.env` move everything; the address changes.
 
 ## 4. CI/CD
 
@@ -129,7 +148,8 @@ One server with Docker Compose (P10-T06). The guide for whoever runs it is
 | Part | What it is |
 |---|---|
 | [`docker-compose.selfhost.yml`](../../infra/compose/docker-compose.selfhost.yml) | all services, PostgreSQL, Caddy (TLS), a daily backup, and `migrate`, which runs before the services at every start |
-| [`scripts/selfhost.sh`](../../scripts/selfhost.sh) | `init` (settings and secrets), `up`, `status`, `backup`, `restore`, `down` |
+| [`docker-compose.tunnel.yml`](../../infra/compose/docker-compose.tunnel.yml) | added when `TUNNEL` is set: Caddy on 127.0.0.1 only, behind Tailscale |
+| [`scripts/selfhost.sh`](../../scripts/selfhost.sh) | `init` (settings and secrets), `up`, `share` (Tailscale: private, public, off), `status`, `backup`, `restore`, `down` |
 | [`scripts/check-selfhost.sh`](../../scripts/check-selfhost.sh) | installs it, uses it, loses data and restores it. Every night on clean amd64 and arm64 machines |
 
 - **Networks.** `edge` (Caddy, web, docs, api), `data` (PostgreSQL and its users, no route to the
