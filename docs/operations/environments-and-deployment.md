@@ -84,8 +84,8 @@ night.
 `t3.small` (2 processors, 2 GB, Intel), 30 GB of disk, an Elastic IP, two DuckDNS names, and a Gmail account of its own for
 the emails ([how](../../apps/docs/content/docs/self-hosting.mdx)). The setup of §7 runs on it.
 
-- **Cost:** about $21 a month at US list prices ($15 machine, $4 address, $2 disk; Mumbai not confirmed), so the credit lasts
-  between four and five months. The 4 GB machine of the free plan (`c7i-flex.large`) would use it up in about six weeks.
+- **Cost:** about $23 a month in Mumbai (machine $16.35 at $0.0224 an hour, address $3.65, disk about $3), so the credit lasts
+  a little over four months. The 4 GB machine of the free plan (`c7i-flex.large`) would use it up in about six weeks.
 - **Memory:** all containers together used about 900 MB in the install check, monitoring included. Building needs more, so the
   machine gets a swap file.
 - **End:** after six months, or when the credit is used, AWS closes a free-plan account and we lose the data. Backups must leave the

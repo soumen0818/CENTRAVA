@@ -1,2 +1,2 @@
-/** Placeholder until the founder confirms the mailbox and the domain. Used everywhere a contact is shown. */
-export const SUPPORT_EMAIL = "support@centrava.com";
+/** The project's own mailbox, used everywhere a contact is shown. Changes when Centrava has its own domain. */
+export const SUPPORT_EMAIL = "centrava08@gmail.com";
