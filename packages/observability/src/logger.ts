@@ -1,5 +1,6 @@
 // Structured JSON logging with mandatory redaction of secrets (docs/security/security-architecture.md).
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from "pino";
+import { safeError } from "./safe-error.js";
 
 export const REDACTED = "[REDACTED]";
 
@@ -50,6 +51,7 @@ export function loggerOptions(config: LoggerConfig): LoggerOptions {
     level: config.level ?? "info",
     base: { service: config.service, ...config.base },
     redact: { paths: [...REDACT_PATHS], censor: REDACTED },
+    serializers: { err: (error: unknown) => safeError(error) },
     timestamp: pino.stdTimeFunctions.isoTime,
     formatters: { level: (label) => ({ level: label }) },
   };

@@ -8,6 +8,7 @@ import { WithoutContract } from "../http/route.js";
 import { Public } from "./access.js";
 import { REQUEST_ID_FORWARD_HEADER } from "./auth-audit.js";
 import { isAllowedAuthEndpoint } from "./auth-endpoints.js";
+import { refusedAuthInput, uniqueConstraintOf } from "./auth-input.js";
 import { AUTH_BASE_PATH, type Auth, CLIENT_IP_HEADER } from "./better-auth.js";
 import { AUTH } from "./tokens.js";
 
@@ -68,7 +69,25 @@ export class AuthController {
       request.body = body;
     }
     this.logSecurityEvent(path, request, response);
-    await this.handler(request, response);
+    const refused = refusedAuthInput(request.body) ?? refusedAuthInput(request.query);
+    if (refused !== undefined) {
+      response.status(400).json(refused);
+      return;
+    }
+    try {
+      await this.handler(request, response);
+    } catch (error) {
+      const constraint = uniqueConstraintOf(error);
+      if (constraint === undefined || response.headersSent) throw error;
+      // Two requests at the same moment; both looked before either had stored anything.
+      response
+        .status(409)
+        .json(
+          constraint === "organizations_slug_unique"
+            ? { code: "ORGANIZATION_ALREADY_EXISTS", message: "Organization already exists" }
+            : { code: "CHANGED_AT_THE_SAME_TIME", message: "This was just done by another request." },
+        );
+    }
   }
 
   /**

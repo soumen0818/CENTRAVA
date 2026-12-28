@@ -163,7 +163,7 @@ export const listInvitations = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Invite someone
  *
- * Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within 7 days. Only owners can invite owners. One pending invitation per address, and at most 50 open invitations per organization. Audited.
+ * Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within 7 days. Only owners can invite owners. One pending invitation per address, and at most 50 open invitations per organization and 50 sent in 24 hours. Audited.
  */
 export const createInvitation = <ThrowOnError extends boolean = false>(options: Options<CreateInvitationData, ThrowOnError>): RequestResult<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError> => (options.client ?? client).post<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -212,7 +212,7 @@ export const listDestinations = <ThrowOnError extends boolean = false>(options?:
 /**
  * Register a destination
  *
- * Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as `watch_from_ledger`: payments from that ledger on are recorded. Add assets to the allow-list next (`PUT /v1/destinations/{id}/assets/{asset}`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only.
+ * Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as `watch_from_ledger`: payments from that ledger on are recorded. Add assets to the allow-list next (`PUT /v1/destinations/{id}/assets/{asset}`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only. An environment has at most 25 destinations, archived ones included.
  */
 export const createDestination = <ThrowOnError extends boolean = false>(options: Options<CreateDestinationData, ThrowOnError>): RequestResult<CreateDestinationResponses, CreateDestinationErrors, ThrowOnError> => (options.client ?? client).post<CreateDestinationResponses, CreateDestinationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

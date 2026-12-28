@@ -5,7 +5,7 @@
 // Every option below that differs from Better Auth's default is deliberate; the reasons are in the
 // comments and in the verification log (V59).
 import { newUuid } from "@centrava/core";
-import { type AuthDatabase, schema } from "@centrava/db";
+import { type AuthDatabase, countOwnedOrganizations, schema } from "@centrava/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAccessControl } from "better-auth/plugins/access";
@@ -13,11 +13,13 @@ import { organization } from "better-auth/plugins/organization";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { ApiEnv } from "../config/env.js";
 import { type AuthAuditSink, auditDatabaseHooks } from "./auth-audit.js";
-import type { EmailSender } from "./email/email-sender.js";
+import { authLog } from "./auth-log.js";
+import type { EmailOutbox } from "./email/email-outbox.js";
 import { passwordResetEmail, verificationEmail } from "./email/templates.js";
 import { invitationHooks } from "./invitation-hooks.js";
+import { personNameRules } from "./name-rules.js";
 import { oneTimeCodes } from "./one-time-codes.js";
-import { checkOrganizationSlug } from "./organization-slug-hook.js";
+import { checkNewOrganization } from "./organization-rules.js";
 import { type PasswordBreachChecker, passwordRules } from "./password-breach.js";
 import { hashPassword, verifyPassword } from "./password-hash.js";
 import { createRateLimitStore } from "./rate-limit-store.js";
@@ -32,6 +34,9 @@ const DAY = 24 * 60 * 60;
 
 /** Members an organization may have. */
 export const MAX_MEMBERS = 100;
+
+/** Organizations one person may own. Accounts are free, so without a limit one person could use up the server. */
+export const MAX_OWNED_ORGANIZATIONS = 5;
 
 /**
  * What Better Auth's organization endpoints allow per role. Only owners and admins manage the
@@ -61,7 +66,7 @@ export interface AuthDependencies {
   env: ApiEnv;
   /** Drizzle on the centrava_auth pool. */
   database: AuthDatabase["drizzle"];
-  email: EmailSender;
+  email: EmailOutbox;
   /** Records 2FA changes and session revocations (security-architecture.md §4). */
   audit: AuthAuditSink;
   /** Undefined: no breached-password check (`PASSWORD_BREACH_CHECK=off`). */
@@ -78,6 +83,10 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
     // cookie, and the only place callback and redirect URLs may point to.
     trustedOrigins: [env.APP_URL],
     telemetry: { enabled: false },
+    logger: authLog,
+    // Unexpected errors go to our exception filter: logged once, without the values of a failed query
+    // (Better Auth would print them to the console), and answered with a request ID.
+    onAPIError: { throw: true },
     database: drizzleAdapter(database, {
       provider: "pg",
       transaction: true,
@@ -105,7 +114,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: async ({ user, url }) => {
-        await email.send(passwordResetEmail(user.email, url));
+        email.send("password_reset", passwordResetEmail(user.email, url));
       },
     },
     emailVerification: {
@@ -114,7 +123,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
-        await email.send(verificationEmail(user.email, url));
+        email.send("verification", verificationEmail(user.email, url));
       },
     },
     session: {
@@ -157,6 +166,9 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         roles: ORGANIZATION_ROLES,
         creatorRole: "owner",
         allowUserToCreateOrganization: (user) => user.emailVerified === true,
+        // True when the limit is reached. Being a member of other people's organizations does not count.
+        organizationLimit: async (user) =>
+          (await countOwnedOrganizations(database, user.id)) >= MAX_OWNED_ORGANIZATIONS,
         // Ledger and evidence rows reference the organization: it is never deleted.
         disableOrganizationDeletion: true,
         requireEmailVerificationOnInvitation: true,
@@ -165,8 +177,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         // Invitations are created by our API (src/members); accepting goes through Better Auth.
         organizationHooks: {
           ...invitationHooks(database, audit, CLIENT_IP_HEADER),
-          // The slug names the organization in dashboard URLs (`/acme/testnet/...`).
-          beforeCreateOrganization: checkOrganizationSlug,
+          beforeCreateOrganization: checkNewOrganization,
         },
       }),
       twoFactor({
@@ -175,6 +186,7 @@ export function createAuth({ env, database, email, audit, passwordBreachChecker 
         backupCodeOptions: { storeBackupCodes: "encrypted" },
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
       }),
+      personNameRules(),
       termsAcceptance(),
       oneTimeCodes(database, env.BETTER_AUTH_SECRET),
       passwordRules(passwordBreachChecker),

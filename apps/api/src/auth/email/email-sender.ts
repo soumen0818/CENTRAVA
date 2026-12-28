@@ -18,6 +18,9 @@ export interface EmailSender {
 /** Injection token for the email sender. */
 export const EMAIL_SENDER = Symbol("EMAIL_SENDER");
 
+/** Nodemailer waits up to ten minutes by default; a server that is this slow is not working. */
+const TIME_LIMITS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
+
 export class SmtpEmailSender implements EmailSender {
   private readonly transport: Transporter;
 
@@ -29,7 +32,7 @@ export class SmtpEmailSender implements EmailSender {
     // The URL holds the SMTP password; nodemailer never logs it (logger: false). On an `smtp://`
     // connection encryption is only an offer of the server, which an attacker in between can remove:
     // the emails carry reset links, so nothing is sent without it.
-    this.transport = createTransport({ url: smtpUrl, requireTLS: options.requireTls }, { from });
+    this.transport = createTransport({ url: smtpUrl, requireTLS: options.requireTls, ...TIME_LIMITS }, { from });
   }
 
   async send(message: EmailMessage): Promise<void> {

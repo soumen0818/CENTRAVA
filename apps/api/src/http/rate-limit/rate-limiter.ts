@@ -17,6 +17,7 @@ import type { Response } from "express";
 import type { Principal } from "../../auth/principal.js";
 import { API_ENV, type ApiEnv } from "../../config/env.js";
 import { ApiError } from "../api-error.js";
+import { clientKey } from "./client-key.js";
 import { type BucketPolicy, type BucketResult, TokenBuckets } from "./token-bucket.js";
 
 export const RATE_LIMIT_POLICY_HEADER = "RateLimit-Policy";
@@ -56,18 +57,18 @@ export class RateLimiter {
 
   /** One request to a public route. */
   address(ip: string | undefined, response: Response): void {
-    this.take(this.addresses, ip ?? "unknown", response);
+    this.take(this.addresses, clientKey(ip), response);
   }
 
   /** Before authenticating: refuse an address that has used up its budget of failures. */
   checkFailures(ip: string | undefined, response: Response): void {
-    if (this.failures.peek(ip ?? "unknown")) return;
-    this.take(this.failures, ip ?? "unknown", response);
+    if (this.failures.peek(clientKey(ip))) return;
+    this.take(this.failures, clientKey(ip), response);
   }
 
   /** A failed authentication costs the address a token. */
   chargeFailure(ip: string | undefined, response: Response): void {
-    const result = this.failures.take(ip ?? "unknown");
+    const result = this.failures.take(clientKey(ip));
     this.setHeaders(this.failures.policy, result, response);
   }
 

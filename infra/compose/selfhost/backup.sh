@@ -45,6 +45,8 @@ dump() {
 }
 
 remove_old() {
+  # 0 or a typing mistake must never remove the backup that was just made.
+  case "$BACKUP_KEEP" in "" | *[!0-9]* | 0*) echo "backup: BACKUP_KEEP must be 1 or more; removed nothing" >&2; return ;; esac
   # Names sort by time. Everything after the newest BACKUP_KEEP goes; only names of our own form.
   ls -1r /backups | grep -E '^centrava-[0-9]{8}T[0-9]{6}Z\.dump$' | tail -n "+$((BACKUP_KEEP + 1))" |
     while read -r old; do

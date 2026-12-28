@@ -9,7 +9,8 @@
 //   injected mismatch              apps/worker/test/integration/reconciliation.test.ts
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createRpcEventSource, networkConfig } from "@centrava/stellar";
+import { text } from "node:stream/consumers";
+import { createRpcEventSource, networkConfig, STELLAR_PASSPHRASES } from "@centrava/stellar";
 import { FAKE_RETENTION_LEDGERS, FakeChain } from "@centrava/stellar/testing";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { READY_MAX_LAG_LEDGERS } from "../../src/metrics/indexer-monitor.js";
@@ -102,11 +103,15 @@ describe("the Stellar RPC", () => {
 
   it("a real HTTP answer after 5 real seconds is within the client's timeout", async () => {
     const chain = new FakeChain({ latestLedger: 1_000 });
-    const http = createServer((_req, res) => {
-      setTimeout(async () => {
+    const network = { passphrase: STELLAR_PASSPHRASES.local, protocolVersion: 30 };
+    const http = createServer(async (req, res) => {
+      const { method } = JSON.parse(await text(req)) as { method: string };
+      // Which network it is on is asked first, once.
+      const [result, delayMs] = method === "getNetwork" ? [network, 0] : [await chain.getHealth(), 5_000];
+      setTimeout(() => {
         res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: await chain.getHealth() }));
-      }, 5_000);
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+      }, delayMs);
     });
     await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
     try {

@@ -1,7 +1,7 @@
 import { newId, toPublicId, type Uuid } from "@centrava/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { paginationQuery, publicId } from "./common.js";
+import { paginationQuery, publicId, timeRangeQuery } from "./common.js";
 
 describe("publicId", () => {
   it("accepts IDs of its own kind only", () => {
@@ -16,6 +16,28 @@ describe("publicId", () => {
       "KEY_01jfzq3v8se6fa5gq2k1v0m3xd",
     ]) {
       expect(schema.safeParse(value).success, value).toBe(false);
+    }
+  });
+});
+
+describe("timeRangeQuery", () => {
+  const { "created[gte]": from } = timeRangeQuery("created");
+
+  it("reads a time with any offset", () => {
+    expect(from.parse("2026-12-23T20:05:00+05:30")).toEqual(new Date("2026-12-23T14:35:00Z"));
+    expect(from.parse("0001-01-01T00:00:00Z")).toBeInstanceOf(Date);
+    expect(from.parse("9999-12-31T23:59:59Z")).toBeInstanceOf(Date);
+  });
+
+  it("refuses times that PostgreSQL cannot read, also when only the offset moves them there", () => {
+    for (const text of [
+      "0000-12-31T23:59:59Z",
+      "0001-01-01T00:00:00+00:01",
+      "9999-12-31T23:59:59-00:01",
+      "2026-02-30T00:00:00Z",
+      "yesterday",
+    ]) {
+      expect(from.safeParse(text).success, text).toBe(false);
     }
   });
 });

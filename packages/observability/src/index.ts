@@ -18,4 +18,5 @@ export {
   REQUEST_ID_HEADER,
 } from "./request-id.js";
 export { type RequestTracingConfig, requestTracing } from "./request-tracing.js";
+export { safeErrorMessage } from "./safe-error.js";
 export { startTracing, type TracingConfig, type TracingHandle } from "./tracing.js";

@@ -9,6 +9,7 @@ import {
   autoDisableFailingEndpoints,
   clearExpiredPreviousSecrets,
   deleteExpiredIdempotencyKeys,
+  deleteExpiredSessions,
   pruneWebhookAttemptExcerpts,
 } from "../../src/housekeeping.js";
 import { runMigrations } from "../../src/migrate.js";
@@ -240,6 +241,18 @@ describe("the auto-disable sweep", () => {
     expect(await statusOf(paused)).toBe("disabled");
   });
 
+  it("gives an endpoint that was switched on again its 5 days, whatever happened before", async () => {
+    const again = await endpoint();
+    await attempts(again, [
+      { age: 8 * DAY, status: 503 },
+      { age: 3 * 3_600_000, status: 503 },
+    ]);
+    // Switched on (or corrected) an hour ago; nothing was sent since.
+    await superuser.query("update webhook_endpoints set updated_at = $2 where id = $1", [again, ago(3_600_000)]);
+    expect(await autoDisableFailingEndpoints(system, { now: NOW })).toEqual([]);
+    expect(await statusOf(again)).toBe("enabled");
+  });
+
   it("disables an endpoint that never succeeded within the 30 days it looks at", async () => {
     const never = await endpoint();
     await attempts(never, [
@@ -248,6 +261,51 @@ describe("the auto-disable sweep", () => {
       { age: 600_000, status: 503 },
     ]);
     expect((await autoDisableFailingEndpoints(system, { now: NOW })).map((row) => row.id)).toEqual([never]);
+  });
+});
+
+describe("deleteExpiredSessions", () => {
+  it("deletes what has expired, keeps the rest, and never sees a token", async () => {
+    const userId = newUuid();
+    await superuser.query("insert into users (id, name, email) values ($1, 'A person', $2)", [
+      userId,
+      `${userId}@example.com`,
+    ]);
+    const ids = { ended: newUuid(), endsNow: newUuid(), active: newUuid() };
+    const ends = { ended: ago(DAY), endsNow: NOW, active: ago(-DAY) };
+    for (const name of ["ended", "endsNow", "active"] as const) {
+      await superuser.query(
+        "insert into sessions (id, token, user_id, expires_at, ip_address, created_at) values ($1, $2, $3, $4, '192.0.2.1', $5)",
+        [ids[name], `token-${ids[name]}`, userId, ends[name], ago(5 * DAY)],
+      );
+      await superuser.query("insert into verifications (id, identifier, value, expires_at) values ($1, $2, 'v', $3)", [
+        ids[name],
+        `reset-password:${ids[name]}`,
+        ends[name],
+      ]);
+    }
+    // One row per batch: several short transactions.
+    expect(await deleteExpiredSessions(system, { now: NOW, batchSize: 1 })).toBe(4);
+    for (const table of ["sessions", "verifications"]) {
+      const { rows } = await superuser.query<{ id: string }>(`select id from ${table}`);
+      expect(rows).toEqual([{ id: ids.active }]);
+    }
+    expect(await deleteExpiredSessions(system, { now: NOW })).toBe(0);
+
+    const systemPool = new pg.Pool({ connectionString: database.urls.system, max: 1 });
+    try {
+      for (const query of [
+        "select token from sessions",
+        "select ip_address from sessions",
+        "select value from verifications",
+        "update sessions set expires_at = now()",
+        "select id from users",
+      ]) {
+        await expect(systemPool.query(query)).rejects.toMatchObject({ code: DENIED });
+      }
+    } finally {
+      await systemPool.end();
+    }
   });
 });
 

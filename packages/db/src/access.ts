@@ -85,6 +85,11 @@ export async function loadMemberRoleAsAuth(
   return row?.role;
 }
 
+/** How many organizations the person owns (as centrava_auth: the API role sees one tenant only). */
+export async function countOwnedOrganizations(db: NodePgDatabase<typeof schema>, userId: string): Promise<number> {
+  return db.$count(members, and(eq(members.userId, userId), eq(members.role, "owner")));
+}
+
 export interface UserForAudit {
   email: string;
   /** The organizations the user belongs to. */

@@ -12,6 +12,9 @@ export const INVITATION_TTL_DAYS = 7;
 /** Pending, unexpired invitations an organization may have at once (no bulk invitation spam). */
 export const MAX_OPEN_INVITATIONS = 50;
 
+/** Invitations an organization may send in 24 hours, cancelled ones included: each one is an email. */
+export const MAX_INVITATIONS_PER_DAY = 50;
+
 const role = z.enum(ROLES).meta({
   description:
     "`owner`: everything, including members and owners. `admin`: members (not owners), keys, webhooks, destinations, settings. `developer`: keys, webhooks, event log, customers, deposit addresses. `operator`: deposits, exceptions, reconciliation. `viewer`: read-only operations data.",
@@ -120,7 +123,7 @@ export const createInvitation = defineRoute({
   path: "/v1/invitations",
   tag: "Members",
   summary: "Invite someone",
-  description: `Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within ${INVITATION_TTL_DAYS} days. Only owners can invite owners. One pending invitation per address, and at most ${MAX_OPEN_INVITATIONS} open invitations per organization. Audited.`,
+  description: `Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within ${INVITATION_TTL_DAYS} days. Only owners can invite owners. One pending invitation per address, and at most ${MAX_OPEN_INVITATIONS} open invitations per organization and ${MAX_INVITATIONS_PER_DAY} sent in 24 hours. Audited.`,
   access: { permission: "members:write" },
   request: {
     body: z.strictObject({

@@ -5,6 +5,7 @@ import { type LoggerConfig, loggerOptions, REDACTED } from "./logger.js";
 import { isProbe } from "./probes.js";
 import { CLIENT_REQUEST_ID_HEADER, clientRequestId, genRequestId } from "./request-id.js";
 import { requestTraceId } from "./request-tracing.js";
+import { safeError } from "./safe-error.js";
 
 export interface HttpLoggerConfig extends LoggerConfig {
   /**
@@ -48,6 +49,7 @@ export function httpLoggerOptions(config: HttpLoggerConfig): Options {
   return {
     ...loggerOptions(config),
     serializers: {
+      err: (error: unknown) => safeError(error),
       // `query` and `params` repeat what is in the URL, unredacted: leave them out.
       req: (req: SerializedRequest) => {
         const { query: _query, params: _params, ...rest } = req;

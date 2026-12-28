@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { rpc } from "@stellar/stellar-sdk";
+import { Networks, type rpc } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CTEST_SAC, CTEST_SEP11, SENDER, VAULT } from "../../test/fixtures/synthetic-events.js";
 import { networkConfig } from "../network.js";
@@ -289,6 +289,10 @@ describe("through the real SDK over HTTP (JSON-RPC server backed by a FakeChain)
           res
             .writeHead(200, { "content-type": "application/json" })
             .end(JSON.stringify({ jsonrpc: "2.0", id, ...payload }));
+        if (method === "getNetwork") {
+          respond({ result: { passphrase: Networks.STANDALONE, protocolVersion: 30 } });
+          return;
+        }
         const call =
           method === "getHealth"
             ? chain.getHealth()

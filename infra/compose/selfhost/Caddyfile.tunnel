@@ -21,6 +21,7 @@ http://:8080 {
 
 # The API for your servers.
 http://:8081 {
+	encode zstd gzip
 	reverse_proxy api:4000
 }
 

@@ -16,6 +16,8 @@
 **Result:** no open critical or high finding. Eleven findings were fixed. What is not met is listed in §4,
 with the task that will close it or the reason we accept it.
 
+A second review followed on 2026-12-28: §5.
+
 ## 2. Findings and fixes
 
 | # | Severity | Finding | Fix | Checked by |
@@ -101,7 +103,34 @@ accounts cannot be disabled or deleted yet) · 9.2.3, 9.2.4 (one service issues 
 | 7.2.4 A new sign-in ends the old session | It starts a new one; the old one ends after its time, or in Settings → Security | Shown to the person and can be ended there |
 | 7.4.5 Administrators can end anybody's sessions | Only by deleting rows in the database | Few users; a command follows with P11 |
 
-## 5. For the repository's owner
+## 5. Second review before going online (2026-12-28)
+
+**How:** every source file of the API, indexer, worker, packages, dashboard server, scripts and self-hosted setup was read
+again, asking what somebody with a free account, or none, could do. New tests send hostile values to every parameter, field
+and header of the API contract and to every sign-in endpoint (`extreme-input.test.ts`). Each finding was first shown by a
+failing test, except F20, which was checked by hand. Still our own review, not an audit.
+
+| # | Severity | Finding | Fix | Checked by |
+|---|---|---|---|---|
+| F12 | High | A fallback RPC of **another network** was believed until its first error. It could move the cursor past real deposits or report a false discrepancy | Each RPC proves its network passphrase before its first answer is used (`network-guard.ts`) | `network-guard.test.ts` |
+| F13 | High | When a database query failed, its values went to the log: **session and password-reset tokens**, email addresses. Better Auth also printed them to the console | One error format for all logs, without query values, row contents or addresses (`safe-error.ts`); Better Auth logs through it | `safe-error.test.ts`, `auth-failures.test.ts` |
+| F14 | Medium | The time a sign-up or reset took showed whether an account exists, and both waited for the mail server | Emails are sent after the answer (`email-outbox.ts`) | `abuse-limits.test.ts` |
+| F15 | Medium | Anyone could fill a stranger's mailbox with our emails, also by inviting and cancelling in a loop | 5 emails per kind and address, then one per 12 minutes; 50 invitations per organization and day | `email-outbox.test.ts`, `abuse-limits.test.ts` |
+| F16 | Medium | One free account could create unlimited organizations and vault registrations, each costing RPC requests | 5 organizations per owner, 25 vaults per environment | `abuse-limits.test.ts` |
+| F17 | Medium | After sign-in, `?next=/.//evil.example` led to another website | The path is checked after the browser's own normalization | `navigation.test.ts` |
+| F18 | Medium | With IPv6 one computer has 2^64 addresses, so our limits per address did not hold | Addresses are grouped by /64 | `client-key.test.ts` |
+| F19 | Low | Expired sessions stayed for ever, with address and browser | Deleted every day | `housekeeping.test.ts` |
+| F20 | Low | `BACKUP_KEEP=0` deleted every backup, the new one included | Refused, nothing is deleted | by hand |
+| F21 | Low | Over 150 kinds of hostile input gave a server error (NUL characters, IDs that are none, dates outside the years 1 to 9999), and two people taking one URL name at once | 400 with the reason; 409 | `extreme-input.test.ts`, `auth-failures.test.ts` |
+| F22 | Low | Names had no maximum in Better Auth's own endpoints, which also stored fields we never use | Same rules as our API; unused fields refused | `abuse-limits.test.ts` |
+| F23 | Low | Five advisories in development tools | Newer versions, two `overrides` | `pnpm audit` |
+
+Also fixed: a webhook endpoint that was switched on again after a long failure was switched off within the hour.
+
+**Left as they are.** The limit of 5 organizations is counted before the new one is stored, so requests at the same moment can
+pass it by a few. The open CodeQL alerts concern the example shop, a script and the spike; none is reachable by a stranger.
+
+## 6. For the repository's owner
 
 Settings on GitHub that code cannot change: protect `main` against force-pushes and deletion, switch on
 Dependabot alerts, and install the Renovate app (its configuration is ready).

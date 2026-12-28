@@ -6,12 +6,13 @@
 // - only owners grant, change or remove the owner role (admins cannot make themselves owner);
 // - the organization keeps at least one owner: checked here under the member-list lock for a clear
 //   error, and enforced again by a database trigger (migration 0024) for every path;
-// - one pending invitation per address, at most 50 open ones, never to an existing member.
+// - one pending invitation per address, at most 50 open ones and 50 a day, never to an existing member.
 import { newUuid, parsePublicId, toPublicId, type Uuid } from "@centrava/core";
 import {
   type AppDatabase,
   cancelExpiredInvitations,
   cancelInvitation,
+  countInvitationsSince,
   countOpenInvitations,
   countOwners,
   deleteMember,
@@ -37,15 +38,16 @@ import {
   INVITATION_TTL_DAYS,
   type listInvitations as listInvitationsRoute,
   type listMembers as listMembersRoute,
+  MAX_INVITATIONS_PER_DAY,
   MAX_OPEN_INVITATIONS,
   type Role,
   type RouteInput,
   type RouteOutput,
   type updateOrganization,
 } from "@centrava/schemas";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { AuditService, type RequestOrigin } from "../audit/audit.service.js";
-import { EMAIL_SENDER, type EmailSender } from "../auth/email/email-sender.js";
+import { EmailOutbox } from "../auth/email/email-outbox.js";
 import { invitationEmail } from "../auth/email/templates.js";
 import { requireFreshSignIn, signedInMember } from "../auth/fresh-authentication.js";
 import type { Principal, UserActor } from "../auth/principal.js";
@@ -124,12 +126,10 @@ async function keepingAnOwner<T>(fn: () => Promise<T>): Promise<T> {
 
 @Injectable()
 export class MembersService {
-  private readonly logger = new Logger("Members");
-
   constructor(
     @Inject(APP_DATABASE) private readonly database: AppDatabase,
     @Inject(API_ENV) private readonly env: ApiEnv,
-    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+    private readonly email: EmailOutbox,
     private readonly audit: AuditService,
   ) {}
 
@@ -233,6 +233,12 @@ export class MembersService {
           `The organization has ${MAX_OPEN_INVITATIONS} open invitations. Cancel some before inviting more.`,
         );
       }
+      if ((await countInvitationsSince(tx, new Date(now.getTime() - DAY_MS))) >= MAX_INVITATIONS_PER_DAY) {
+        throw new ApiError(
+          "invitation_limit_reached",
+          `The organization sent ${MAX_INVITATIONS_PER_DAY} invitations in the last 24 hours. Try again later.`,
+        );
+      }
       const created = await insertInvitation(tx, {
         id: newUuid(),
         orgId: principal.orgId,
@@ -258,7 +264,8 @@ export class MembersService {
       return { invitation: created, organization: org };
     });
 
-    await this.sendInvitation(invitation, organization.name, actor.label);
+    // Only once the invitation is stored: a link to one that was rolled back would lead nowhere.
+    await this.database.afterCommit(async () => this.sendInvitation(invitation, organization.name, actor.label));
     return toInvitationResponse(invitation, now);
   }
 
@@ -349,25 +356,21 @@ export class MembersService {
   }
 
   /**
-   * After the commit: the invitation exists even if the email fails, and the failure is logged (an
-   * admin can cancel and invite again). The link opens the dashboard's invitation page, which signs
-   * the person in and accepts through Better Auth.
+   * The invitation exists even if the email fails, which the outbox logs (an admin can cancel and
+   * invite again). The link opens the dashboard's invitation page, which signs the person in and
+   * accepts through Better Auth.
    */
-  private async sendInvitation(invitation: InvitationRecord, organizationName: string, inviterEmail: string) {
-    const publicId = toPublicId("inv", invitation.id as Uuid);
-    const url = new URL(`/invitations/${publicId}`, this.env.APP_URL).toString();
-    try {
-      await this.email.send(
-        invitationEmail(invitation.email, {
-          organizationName,
-          inviterEmail,
-          role: invitation.role,
-          url,
-          expiresInDays: INVITATION_TTL_DAYS,
-        }),
-      );
-    } catch (error) {
-      this.logger.error({ err: error, invitation: publicId }, "invitation email could not be sent");
-    }
+  private sendInvitation(invitation: InvitationRecord, organizationName: string, inviterEmail: string): void {
+    const url = new URL(`/invitations/${toPublicId("inv", invitation.id as Uuid)}`, this.env.APP_URL).toString();
+    this.email.send(
+      "invitation",
+      invitationEmail(invitation.email, {
+        organizationName,
+        inviterEmail,
+        role: invitation.role,
+        url,
+        expiresInDays: INVITATION_TTL_DAYS,
+      }),
+    );
   }
 }

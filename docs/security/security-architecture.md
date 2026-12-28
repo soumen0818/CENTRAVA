@@ -8,7 +8,7 @@
 
 ### 1.1 Dashboard users (Better Auth, ADR-0009)
 
-Implemented in `apps/api/src/auth` (P5-T02) with Better Auth 1.7.31 under `/v1/auth`; the
+Implemented in `apps/api/src/auth` (P5-T02) with Better Auth 1.7.32 under `/v1/auth`; the
 verified behaviour behind each choice is in the verification log (V59).
 
 - Email + password: 12–128 characters, hashed with **scrypt** (N=2^15, r=8, p=3, one of OWASP's
@@ -16,7 +16,8 @@ verified behaviour behind each choice is in the verification log (V59).
   made mostly of "centrava", "stellar", the person's name or email address is refused. The email
   address must be verified before the first session, and before creating an organization.
   Verification and password-reset links are valid for 1 hour. Sign-up answers the same way
-  whether or not the address is already registered.
+  whether or not the address is already registered, and in the same time: emails are sent after the
+  answer (`email/email-outbox.ts`), at most 5 per kind and address and then one per 12 minutes.
 - **Accepting the terms is part of sign-up** (ADR-0023). The request must carry
   `acceptedTermsVersion`, equal to the current `LEGAL_VERSION`; otherwise the API answers 400
   `TERMS_NOT_ACCEPTED` before anything is stored. The user row keeps the version and the time, which
@@ -65,8 +66,12 @@ verified behaviour behind each choice is in the verification log (V59).
   address for failed authentication (refused before any credential lookup once used up).
   Per-account sign-in limits are deliberately not used: anyone could lock a victim out by
   failing sign-ins for their email. The 12-character minimum, the breached-password check and
-  2FA cover targeted guessing. Limits are per API process until the API runs several replicas.
+  2FA cover targeted guessing. IPv6
+  addresses count per /64 network, which is what one customer gets. Limits are per API process until the API runs several replicas.
   Generic error messages ("invalid email or password").
+- What Better Auth passes to the database unchecked is checked before it (`auth-input.ts`): IDs must be
+  UUIDs, and text must be storable. Its errors go to our exception filter and its log lines to our logger.
+- Expired sessions and one-time links are deleted every day (worker, `housekeeping.expired-sessions`).
 - Every dashboard form is `method="post"`: a password submitted before the page's scripts have loaded
   must not end up in the URL, the history or a log (a browser test checks it without JavaScript).
   The signed-out pages send no `Referer`, because a reset link carries a token.
@@ -353,7 +358,9 @@ until P10-T05 copies them to a second place.
 | Indexer, worker | streams, halts, deliveries, reconciliation, errors |
 | Audit log (database) | who changed what (§4); for the organization, not for operators |
 
-Never logged: bodies, passwords, tokens, keys, cookies.
+Never logged: bodies, passwords, tokens, keys, cookies. An error is written with its message, stack, codes and causes, but
+without the values of a failed query, what PostgreSQL quotes from a row, or email addresses
+(`packages/observability/src/safe-error.ts`).
 
 ### 5.5 Who talks to whom
 

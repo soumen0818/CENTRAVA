@@ -191,6 +191,12 @@ export const ERROR_CATALOGUE = {
     description:
       "The webhook endpoint is `disabled` or `auto_disabled`, so it receives nothing, test events included. Enable it first (`PATCH` with `status: enabled`).",
   },
+  destination_limit_reached: {
+    status: 409,
+    title: "Too many destinations",
+    description:
+      "The organization has 25 destinations in this environment. Archived ones count, because Centrava keeps watching them for late payments. One vault can serve all your customers, so more are rarely needed; if you do need more, contact support.",
+  },
   webhook_endpoint_limit_reached: {
     status: 409,
     title: "Too many webhook endpoints",
@@ -205,9 +211,9 @@ export const ERROR_CATALOGUE = {
   },
   invitation_limit_reached: {
     status: 409,
-    title: "Too many open invitations",
+    title: "Too many invitations",
     description:
-      "The organization has 50 pending invitations that have not expired. Cancel some, or wait for people to accept, before inviting more.",
+      "The organization has 50 pending invitations that have not expired, or sent 50 within the last 24 hours (cancelled ones included). `detail` says which. Cancel some or wait for people to accept; the daily limit frees up by itself.",
   },
   two_factor_setup_required: {
     status: 409,

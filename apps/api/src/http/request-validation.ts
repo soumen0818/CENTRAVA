@@ -5,6 +5,7 @@ import { type InputLocation, type RouteContract, type RouteInput, toFieldErrors 
 import type { Request } from "express";
 import { z } from "zod";
 import { ApiError } from "./api-error.js";
+import { unstorableText } from "./storable-text.js";
 
 const NO_PARAMETERS = z.strictObject({});
 
@@ -35,7 +36,7 @@ export function validateRequest<C extends RouteContract>(contract: C, request: R
     const result = schema.safeParse(value, { reportInput: true });
     if (result.success) {
       output[location] = result.data;
-      return [];
+      return unstorableText(location, result.data);
     }
     return toFieldErrors(location, result.error.issues);
   });

@@ -4,7 +4,8 @@
 // two-factor plugins; verification log V59). IDs are UUIDv7 made by the API (`generateId`).
 //
 // Only the `centrava_auth` role reads and writes these tables (migration 0016): password hashes,
-// session tokens and 2FA secrets are out of reach of every other service.
+// session tokens and 2FA secrets are out of reach of every other service. One exception: the worker
+// deletes expired sessions and verifications, of which it sees only the ID and the end (0040).
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, primaryId, timestamptz } from "./columns.js";

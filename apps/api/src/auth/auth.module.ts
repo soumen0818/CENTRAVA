@@ -8,6 +8,7 @@ import { AccessGuard } from "./access.guard.js";
 import { ApiKeyUsageRecorder } from "./api-keys/api-key-usage.js";
 import { AuthController } from "./auth.controller.js";
 import { createAuth } from "./better-auth.js";
+import { EmailOutbox } from "./email/email-outbox.js";
 import { EMAIL_SENDER, type EmailSender, LogEmailSender, SmtpEmailSender } from "./email/email-sender.js";
 import { HibpPasswordChecker, type PasswordBreachChecker } from "./password-breach.js";
 import { PrincipalResolver } from "./principal-resolver.js";
@@ -15,13 +16,9 @@ import { AUTH, AUTH_DATABASE } from "./tokens.js";
 
 @Injectable()
 class AuthResources implements OnApplicationShutdown {
-  constructor(
-    @Inject(AUTH_DATABASE) private readonly database: AuthDatabase,
-    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
-  ) {}
+  constructor(@Inject(AUTH_DATABASE) private readonly database: AuthDatabase) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await this.email.close?.();
     await this.database.close();
   }
 }
@@ -57,8 +54,8 @@ export class AuthModule {
         },
         {
           provide: AUTH,
-          inject: [AUTH_DATABASE, EMAIL_SENDER, AuditService],
-          useFactory: (database: AuthDatabase, email: EmailSender, audit: AuditService) =>
+          inject: [AUTH_DATABASE, EmailOutbox, AuditService],
+          useFactory: (database: AuthDatabase, email: EmailOutbox, audit: AuditService) =>
             createAuth({
               env,
               database: database.drizzle,
@@ -69,6 +66,8 @@ export class AuthModule {
                 (env.PASSWORD_BREACH_CHECK === "hibp" ? new HibpPasswordChecker() : undefined),
             }),
         },
+        // Not as a class provider: Nest would try to inject the test clock.
+        { provide: EmailOutbox, inject: [EMAIL_SENDER], useFactory: (sender: EmailSender) => new EmailOutbox(sender) },
         AuthResources,
         ApiKeyUsageRecorder,
         PrincipalResolver,
@@ -77,7 +76,7 @@ export class AuthModule {
         // Deny by default: every route of the application goes through this guard.
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
-      exports: [AUTH, AUTH_DATABASE, AuditService, EMAIL_SENDER],
+      exports: [AUTH, AUTH_DATABASE, AuditService, EmailOutbox],
     };
   }
 }

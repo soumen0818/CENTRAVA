@@ -2,7 +2,15 @@
 // with its attempts, and manual retries. A retry adds an attempt to the same delivery: the event,
 // and so the `webhook-id` the receiver deduplicates on, never changes.
 import { z } from "zod";
-import { listOf, paginationQuery, publicId, repeatableQuery, timeRangeQuery, timestamp } from "../contract/common.js";
+import {
+  instant,
+  listOf,
+  paginationQuery,
+  publicId,
+  repeatableQuery,
+  timeRangeQuery,
+  timestamp,
+} from "../contract/common.js";
 import { defineRoute } from "../contract/route.js";
 import { EVENT_TYPES } from "./events.js";
 
@@ -139,13 +147,8 @@ export const retryWebhookEndpointDeliveries = defineRoute({
     body: z.strictObject({
       created: z
         .strictObject({
-          gte: z.iso
-            .datetime({ offset: true })
-            .meta({ description: "Deliveries created at or after this time (RFC 3339)." }),
-          lt: z.iso
-            .datetime({ offset: true })
-            .optional()
-            .meta({ description: "Deliveries created before this time (RFC 3339). Default: now." }),
+          gte: instant.meta({ description: "Deliveries created at or after this time (RFC 3339)." }),
+          lt: instant.optional().meta({ description: "Deliveries created before this time (RFC 3339). Default: now." }),
         })
         .refine((range) => range.lt === undefined || new Date(range.gte) < new Date(range.lt), {
           message: "created.gte must be before created.lt",

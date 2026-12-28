@@ -3,7 +3,7 @@
 // and emails come through `organization_members()` (migration 0024), because the API role cannot
 // read the users table. Better Auth creates members when an invitee accepts; everything else about
 // membership goes through these functions and their audit entries.
-import { and, desc, eq, gt, lt, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lt, lte, or, type SQL, sql } from "drizzle-orm";
 import { invitations, members, organizations } from "./schema/index.js";
 import type { Tx } from "./tenant.js";
 
@@ -194,6 +194,15 @@ export async function countOpenInvitations(tx: Tx, now: Date): Promise<number> {
     .select({ count: sql<number>`count(*)::int` })
     .from(invitations)
     .where(and(eq(invitations.status, "pending"), sql`${invitations.expiresAt} > ${now}`));
+  return row?.count ?? 0;
+}
+
+/** Invitations made since then, whatever became of them. */
+export async function countInvitationsSince(tx: Tx, since: Date): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(invitations)
+    .where(gte(invitations.createdAt, since));
   return row?.count ?? 0;
 }
 

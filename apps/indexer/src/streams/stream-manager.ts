@@ -15,6 +15,7 @@ import {
   type SupervisorEvent,
   type SystemDatabase,
 } from "@centrava/db";
+import { safeErrorMessage } from "@centrava/observability";
 
 /** The stream rows of one network, as the manager needs them. */
 export interface StreamStore {
@@ -118,7 +119,7 @@ export class StreamManager {
         // A new stream group: lease it now rather than at the next supervisor poll.
         if (result.createdStream) await this.#supervisor?.tick();
       } catch (error) {
-        this.#deps.log.error("could not assign destinations", { error: describe(error) });
+        this.#deps.log.error("could not assign destinations", { error: safeErrorMessage(error) });
       } finally {
         this.#assigning = undefined;
       }
@@ -148,15 +149,14 @@ export class StreamManager {
         log.warn("stream lease lost; worker stopped", { streamId: event.streamId, reason: event.reason });
         break;
       case "worker_failed":
-        log.error("stream worker failed; retrying later", { streamId: event.streamId, error: describe(event.error) });
+        log.error("stream worker failed; retrying later", {
+          streamId: event.streamId,
+          error: safeErrorMessage(event.error),
+        });
         break;
       case "tick_failed":
-        log.error("could not check streams", { error: describe(event.error) });
+        log.error("could not check streams", { error: safeErrorMessage(event.error) });
         break;
     }
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

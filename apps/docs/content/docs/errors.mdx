@@ -57,9 +57,10 @@ Every error response is an RFC 9457 problem document, sent with
 | [`invitation_not_pending`](#invitation_not_pending) | 409 | Invitation not pending |
 | [`webhook_endpoint_archived`](#webhook_endpoint_archived) | 409 | Webhook endpoint archived |
 | [`webhook_endpoint_disabled`](#webhook_endpoint_disabled) | 409 | Webhook endpoint disabled |
+| [`destination_limit_reached`](#destination_limit_reached) | 409 | Too many destinations |
 | [`webhook_endpoint_limit_reached`](#webhook_endpoint_limit_reached) | 409 | Too many webhook endpoints |
 | [`reconciliation_limit_reached`](#reconciliation_limit_reached) | 409 | Too many reconciliation runs in progress |
-| [`invitation_limit_reached`](#invitation_limit_reached) | 409 | Too many open invitations |
+| [`invitation_limit_reached`](#invitation_limit_reached) | 409 | Too many invitations |
 | [`two_factor_setup_required`](#two_factor_setup_required) | 409 | Turn on two-factor authentication first |
 | [`customer_archived`](#customer_archived) | 409 | Customer archived |
 | [`payload_too_large`](#payload_too_large) | 413 | Payload too large |
@@ -259,6 +260,12 @@ The webhook endpoint was deleted (archived) and can no longer be changed, rotate
 
 The webhook endpoint is `disabled` or `auto_disabled`, so it receives nothing, test events included. Enable it first (`PATCH` with `status: enabled`).
 
+## destination_limit_reached
+
+**HTTP 409: Too many destinations**
+
+The organization has 25 destinations in this environment. Archived ones count, because Centrava keeps watching them for late payments. One vault can serve all your customers, so more are rarely needed; if you do need more, contact support.
+
 ## webhook_endpoint_limit_reached
 
 **HTTP 409: Too many webhook endpoints**
@@ -273,9 +280,9 @@ The organization has 16 webhook endpoints in this environment that are not archi
 
 ## invitation_limit_reached
 
-**HTTP 409: Too many open invitations**
+**HTTP 409: Too many invitations**
 
-The organization has 50 pending invitations that have not expired. Cancel some, or wait for people to accept, before inviting more.
+The organization has 50 pending invitations that have not expired, or sent 50 within the last 24 hours (cancelled ones included). `detail` says which. Cancel some or wait for people to accept; the daily limit frees up by itself.
 
 ## two_factor_setup_required
 

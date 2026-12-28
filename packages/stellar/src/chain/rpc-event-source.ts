@@ -11,6 +11,7 @@ import { createRpcClient, type NetworkConfig, rpcOrigin } from "../network.js";
 import { compareCursors, isCursor, MAX_CURSOR_LEDGER, parseCursor } from "./cursor.js";
 import { ChainSourceError, classifyRpcError } from "./errors.js";
 import { type EventFilter, filterProblem } from "./filters.js";
+import { type NetworkGuard, networkGuard } from "./network-guard.js";
 import { type RetryOptions, withRetry } from "./retry.js";
 
 export interface ChainHealth {
@@ -64,6 +65,8 @@ export interface RpcEndpoint {
   /** Safe to log: scheme and host only. */
   readonly origin: string;
   readonly client: EventsRpcClient;
+  /** Awaited before every call; rejects while the RPC has not proved its network. */
+  readonly guard?: NetworkGuard;
 }
 
 export const MAX_EVENTS_PER_PAGE = 10_000;
@@ -215,7 +218,8 @@ export class RpcEventSource implements ChainSource {
 
   async health(): Promise<ChainHealth> {
     return withRetry(async (attempt) => {
-      const { origin, client } = this.#endpoint(attempt);
+      const { origin, client, guard } = this.#endpoint(attempt);
+      await guard?.();
       let answer: unknown;
       try {
         answer = await client.getHealth();
@@ -248,7 +252,8 @@ export class RpcEventSource implements ChainSource {
     } as rpc.Api.GetEventsRequest;
 
     return withRetry(async (attempt) => {
-      const { origin, client } = this.#endpoint(attempt);
+      const { origin, client, guard } = this.#endpoint(attempt);
+      await guard?.();
       let answer: unknown;
       try {
         answer = await client._getEvents(sdkRequest);
@@ -265,9 +270,10 @@ export function createRpcEventSource(
   config: NetworkConfig,
   options: { readonly timeoutMs?: number; readonly retry?: RetryOptions } = {},
 ): RpcEventSource {
-  const endpoints = config.rpcUrls.map((url) => ({
-    origin: rpcOrigin(url),
-    client: createRpcClient(config, url, options.timeoutMs),
-  }));
+  const endpoints = config.rpcUrls.map((url) => {
+    const origin = rpcOrigin(url);
+    const client = createRpcClient(config, url, options.timeoutMs);
+    return { origin, client, guard: networkGuard(config, client, origin) };
+  });
   return new RpcEventSource(config.id, endpoints, options.retry);
 }

@@ -170,7 +170,8 @@ const SECTIONS: readonly LegalSection[] = [
           <strong>Account:</strong> until you ask us to delete it.
         </li>
         <li>
-          <strong>Sessions:</strong> they end after 7 days without use, and after 30 days at most.
+          <strong>Sessions:</strong> they end after 7 days without use, and after 30 days at most. One day later at
+          most, their IP address and browser are deleted.
         </li>
         <li>
           <strong>Answers from your webhook servers:</strong> 90 days.

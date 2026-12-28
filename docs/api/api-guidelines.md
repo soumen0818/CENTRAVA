@@ -173,12 +173,22 @@ as long as it likes.
   `RateLimit-Limit` / `-Remaining` / `-Reset` trio): `RateLimit-Policy: "api_key";q=100;w=4`
   (quota, seconds to refill from empty) and `RateLimit: "api_key";a=99;w=1` (left now, seconds
   until full) on limited responses. Refused: `429 rate_limited` with `Retry-After` (seconds).
+- An IPv6 address counts as its /64 network.
 - The client address is the TCP peer unless `TRUST_PROXY` names the proxies allowed to report it
   (`X-Forwarded-For`). Set it when the API runs behind a load balancer or the dashboard's proxy,
   or every user shares the proxy's budget; never wider than your real proxies.
 - Buckets live in each API process (bounded memory). With several replicas, each enforces its own
   budget; a shared store (Postgres, or Redis if measurements require it) comes when the API runs
   more than one replica.
+
+**Limits on how much one account can create** (testnet; ask us before relying on more):
+
+| What | Limit | Answer |
+|---|---|---|
+| Vaults per environment, archived ones included | 25 | 409 `destination_limit_reached` |
+| Invitations per organization in 24 hours, cancelled ones included | 50 | 409 `invitation_limit_reached` |
+| Organizations one person owns | 5 | 403 from Better Auth |
+| Members per organization | 100 | refused when the invitation is accepted |
 
 ## 10. Standard headers
 

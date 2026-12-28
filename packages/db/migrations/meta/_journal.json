@@ -281,6 +281,13 @@
       "when": 1798193994033,
       "tag": "0039_read-indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798438449584,
+      "tag": "0040_expired-sessions",
+      "breakpoints": true
     }
   ]
 }

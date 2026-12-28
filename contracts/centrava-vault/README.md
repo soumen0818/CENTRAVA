@@ -84,7 +84,7 @@ published when something changed. Centrava records money movements from the toke
   uses them.
 - A vault that only receives payments never runs its own code, so nothing extends its TTL. Expired
   entries are archived, not deleted, and the next transaction that touches them restores them
-  (CAP-66). Centrava monitors the TTL and alerts before expiry. Anyone can extend a TTL
+  (CAP-66). Centrava does not watch the TTL yet. Anyone can extend a TTL
   (`stellar contract extend`), no role needed.
 - A `MuxedAddress` is never stored (CAP-84 forbids it as a key, and the vault has no reason to keep
   one). A test scans all storage after M… and W… withdrawals to prove it.

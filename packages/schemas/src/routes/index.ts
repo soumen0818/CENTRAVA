@@ -104,6 +104,7 @@ export {
   disallowDestinationAsset,
   getDestination,
   listDestinations,
+  MAX_DESTINATIONS,
   updateDestination,
 } from "./destinations.js";
 export { EVENT_TYPES, EventListSchema, EventSchema, getEvent, listEvents } from "./events.js";
@@ -142,6 +143,7 @@ export {
   InvitationSchema,
   listInvitations,
   listMembers,
+  MAX_INVITATIONS_PER_DAY,
   MAX_OPEN_INVITATIONS,
   MemberListSchema,
   MemberSchema,

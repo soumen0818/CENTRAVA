@@ -26,7 +26,7 @@ port (9464).
 
 ## Authentication (`src/auth`)
 
-Better Auth 1.7.31 is served under **`/v1/auth`** by `AuthController`, inside Nest, so these
+Better Auth 1.7.32 is served under **`/v1/auth`** by `AuthController`, inside Nest, so these
 requests get the same headers, request IDs, logging and body limit as every other route. Its
 responses follow Better Auth's protocol (used by its client in the dashboard), not our problem
 documents ([security architecture §1.1](../../docs/security/security-architecture.md)).

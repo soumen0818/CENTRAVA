@@ -51,6 +51,38 @@ export function deleteExpiredIdempotencyKeys(
   );
 }
 
+/**
+ * Deletes sign-in sessions, and links for verification and password reset, that have expired. Better
+ * Auth deletes one only when it is used again, so without this an abandoned session would keep its IP
+ * address and browser for ever. centrava_system sees nothing of these rows but their ID and end
+ * (migration 0040).
+ */
+export async function deleteExpiredSessions(
+  database: SystemDatabase,
+  options: { now: Date; batchSize?: number },
+): Promise<number> {
+  const batchSize = options.batchSize ?? DEFAULT_BATCH;
+  const now = options.now.toISOString();
+  let total = 0;
+  for (const table of [sql`sessions`, sql`verifications`]) {
+    total += await inBatches(
+      () =>
+        database.systemTx(async (tx) => {
+          // The end is checked again on the row itself: a session in use may have been extended meanwhile.
+          const result = await tx.execute(sql`
+            DELETE FROM ${table}
+            WHERE expires_at <= ${now}::timestamptz AND id IN (
+              SELECT id FROM ${table} WHERE expires_at <= ${now}::timestamptz LIMIT ${batchSize}
+            )
+          `);
+          return result.rowCount ?? 0;
+        }),
+      batchSize,
+    );
+  }
+  return total;
+}
+
 /** Clears response excerpts of attempts older than 90 days (the attempt itself is kept). */
 export function pruneWebhookAttemptExcerpts(
   database: SystemDatabase,
@@ -98,7 +130,9 @@ export async function clearExpiredPreviousSecrets(database: SystemDatabase, opti
  * are and resume when someone enables it again.
  *
  * Only the last 30 days of attempts are read: an endpoint whose last success is older than that has
- * been failing for far longer than 5 days anyway.
+ * been failing for far longer than 5 days anyway. Attempts from before the endpoint was last changed do
+ * not count: somebody who corrects its URL or switches it on again gets the full 5 days, instead of
+ * finding it disabled again an hour later.
  */
 export async function autoDisableFailingEndpoints(
   database: SystemDatabase,
@@ -123,7 +157,8 @@ export async function autoDisableFailingEndpoints(
           (a.response_status BETWEEN 200 AND 299) IS TRUE AS ok
         FROM webhook_attempts a
         JOIN webhook_deliveries d ON d.id = a.delivery_id
-        WHERE a.attempted_at >= ${windowStart}::timestamptz
+        JOIN webhook_endpoints e ON e.id = d.endpoint_id AND e.status = 'enabled'
+        WHERE a.attempted_at >= ${windowStart}::timestamptz AND a.attempted_at >= e.updated_at
       ),
       last_success AS (
         SELECT endpoint_id, max(attempted_at) FILTER (WHERE ok) AS at FROM recent_attempts GROUP BY endpoint_id

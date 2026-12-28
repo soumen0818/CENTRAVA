@@ -150,7 +150,8 @@ export function safeNextPath(value: string | null | undefined): string {
   if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return DASHBOARD_PATH;
   try {
     const url = new URL(value, "https://dashboard.invalid");
-    if (url.origin !== "https://dashboard.invalid") return DASHBOARD_PATH;
+    // `/.//evil.example` is on our origin, but its tidied path is `//evil.example`: another site.
+    if (url.origin !== "https://dashboard.invalid" || url.pathname.startsWith("//")) return DASHBOARD_PATH;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return DASHBOARD_PATH;

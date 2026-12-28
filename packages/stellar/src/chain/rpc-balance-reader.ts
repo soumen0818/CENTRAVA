@@ -10,6 +10,7 @@ import { Account, Address, Operation, type rpc, TransactionBuilder, xdr } from "
 import { createRpcClient, type NetworkConfig, rpcOrigin } from "../network.js";
 import { addressKind } from "../strkey/muxed-address.js";
 import { ChainSourceError, classifyRpcError } from "./errors.js";
+import { type NetworkGuard, networkGuard } from "./network-guard.js";
 import { type RetryOptions, withRetry } from "./retry.js";
 import { isLedger, isRecord } from "./rpc-event-source.js";
 
@@ -49,6 +50,8 @@ export interface BalanceRpcEndpoint {
   /** Safe to log: scheme and host only. */
   readonly origin: string;
   readonly client: SimulationRpcClient;
+  /** Awaited before every call; rejects while the RPC has not proved its network. */
+  readonly guard?: NetworkGuard;
 }
 
 // A transaction needs a source account, but a simulation does not check that it exists. This one is
@@ -134,7 +137,8 @@ export class RpcBalanceReader implements ChainBalanceReader {
 
     // Attempt n goes to endpoint n mod count: the primary first, then each fallback in turn.
     return withRetry(async (attempt) => {
-      const { origin, client } = this.#endpoints[attempt % this.#endpoints.length] as BalanceRpcEndpoint;
+      const { origin, client, guard } = this.#endpoints[attempt % this.#endpoints.length] as BalanceRpcEndpoint;
+      await guard?.();
       let answer: unknown;
       try {
         answer = await client._simulateTransaction(transaction);
@@ -151,9 +155,10 @@ export function createRpcBalanceReader(
   config: NetworkConfig,
   options: { readonly timeoutMs?: number; readonly retry?: RetryOptions } = {},
 ): RpcBalanceReader {
-  const endpoints = config.rpcUrls.map((url) => ({
-    origin: rpcOrigin(url),
-    client: createRpcClient(config, url, options.timeoutMs),
-  }));
+  const endpoints = config.rpcUrls.map((url) => {
+    const origin = rpcOrigin(url);
+    const client = createRpcClient(config, url, options.timeoutMs);
+    return { origin, client, guard: networkGuard(config, client, origin) };
+  });
   return new RpcBalanceReader(config, endpoints, options.retry);
 }

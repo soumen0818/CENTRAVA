@@ -1459,7 +1459,7 @@
       "post": {
         "operationId": "createInvitation",
         "summary": "Invite someone",
-        "description": "Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within 7 days. Only owners can invite owners. One pending invitation per address, and at most 50 open invitations per organization. Audited.",
+        "description": "Dashboard session only, signed in within the last 10 minutes. Emails a link to the address. The person signs in (or creates an account) with that address and accepts within 7 days. Only owners can invite owners. One pending invitation per address, and at most 50 open invitations per organization and 50 sent in 24 hours. Audited.",
         "tags": [
           "Members"
         ],
@@ -1585,7 +1585,7 @@
             }
           },
           "409": {
-            "description": "`member_exists`: Already a member; `invitation_pending`: Invitation already pending; `invitation_limit_reached`: Too many open invitations; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "description": "`member_exists`: Already a member; `invitation_pending`: Invitation already pending; `invitation_limit_reached`: Too many invitations; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -2075,7 +2075,7 @@
       "post": {
         "operationId": "createDestination",
         "summary": "Register a destination",
-        "description": "Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as `watch_from_ledger`: payments from that ledger on are recorded. Add assets to the allow-list next (`PUT /v1/destinations/{id}/assets/{asset}`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only.",
+        "description": "Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as `watch_from_ledger`: payments from that ledger on are recorded. Add assets to the allow-list next (`PUT /v1/destinations/{id}/assets/{asset}`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only. An environment has at most 25 destinations, archived ones included.",
         "tags": [
           "Destinations"
         ],
@@ -2201,7 +2201,7 @@
             }
           },
           "409": {
-            "description": "`destination_already_registered`: Destination already registered; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
+            "description": "`destination_already_registered`: Destination already registered; `destination_limit_reached`: Too many destinations; `idempotency_request_in_progress`: Request with this idempotency key is in progress",
             "headers": {
               "Centrava-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -12439,6 +12439,7 @@
               "invitation_not_pending",
               "webhook_endpoint_archived",
               "webhook_endpoint_disabled",
+              "destination_limit_reached",
               "webhook_endpoint_limit_reached",
               "reconciliation_limit_reached",
               "invitation_limit_reached",

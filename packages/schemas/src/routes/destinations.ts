@@ -10,6 +10,12 @@ const status = z.enum(["active", "allocation_paused", "archived"]).meta({
     "`active`: new deposit addresses can be issued. `allocation_paused`: no new deposit addresses, existing ones keep working. `archived`: final, nothing can be changed. Payments are recorded in every status, so money is never missed.",
 });
 
+/**
+ * Destinations an environment may have. Archived ones count: they are still watched, because money
+ * sent to them must not be missed, and each one costs the indexer a share of its requests.
+ */
+export const MAX_DESTINATIONS = 25;
+
 export const DestinationSchema = z
   .object({
     id: publicId("dst"),
@@ -55,8 +61,7 @@ export const createDestination = defineRoute({
   path: "/v1/destinations",
   tag: "Destinations",
   summary: "Register a destination",
-  description:
-    "Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as `watch_from_ledger`: payments from that ledger on are recorded. Add assets to the allow-list next (`PUT /v1/destinations/{id}/assets/{asset}`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only.",
+  description: `Registers a vault contract of this environment's network. Centrava first checks on the network that the contract exists and is not a token contract, and records the network's latest ledger as \`watch_from_ledger\`: payments from that ledger on are recorded. Add assets to the allow-list next (\`PUT /v1/destinations/{id}/assets/{asset}\`); until then, no payment creates a deposit. Registering does not prove you control the address (Beta), and each address can belong to one organization only. An environment has at most ${MAX_DESTINATIONS} destinations, archived ones included.`,
   access: { permission: "destinations:write" },
   request: {
     body: z.strictObject({
@@ -78,6 +83,7 @@ export const createDestination = defineRoute({
   response: { status: 201, description: "The new destination.", schema: DestinationSchema },
   errors: [
     "destination_already_registered",
+    "destination_limit_reached",
     "destination_not_found_on_chain",
     "destination_unsupported",
     "environment_disabled",

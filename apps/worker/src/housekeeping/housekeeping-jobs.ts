@@ -10,6 +10,7 @@ import {
   autoDisableFailingEndpoints,
   clearExpiredPreviousSecrets,
   deleteExpiredIdempotencyKeys,
+  deleteExpiredSessions,
   pruneWebhookAttemptExcerpts,
   type SystemDatabase,
 } from "@centrava/db";
@@ -44,6 +45,12 @@ export const HOUSEKEEPING_JOBS: readonly HousekeepingJob[] = [
     cron: "37 * * * *",
     description: "disable webhook endpoints that failed every delivery for 5 days",
     run: async (database, now) => (await autoDisableFailingEndpoints(database, { now })).length,
+  },
+  {
+    name: "housekeeping.expired-sessions",
+    cron: "27 2 * * *",
+    description: "delete sign-in sessions and email links that have expired",
+    run: (database, now) => deleteExpiredSessions(database, { now }),
   },
   {
     name: "housekeeping.webhook-excerpts",

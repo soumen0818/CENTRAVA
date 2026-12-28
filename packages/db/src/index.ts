@@ -1,5 +1,6 @@
 export {
   type ApiKeyForVerification,
+  countOwnedOrganizations,
   findApiKeyByPrefix,
   loadMemberRole,
   loadMemberRoleAsAuth,
@@ -47,6 +48,7 @@ export {
   type AssetRecord,
   allowDestinationAsset,
   type CatchUpReplay,
+  countDestinations,
   type DestinationNetwork,
   type DestinationRecord,
   type DestinationStatus,
@@ -57,6 +59,7 @@ export {
   listAssets,
   listDestinations,
   loadOrganization,
+  lockDestinationCreation,
   type NewDestination,
   type OrganizationRecord,
   requestDestinationCatchUpReplay,
@@ -97,6 +100,7 @@ export {
   autoDisableFailingEndpoints,
   clearExpiredPreviousSecrets,
   deleteExpiredIdempotencyKeys,
+  deleteExpiredSessions,
   EXCERPT_RETENTION_DAYS,
   pruneWebhookAttemptExcerpts,
 } from "./housekeeping.js";
@@ -170,6 +174,7 @@ export {
 export {
   cancelExpiredInvitations,
   cancelInvitation,
+  countInvitationsSince,
   countOpenInvitations,
   countOwners,
   deleteMember,

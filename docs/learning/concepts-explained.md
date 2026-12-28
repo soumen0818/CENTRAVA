@@ -127,7 +127,7 @@ automatically, for a small extra fee (since Protocol 23).
 **Analogy:** a storage unit with prepaid rent. If the rent runs out, your boxes go to the
 warehouse. They are still yours, but fetching them costs a little extra.
 **Why it matters:** a vault that only *receives* money never runs its own code, so it never
-renews its own "rent". Centrava will watch each vault's TTL and warn the business early. Anyone
+renews its own "rent". Centrava does not watch this yet; nothing is lost when it runs out, the next use pays a little more. Anyone
 can pay to extend it, without needing any key to the vault.
 
 ---

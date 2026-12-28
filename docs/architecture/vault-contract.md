@@ -104,8 +104,8 @@ Implementation guidance:
 - State archival (P0, CAP-66): persistent and instance entries are **archived, not deleted**, at
   TTL 0, and are **auto-restored** by the next simulated `InvokeHostFunction` that touches them
   (extra fee). A vault that only *receives* never runs its own code, so it never extends its own
-  TTL. Centrava monitors the TTL of the vault instance, its Wasm code, and the SAC instances, and
-  alerts before expiry. Anyone can extend TTL (`stellar contract extend` /
+  TTL. Centrava does not watch the TTL yet; an expired vault still receives, and its next withdrawal
+  restores it. Anyone can extend TTL (`stellar contract extend` /
   `ExtendFootprintTTLOp`) without any role on the vault.
 - No `deposit` function. No per-customer storage. No PII. No secrets.
 
@@ -120,6 +120,14 @@ Implementation guidance:
 Optional later features: per-token daily withdrawal caps, allow-listed recipient addresses, a
 timelock on `upgrade`, CAP-87 ML-DSA authorization for admin actions (spec §5.3, only with a real
 threat model).
+
+### What a vault costs (measured 2026-12-28, V100)
+
+On a local network with protocol 30, in XLM: a withdrawal 0.0013, allowing a token 0.0074, granting a role 0.0089, the first deposit
+into a new vault 0.012 (paid by the sender). The **first** vault of a network also uploads the Wasm file and pays its rent, about 3 XLM
+together; every later vault built from the same file pays about 0.01. Three compiler settings gave the same withdrawal fee, and the one
+we use (`opt-level = "z"`) gives the smallest file, 11,065 bytes. Nothing to gain without a new contract version, so the published
+Wasm hash stays.
 
 ## 5. Security requirements (before any business uses it on mainnet)
 

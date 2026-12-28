@@ -65,5 +65,9 @@ describe("navigation", () => {
     for (const bad of [null, "", "https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)"]) {
       expect(safeNextPath(bad)).toBe("/dashboard");
     }
+    // These start like a path, and only become "//evil.test" (another site) when the URL is tidied up.
+    for (const bad of ["/.//evil.test", "/a/..//evil.test", "/%2e//evil.test", "/./\\evil.test", "/\t/evil.test"]) {
+      expect(safeNextPath(bad)).toBe("/dashboard");
+    }
   });
 });

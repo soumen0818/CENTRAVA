@@ -93,7 +93,7 @@ erDiagram
 
 ### 4.1 Identity and access
 
-Better Auth (1.7.31, ADR-0009) owns the core auth tables (`users`, `sessions`, `accounts`,
+Better Auth (1.7.32, ADR-0009) owns the core auth tables (`users`, `sessions`, `accounts`,
 `verifications`, `two_factors`) and, through its organization plugin, `organizations`, `members`
 and `invitations`. They are mapped in Drizzle (`packages/db/src/schema/auth.ts`, migrations `0015`
 and `0016`) with Better Auth's field names, snake_case columns, UUIDv7 keys and our own
@@ -117,7 +117,8 @@ own member, invitation and organization-settings endpoints are switched off: our
 
 `users`, `sessions`, `accounts`, `verifications` and `two_factors` belong to a person, not a tenant:
 they have no RLS and **only `centrava_auth` has privileges on them**, so no other service can read
-password hashes, session tokens or 2FA secrets. `members` and `invitations` are tenant data: the
+password hashes, session tokens or 2FA secrets. The one exception (migration 0040): `centrava_system`
+may read `id` and `expires_at` of `sessions` and `verifications` and delete rows, for the daily clean-up. `members` and `invitations` are tenant data: the
 tenant policy (`organization_id = app_current_org_id()`) is enabled and forced. Since P5-T12 the
 API changes them itself, inside a tenant transaction with its audit entry (migration 0024).
 
@@ -656,6 +657,7 @@ schema is not part of the migration snapshots.
 | `housekeeping.idempotency-keys` (`7 * * * *`) | deletes idempotency keys past `expires_at` |
 | `housekeeping.webhook-previous-secrets` (`*/10 * * * *`) | destroys `previous_secret_ciphertext` once the rotation overlap ended (UPDATE granted in 0031) |
 | `housekeeping.webhook-auto-disable` (`37 * * * *`) | disables endpoints failing every attempt for 5 days (webhooks.md §5) |
+| `housekeeping.expired-sessions` (`27 2 * * *`) | deletes expired `sessions` and `verifications` (0040) |
 | `housekeeping.webhook-excerpts` (`17 3 * * *`) | nulls `response_body_excerpt` of attempts older than 90 days |
 
 Each job is idempotent ("change what is still due"), runs once per occurrence however many workers
@@ -685,5 +687,5 @@ run, is retried after a failure, and works in batches of 1,000 rows in short tra
 | previous webhook signing secret (after a rotation) | until the overlap ends (≤ 24 h), then the ciphertext is destroyed within 10 minutes |
 | idempotency_keys | 24 h (deleted by an hourly job; the API reuses an expired key meanwhile) |
 | webhook_fanout_queue | until fanned out (seconds) |
-| sessions | 7 days idle, 30 days at most (trigger); expired rows are removed by Better Auth when read |
+| sessions | 7 days idle, 30 days at most (trigger); expired rows, with their IP address and browser, are deleted by a daily job (§4.11) |
 | Testnet epochs | kept, marked as archived epoch |

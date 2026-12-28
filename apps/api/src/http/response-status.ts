@@ -39,7 +39,7 @@ export function toReply(contract: RouteContract, result: unknown): Reply {
 }
 
 /**
- * Sends `status` instead of the route's fixed `@HttpCode`. Nest 12.6.3 applies that code once,
+ * Sends `status` instead of the route's fixed `@HttpCode`. Nest 12.7.6 applies that code once,
  * before the handler runs (`RouterExecutionContext`: `setStatus`, then the handler, then
  * `ExpressAdapter.reply` without a status), so setting it here, after the handler and the
  * transaction, is what the client receives (verification log V67; covered by the integration

@@ -4,6 +4,7 @@ import { newUuid, parsePublicId, toPublicId, type Uuid } from "@centrava/core";
 import {
   type AppDatabase,
   allowDestinationAsset,
+  countDestinations,
   currentNetworkEpoch,
   type DestinationRecord,
   disallowDestinationAsset,
@@ -11,6 +12,7 @@ import {
   findDestination,
   insertDestination,
   listDestinations,
+  lockDestinationCreation,
   requestDestinationCatchUpReplay,
   type Tx,
   updateDestination,
@@ -20,6 +22,7 @@ import {
   type createDestination,
   DEFAULT_PAGE_SIZE,
   type listDestinations as listRoute,
+  MAX_DESTINATIONS,
   type RouteInput,
   type RouteOutput,
   type updateDestination as updateRoute,
@@ -107,6 +110,13 @@ export class DestinationsService {
 
     const id = newUuid();
     const destination = await this.database.tenantTx(principal, async (tx) => {
+      await lockDestinationCreation(tx, principal.orgId, principal.environment);
+      if ((await countDestinations(tx)) >= MAX_DESTINATIONS) {
+        throw new ApiError(
+          "destination_limit_reached",
+          `This environment already has ${MAX_DESTINATIONS} destinations (archived ones count: they are still watched).`,
+        );
+      }
       const networkEpoch = await currentNetworkEpoch(tx, network);
       const stored = await insertDestination(tx, {
         id,

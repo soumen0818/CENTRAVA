@@ -32,12 +32,12 @@
 
 | Concern | Choice | Version | Why |
 |---|---|---|---|
-| API framework | **NestJS** (Express adapter), CLI 12.0.15 | **12.6.3** (12.7.0 was < 24 h old at install) | modules, DI, guards, interceptors: structure for a growing infrastructure codebase (spec §10.1). Express adapter for maximum ecosystem compatibility (Better Auth handler, raw-body webhooks). |
+| API framework | **NestJS** (Express adapter), CLI 12.1.0 | **12.7.6** | modules, DI, guards, interceptors: structure for a growing infrastructure codebase (spec §10.1). Express adapter for maximum ecosystem compatibility (Better Auth handler, raw-body webhooks). |
 | Validation / contracts | **Zod 4** + our own `@Route(contract)` decorator and validation interceptor | 4.6.7 | one schema → runtime validation, TS types, OpenAPI (ADR-0011). We use Zod instead of class-validator, so there is one validation system everywhere. `nestjs-zod` 5.6.0 supports only NestJS 10–11 (V58), so the API reads route contracts from `packages/schemas` itself (about 150 lines). |
 | OpenAPI generation | `zod-openapi` | 6.0.3 | code-first OpenAPI 3.1 from the route contracts, committed (`packages/schemas/openapi.json`) and checked in CI. `@nestjs/swagger` is not used: it is built around class metadata. Test-only: `@seriousme/openapi-schema-validator` 2.12.0 checks the document against the official OpenAPI 3.1 schema |
 | API reference UI | Scalar (`@scalar/api-reference` standalone build, served from jsDelivr) | 1.89.0 | modern, readable reference at `/v1/reference`. Pinned to one version with Subresource Integrity, telemetry and the AI agent off, and a page policy that allows network requests only to the API itself (V58). No npm dependency. |
 | HTTP security headers | `helmet` | 9.0.0 | standard headers; the API's Content-Security-Policy denies everything (JSON responses) |
-| Auth | **Better Auth** (+ organization, two-factor plugins, Drizzle adapter) | 1.7.31 | open-source, self-hosted, stores data in our Postgres (ADR-0009). Served under `/v1/auth` inside Nest, allow-listed endpoints only, with its own database role `centrava_auth` (V59) |
+| Auth | **Better Auth** (+ organization, two-factor plugins, Drizzle adapter) | 1.7.32 | open-source, self-hosted, stores data in our Postgres (ADR-0009). Served under `/v1/auth` inside Nest, allow-listed endpoints only, with its own database role `centrava_auth` (V59) |
 | Email | `nodemailer` (SMTP) | 10.6.10 | verification and password-reset email through any SMTP provider (`SMTP_URL`), so self-hosters are not tied to one vendor. 11.x was less than a few days old at install. Development writes emails to the log |
 | Database | **PostgreSQL** | min 17; develop on 18 (Docker `postgres:18`); 19 exists, adopt later | proven, relational, strong constraints, RLS (ADR-0006) |
 | ORM / migrations | **Drizzle ORM** + drizzle-kit | 0.45.4 / 0.31.11 | SQL-like, explicit schema control; raw SQL migrations for triggers, RLS and constraints (spec §12.2). Stable 0.45 line chosen over the 1.0 release candidates; migrations run through our guarded runner (V29) |
@@ -65,7 +65,7 @@
 
 | Concern | Choice | Version | Why |
 |---|---|---|---|
-| Framework | **Next.js** (App Router) | 16.5.1 | routing, layouts, server components for the shell, `next/font`, image optimisation |
+| Framework | **Next.js** (App Router) | 16.5.3 | routing, layouts, server components for the shell, `next/font`, image optimisation |
 | UI library | **React** | 19.3.1 | |
 | Styling | **Tailwind CSS v4** (`@tailwindcss/turbopack` loader) | 4.3.5 | token-driven via `@theme` in `@centrava/ui/theme.css`; no runtime CSS-in-JS |
 | Fonts | Geist + Geist Mono via `next/font/local` (`@fontsource-variable/geist`, `@fontsource-variable/geist-mono`, OFL) | 5.3.1 / 5.3.1 | self-hosted variable fonts; no requests to Google at build or run time |

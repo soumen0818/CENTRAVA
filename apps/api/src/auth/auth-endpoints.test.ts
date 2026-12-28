@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { testApiEnv } from "../test-support/env.js";
 import { AUTH_ENDPOINTS, isAllowedAuthEndpoint } from "./auth-endpoints.js";
 import { createAuth } from "./better-auth.js";
+import { EmailOutbox } from "./email/email-outbox.js";
 
 describe("isAllowedAuthEndpoint", () => {
   it("allows the listed method and path only", () => {
@@ -30,7 +31,7 @@ describe("the allow-list and the installed Better Auth", () => {
   const auth = createAuth({
     env,
     database: database.drizzle,
-    email: { send: async () => undefined },
+    email: new EmailOutbox({ send: async () => undefined }),
     audit: { recordForUser: async () => undefined, recordForOrganization: async () => undefined },
   });
   const served = Object.values(auth.api as Record<string, { path?: string; options?: { method?: string | string[] } }>)

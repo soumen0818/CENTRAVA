@@ -60,7 +60,7 @@ export type Problem = {
     /**
      * Stable machine-readable error code. Branch on this field.
      */
-    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'webhook_endpoint_archived' | 'webhook_endpoint_disabled' | 'webhook_endpoint_limit_reached' | 'reconciliation_limit_reached' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'webhook_url_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
+    code: 'invalid_request' | 'validation_failed' | 'unknown_parameter' | 'invalid_id' | 'invalid_amount' | 'unauthenticated' | 'api_key_revoked' | 'api_key_expired' | 'permission_denied' | 'environment_disabled' | 'no_active_organization' | 'two_factor_required' | 'reauthentication_required' | 'origin_not_allowed' | 'resource_not_found' | 'route_not_found' | 'conflict' | 'idempotency_key_missing' | 'idempotency_key_reused' | 'idempotency_request_in_progress' | 'external_ref_taken' | 'destination_already_registered' | 'destination_archived' | 'destination_paused' | 'exception_closed' | 'last_owner' | 'member_exists' | 'invitation_pending' | 'invitation_not_pending' | 'webhook_endpoint_archived' | 'webhook_endpoint_disabled' | 'destination_limit_reached' | 'webhook_endpoint_limit_reached' | 'reconciliation_limit_reached' | 'invitation_limit_reached' | 'two_factor_setup_required' | 'customer_archived' | 'payload_too_large' | 'unsupported_media_type' | 'destination_not_found_on_chain' | 'destination_unsupported' | 'asset_not_allowed' | 'webhook_url_not_allowed' | 'routing_strategy_unsupported' | 'rate_limited' | 'internal_error' | 'service_unavailable';
     /**
      * Explanation of this occurrence, for developers. Do not parse it.
      */
@@ -2404,7 +2404,7 @@ export type CreateInvitationErrors = {
      */
     403: Problem;
     /**
-     * `member_exists`: Already a member; `invitation_pending`: Invitation already pending; `invitation_limit_reached`: Too many open invitations; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     * `member_exists`: Already a member; `invitation_pending`: Invitation already pending; `invitation_limit_reached`: Too many invitations; `idempotency_request_in_progress`: Request with this idempotency key is in progress
      */
     409: Problem;
     /**
@@ -2616,7 +2616,7 @@ export type CreateDestinationErrors = {
      */
     403: Problem;
     /**
-     * `destination_already_registered`: Destination already registered; `idempotency_request_in_progress`: Request with this idempotency key is in progress
+     * `destination_already_registered`: Destination already registered; `destination_limit_reached`: Too many destinations; `idempotency_request_in_progress`: Request with this idempotency key is in progress
      */
     409: Problem;
     /**

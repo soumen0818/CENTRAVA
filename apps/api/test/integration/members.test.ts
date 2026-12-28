@@ -334,8 +334,8 @@ describe("invitations", () => {
     const inviter = await admin.query<{ id: string }>("select id from users where email = $1", [t.owner.email]);
     for (let i = 0; i < 49; i++) {
       await admin.query(
-        `insert into invitations (id, organization_id, email, role, expires_at, inviter_id)
-         values ($1, $2, $3, 'viewer', now() + interval '1 day', $4)`,
+        `insert into invitations (id, organization_id, email, role, expires_at, inviter_id, created_at)
+         values ($1, $2, $3, 'viewer', now() + interval '1 day', $4, now() - interval '2 days')`,
         [newUuid(), t.orgId, `bulk-${i}@example.test`, inviter.rows[0]?.id],
       );
     }

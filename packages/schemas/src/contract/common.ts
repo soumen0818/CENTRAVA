@@ -17,6 +17,19 @@ export function publicId(prefix: IdPrefix) {
 /** An RFC 3339 timestamp in UTC, as every `*_at` field is sent. */
 export const timestamp = z.iso.datetime().meta({ examples: ["2026-12-23T14:35:23.701Z"] });
 
+/**
+ * A time given by a caller: RFC 3339 with any offset. In UTC it must be in the years 1 to 9999. Year 0,
+ * and the last hours of 9999 moved past it by an offset, are valid RFC 3339, but PostgreSQL does not read
+ * them.
+ */
+export const instant = z.iso.datetime({ offset: true }).refine(
+  (value) => {
+    const time = new Date(value);
+    return Number.isNaN(time.getTime()) || (time.getUTCFullYear() >= 1 && time.getUTCFullYear() <= 9999);
+  },
+  { message: "must be in the years 1 to 9999 (UTC)" },
+);
+
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 
@@ -86,10 +99,7 @@ export const AssetRefSchema = z
  * (excluded), e.g. `created[gte]=2026-12-01T00:00:00Z&created[lt]=2026-12-02T00:00:00Z`.
  */
 export function timeRangeQuery<const N extends string>(name: N, noun = "items") {
-  const bound = z.iso
-    .datetime({ offset: true })
-    .transform((value) => new Date(value))
-    .optional();
+  const bound = instant.transform((value) => new Date(value)).optional();
   return {
     [`${name}[gte]`]: bound.meta({ description: `Only ${noun} ${name} at or after this time (RFC 3339).` }),
     [`${name}[lt]`]: bound.meta({ description: `Only ${noun} ${name} before this time (RFC 3339).` }),

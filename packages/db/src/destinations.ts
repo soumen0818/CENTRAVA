@@ -2,9 +2,9 @@
 // (P5-T08, data-model.md §4.2). Every function runs inside `tenantTx` as centrava_app, so row-level
 // security limits each statement to the principal's organization and environment; `assets` is a
 // global catalogue that centrava_app can only read.
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { assets, destinationAssets, destinations, organizations } from "./schema/index.js";
-import type { Tx } from "./tenant.js";
+import type { Environment, Tx } from "./tenant.js";
 
 export type DestinationNetwork = (typeof destinations.$inferSelect)["network"];
 export type DestinationStatus = (typeof destinations.$inferSelect)["status"];
@@ -157,6 +157,19 @@ export interface NewDestination {
   /** The user or API key registering it. */
   createdBy: string;
   watchFromLedger: number;
+}
+
+/** The tenant's destinations in this environment, archived ones included (they are still watched). */
+export async function countDestinations(tx: Tx): Promise<number> {
+  const [row] = await tx.select({ total: count() }).from(destinations);
+  return row?.total ?? 0;
+}
+
+/** Until the transaction ends, no other request of the tenant can pass the same limit check. */
+export async function lockDestinationCreation(tx: Tx, orgId: string, environment: Environment): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`centrava.destinations:${orgId}:${environment}`}, 0))`,
+  );
 }
 
 /**

@@ -17,6 +17,8 @@
 
 # The API for your servers.
 {$API_DOMAIN} {
+	# Lists of deposits shrink to about a tenth. Next.js compresses the website itself.
+	encode zstd gzip
 	reverse_proxy api:4000
 }
 
