@@ -6,8 +6,8 @@
 > **Purpose:** Before any code is written, record (1) what the research got right, (2) facts that
 > have changed or were wrong, (3) design gaps, and (4) decisions only the founder can make.
 
-The research is strong. Its instincts are those of an industry-grade financial system, not a
-hackathon project: append-only ledger, database-level idempotency, explicit states, honesty about
+The research is strong. Its instincts are those of an industry-grade financial system:
+append-only ledger, database-level idempotency, explicit states, honesty about
 claims, and "the core is not the address". Most of the spec carries forward unchanged. This
 document covers only what should change, and why.
 
