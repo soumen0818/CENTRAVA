@@ -55,6 +55,9 @@ These transactions show the contract and the addresses. That Centrava itself rea
 testnet and credits such payments is a separate measurement: 122 payments, half of them credited
 within 1.7 s and 95 of 100 within 2.8 s of the ledger closing ([verification log](verification-log.md), V99).
 
+**Fees paid,** in XLM, read from Horizon: deploying the vault 0.0117363, the first payment into it 0.0147540 (it creates the
+vault's balance entry), each later payment to a W address 0.0006461, the withdrawal 0.0008025.
+
 ## 4. Do it yourself
 
 ```bash

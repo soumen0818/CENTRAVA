@@ -16,11 +16,11 @@ an exact double-entry ledger, signed webhooks, and proof that the books match th
 [![License: Apache-2.0](https://img.shields.io/badge/SDK_%26_contract-Apache--2.0-0b5c61)](packages/sdk/LICENSE)
 ![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar_testnet-b45309)
 
-[**Get the demo film**](docs/media/centrava-demo.mp4?raw=true) · [Contract on testnet](#smart-contract) · [Run it yourself](#run-it-yourself) · [Screenshots](#screenshots) · [How it works](#how-it-works)
+[**Watch the demo**](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) · [Why Stellar](#why-stellar) · [Contract on testnet](#smart-contract) · [Run it yourself](#run-it-yourself) · [Screenshots](#screenshots) · [How it works](#how-it-works)
 
-<a href="docs/media/centrava-demo.mp4?raw=true"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
+<a href="https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
 
-*Above: a preview. The [full film](docs/media/centrava-demo.mp4?raw=true) (3 min 13 s, 9 MB, downloads) shows everything with music: sign-up to a credited deposit, a fake token, a reconciliation and a crash.
+*Above: a preview. The [full film](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) (3 min 13 s, with music; also as a [download](docs/media/centrava-demo.mp4?raw=true)) shows everything: sign-up to a credited deposit, a fake token, a reconciliation and a crash.
 Filmed on the real system, with real transactions on a private Stellar network.*
 
 </div>
@@ -32,7 +32,7 @@ Filmed on the real system, with real transactions on a private Stellar network.*
 
 ## Contents
 
-[The problem](#the-problem) · [The solution](#the-solution) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Smart contract](#smart-contract) · [Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Architecture](#architecture) · [Run it yourself](#run-it-yourself) · [API and SDK](#api-and-sdk) · [Security](#security) · [Roadmap](#roadmap) · [Repository](#repository) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
+[The problem](#the-problem) · [The solution](#the-solution) · [Why Stellar](#why-stellar) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Smart contract](#smart-contract) · [Why you can trust the numbers](#why-you-can-trust-the-numbers) · [Architecture](#architecture) · [Run it yourself](#run-it-yourself) · [API and SDK](#api-and-sdk) · [Security](#security) · [Roadmap](#roadmap) · [Repository](#repository) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
 
 ## The problem
 
@@ -64,12 +64,60 @@ double credits, lost deposits and support tickets.
 
 - **Your keys stay yours.** You deploy and own the vault. Centrava only watches and records. If Centrava were
   broken into, the attacker could not move your funds.
-- **It uses Stellar's newest building blocks.** Contract addresses that carry a customer number
-  ([CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md), live since Protocol 30)
-  and one event format for all transfers
-  ([CAP-67](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0067.md)). No contract per
-  customer, and no sweeping of thousands of accounts.
+- **It is built around Stellar**, not adapted to it: see [Why Stellar](#why-stellar).
 - **Reconciliation is part of the product**, not a spreadsheet at the end of the month.
+
+## Why Stellar
+
+Stellar is made for payments: real currencies such as USDC and EURC live on it, a ledger closes about every
+five seconds, and a payment costs a fraction of a cent. That is why businesses want to take deposits there.
+Knowing **who** paid is the hard part.
+
+### The pain, before
+
+| The usual way | What goes wrong |
+|---|---|
+| **One account for everybody, plus a memo** | Customers forget the memo or mistype it. The money arrives, but nobody knows whose it is, and support has to search by hand |
+| **One account for each customer** | Every account locks a minimum balance in XLM, has a key to protect, and must be emptied into the main account, again and again |
+| **One contract for each customer** | Every customer costs a deployment and storage rent |
+
+### What changed, and what we built on it
+
+In November 2026, Protocol 30 brought **contract addresses that carry a number** (`W…`,
+[CAP-84](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)). One smart contract can now
+receive for any number of customers, each with an address of their own. The network gives you the address and the
+event. Everything after that, **matching, books, proof and mistakes**, is still up to each business. That is the
+gap Centrava fills, as open source.
+
+```mermaid
+flowchart LR
+    A["Customer 1<br/>W…address 1"] --> V
+    B["Customer 2<br/>W…address 2"] --> V
+    C["Customer 3<br/>W…address 3"] --> V
+    V[("One vault<br/>owned by the business")] -- "event: amount + customer number" --> X["Centrava<br/>whose, how much, proven"]
+```
+
+### How Centrava uses the Stellar ecosystem
+
+| Part of Stellar | What we use it for | Where |
+|---|---|---|
+| **Muxed contract addresses** (CAP-84) | One deposit address per customer, all paying into one vault | [`strkey`](packages/stellar/src/strkey), [`routing`](packages/stellar/src/routing) |
+| **Unified events** (CAP-67) | One format for every token movement, with the customer's number inside. One reader understands them all | [`events`](packages/stellar/src/events) |
+| **Soroban smart contracts** | The vault: roles, pause, accepted tokens, two-step change of owner | [`contracts/centrava-vault`](contracts/centrava-vault) |
+| **Stellar Asset Contracts** | USDC, EURC and XLM work without a token contract of ours. The contract ID of an asset can be calculated, and that is how we recognise a fake | [`assets`](packages/stellar/src/assets) |
+| **Stellar RPC and JavaScript SDK** | Reads events without gaps, and the vault's balance for the comparison with the books | [`apps/indexer`](apps/indexer), [`apps/worker`](apps/worker) |
+| **Finality in one ledger** | A closed ledger is not undone, so a deposit is credited at once: no "wait for 12 confirmations" | [how deposits are processed](docs/architecture/indexer-and-processing.md) |
+| **Friendbot and the testnet** | The "Send test deposit" button makes a real payment with play money | [`apps/api`](apps/api) |
+| **Stellar CLI and Quickstart** | Reproducible contract builds, deployment with your own key, and a private network for development and tests | [`scripts`](scripts), [`infra`](infra) |
+
+**What it costs,** from [our own testnet transactions](docs/research/testnet-deployment.md): a customer's deposit
+0.00065 XLM, a withdrawal 0.0008 XLM, deploying the vault 0.012 XLM. The first payment ever into a new vault costs
+0.015 XLM, because it creates the vault's balance. A new customer costs **nothing** on the network: their address
+is only calculated.
+
+**What the ecosystem gets back:** an openly licensed (Apache-2.0) library for `W…` addresses and token events, a
+tested vault contract to start from, and a public record of what we [checked on the network](docs/research/verification-log.md)
+about these new features.
 
 ## Screenshots
 
