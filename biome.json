@@ -100,6 +100,7 @@
         "**/tsdown.config.ts",
         "apps/docs/source.config.ts",
         "**/playwright.config.ts",
+        "**/film.config.ts",
         "apps/web/e2e/support/stack.ts"
       ],
       "linter": {

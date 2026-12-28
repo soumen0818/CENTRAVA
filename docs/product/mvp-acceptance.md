@@ -88,6 +88,9 @@ FR-DEV-8), and FR-IDX-6 as an operators' command. "Beta" and "Later" ones are no
 `pnpm demo:record` (needs `pnpm dev:infra`, ffmpeg and gitleaks; a few minutes) runs the real system against a private
 Stellar network and records all 13 items: `demo-output/centrava-mvp-demo.mp4`, with chapters. The script
 ([mvp.demo.ts](../../apps/web/e2e/demo/mvp.demo.ts)) checks what it shows, so a broken promise stops the recording.
+
+This one is evidence, item by item. The film for visitors, at the top of the [README](../../README.md), comes from
+`pnpm demo:film` ([product.demo.ts](../../apps/web/e2e/demo/product.demo.ts)), and checks what it shows in the same way.
 It lasts 3 min 18 s; waiting times and secrets are cut out. The video is not kept in git; it will be attached to the release (P10-T08).
 
 ## 6. What the check found

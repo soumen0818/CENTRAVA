@@ -43,6 +43,7 @@ const config: KnipConfig = {
       project: ["src/**/*.{ts,tsx}"],
     },
     "apps/web": {
+      ignoreBinaries: ["ffmpeg"], // the demo film; installed by whoever films
       playwright: { config: ["e2e/playwright.config.ts"] },
       // Font files are referenced by path in app/fonts.ts (next/font/local), not imported.
       ignoreDependencies: ["@fontsource-variable/geist", "@fontsource-variable/geist-mono"],

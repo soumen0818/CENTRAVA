@@ -517,11 +517,21 @@ function RetryFailed({ endpoint }: { endpoint: WebhookEndpoint }) {
   );
 }
 
+/** `reconciliation.completed` may break after the dot, so that a phone still shows the status next to it. */
+function EventName({ type }: { type: string }) {
+  const [object, action] = type.split(".");
+  return (
+    <span className="font-mono text-code">
+      {object}.<wbr />
+      {action}
+    </span>
+  );
+}
+
 const EVENT_COLUMN: DataColumn<WebhookDelivery> = {
   id: "event",
   header: "Event",
-  cell: (d) =>
-    d.event_type === "webhook.ping" ? "Test event" : <span className="font-mono text-code">{d.event_type}</span>,
+  cell: (d) => (d.event_type === "webhook.ping" ? "Test event" : <EventName type={d.event_type} />),
 };
 
 function DeliveryLog({ endpoint }: { endpoint: WebhookEndpoint }) {

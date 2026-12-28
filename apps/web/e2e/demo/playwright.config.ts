@@ -6,7 +6,7 @@ import { SCALE, VIEW } from "./recorder.js";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "*.demo.ts",
+  testMatch: "mvp.demo.ts",
   globalSetup: "../support/stack.ts",
   outputDir: "../../.playwright/demo-test",
   workers: 1,

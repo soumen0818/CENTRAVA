@@ -13,7 +13,8 @@
     "test": "vitest run",
     "clean": "rm -rf .next .turbo",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "demo:record": "playwright test --config e2e/demo/playwright.config.ts"
+    "demo:record": "playwright test --config e2e/demo/playwright.config.ts",
+    "demo:film": "playwright test --config e2e/demo/film.config.ts && node e2e/demo/compose.ts"
   },
   "dependencies": {
     "@centrava/core": "workspace:*",
