@@ -82,7 +82,14 @@ rm -f infra/compose/selfhost/selfhost.env
 step "Install"
 selfhost init --try
 sed -i "s#^ALERT_WEBHOOK_URL=.*#ALERT_WEBHOOK_URL=http://alert-receiver:8080/#" "$settings"
-selfhost up
+selfhost up || {
+  # On GitHub's arm64 machines port 443 was sometimes taken by the time Caddy started (2026-12-26 and 28).
+  echo "who uses ports 80 and 443:"
+  sudo -n ss -tuanp 2> /dev/null | grep -E ':(80|443)[[:space:]]' || ss -tuan | grep -E ':(80|443)[[:space:]]' || echo "nobody"
+  cat /proc/sys/net/ipv4/ip_local_port_range
+  docker ps --all --format '{{.Names}} {{.Status}} {{.Ports}}'
+  fail "the installation"
+}
 start_receiver
 selfhost status
 
