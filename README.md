@@ -16,7 +16,7 @@ an exact double-entry ledger, signed webhooks, and proof that the books match th
 [![License: Apache-2.0](https://img.shields.io/badge/SDK_%26_contract-Apache--2.0-0b5c61)](packages/sdk/LICENSE)
 ![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar_testnet-b45309)
 
-[**Watch the demo**](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) · [Why Stellar](#why-stellar) · [Contract on testnet](#smart-contract) · [How to run](#how-to-run) · [Screenshots](#screenshots) · [How it works](#how-it-works)
+[**Website**](https://soumen0818.github.io/CENTRAVA/) · [**Watch the demo**](https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing) · [Why Stellar](#why-stellar) · [Contract on testnet](#smart-contract) · [How to run](#how-to-run) · [Screenshots](#screenshots) · [How it works](#how-it-works)
 
 <a href="https://drive.google.com/file/d/1iyWO2oMWtwBARFFpytccZR7Vd7U6IkXp/view?usp=sharing"><img src="docs/media/demo-preview.webp" alt="Scenes of the demo: a customer gets an address, a deposit is credited, a fake token is refused, the books are compared with the blockchain" width="860"></a>
 
@@ -27,8 +27,9 @@ Filmed on the real system, with real transactions on a private Stellar network.*
 
 > [!IMPORTANT]
 > **Testnet only, in early development.** What this page describes works and has
-> [evidence behind it](docs/product/mvp-acceptance.md). It is not hosted yet, not audited, and not for real
-> money. Centrava never holds funds, nor keys that could move them.
+> [evidence behind it](docs/product/mvp-acceptance.md). The [website](https://soumen0818.github.io/CENTRAVA/) and its
+> [documentation](https://soumen0818.github.io/CENTRAVA/docs/) are online; sign-up and the dashboard are not hosted yet, so [run them yourself](#how-to-run).
+> Not audited, and not for real money. Centrava never holds funds, nor keys that could move them.
 
 ## Contents
 
@@ -463,7 +464,7 @@ We reviewed the code twice against OWASP ASVS 5.0 level 2 and wrote down what we
 | P4 to P6 | Indexer, API, webhooks | ✅ |
 | P7 to P8 | Dashboard, reconciliation, exceptions | ✅ |
 | P9 | SDK, documentation, example shop | ✅ |
-| P10 | Hardening and the first testnet release | **Now:** tests, security review, self-hosting and monitoring are done. Next: a hosted testnet version, then release 0.1.0 |
+| P10 | Hardening and the first testnet release | **Now:** tests, security review, self-hosting and monitoring are done. The website is online. Next: hosting the whole application on testnet, then release 0.1.0 |
 | P11 | Older `M…` addresses and memos (for deposits from exchanges), first pilots | Planned |
 | P12 | Mainnet, after an independent audit | Planned |
 
@@ -472,7 +473,9 @@ We reviewed the code twice against OWASP ASVS 5.0 level 2 and wrote down what we
 **Nothing in the demo is mocked:** the payments, the ledger, the webhooks and the reconciliation are real. The numbers
 on the public website are an example, and it says so. Still missing or limited:
 
-- **Testnet only,** not audited, and not hosted anywhere yet.
+- **Testnet only,** and not audited.
+- **Only the [website](https://soumen0818.github.io/CENTRAVA/) is online.** Sign-up and the dashboard need the backend, which is not hosted yet: use
+  [`pnpm demo`](#how-to-run).
 - **Payments must go to a `W…` address.** This kind of address is weeks old, and many wallets and exchanges cannot pay it
   yet. Support for the older `M…` addresses and memos is built in the library, but not switched on (P11).
 - **An unmatched deposit** can be investigated and explained, but not yet assigned to a customer.
