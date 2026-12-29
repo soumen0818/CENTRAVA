@@ -1,0 +1,9 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /onboarding/
+Disallow: /invitations/
+Disallow: /dev/
+
+Sitemap: https://soumen0818.github.io/CENTRAVA/sitemap.xml
