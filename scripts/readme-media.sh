@@ -44,7 +44,7 @@ done
 
 # A short moving preview: a few seconds of seven scenes, found by their captions.
 node -e '
-  const { captions } = JSON.parse(require("node:fs").readFileSync("demo-output/film/reel.json", "utf8"));
+  const { captions } = JSON.parse(require("node:fs").readFileSync("demo-output/film/timeline.json", "utf8"));
   const scenes = ["One customer, one deposit", "Found, checked", "Two sides", "Six customers", "No deposit and", "Everything matches", "It continues"];
   for (const start of scenes) {
     const caption = captions.find(({ text }) => text.startsWith(start));

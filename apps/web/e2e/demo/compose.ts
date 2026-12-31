@@ -4,8 +4,8 @@
 //
 //   node e2e/demo/compose.ts [--still <seconds>…]
 //
-// Sound is optional and not in this repository, because its licence does not allow passing the files on:
-// FILM_SOUNDS names a folder with music.mp3, click.mp3, key.mp3 and whoosh.mp3.
+// The narrator says the lines of narration.ts: one recording for each, in order, as line-01.wav, line-02.wav …
+// in demo-output/film/voice (or the folder FILM_VOICE names). Without them the film is silent.
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "@playwright/test";
 import type { Reel } from "./film.js";
+import { NARRATION, narrate } from "./narration.ts";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../..");
@@ -25,7 +26,31 @@ const VIEW = { width: 1280, height: 720 };
 const WINDOW = { x: 208, y: 34, width: 1504, height: 846, bar: 46 };
 const MAX_ZOOM = 1.85;
 
-const reel = JSON.parse(await readFile(join(folder, "reel.json"), "utf8")) as Reel;
+const voice = process.env["FILM_VOICE"] ?? join(folder, "voice");
+const recordings = existsSync(voice)
+  ? NARRATION.map((_, n) => join(voice, `line-${String(n + 1).padStart(2, "0")}.wav`))
+  : [];
+const lengths = await Promise.all(
+  recordings.map(async (file) => {
+    const { stdout } = await run("ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "csv=p=0",
+      file,
+    ]);
+    return Number(stdout) * 1000;
+  }),
+);
+const filmed = JSON.parse(await readFile(join(folder, "reel.json"), "utf8")) as Reel;
+const { reel, spoken } = recordings.length === 0 ? { reel: filmed, spoken: [] } : narrate(filmed, lengths);
+// The times of the finished film, for scripts/readme-media.sh.
+await writeFile(
+  join(folder, "timeline.json"),
+  JSON.stringify({ totalMs: reel.totalMs, captions: reel.captions, spoken }),
+);
 const totalFrames = Math.ceil((reel.totalMs / 1000) * FPS);
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -274,69 +299,73 @@ async function draw({ stage, scale }: { stage: Stage; scale: number }): Promise<
   byId("b").style.transform = `translate(${Math.cos(stage.drift / 10) * 70}px,${Math.sin(stage.drift / 8) * 50}px)`;
 }
 
-/** Mixes music, clicks, keys and whooshes to a WAV file. */
-/** Louder, as videos on the web are, without clipping the clicks. */
-const LOUDNESS = "volume=8dB,alimiter=limit=0.84:level=disabled,aresample=48000";
+/** As loud as videos on the web are. */
+const LOUDNESS = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000";
 
-async function mix(sounds: string, file: string, withMusic: boolean): Promise<void> {
+/** The narrator, and a soft tick under each click and key, as a WAV file. */
+async function mix(file: string): Promise<void> {
   const RATE = 48_000;
-  const track = new Float32Array(Math.ceil((reel.totalMs / 1000) * RATE) * 2);
-  const load = async (name: string) => {
+  const track = new Float32Array(Math.ceil((reel.totalMs / 1000) * RATE));
+  const at = (ms: number) => Math.max(0, Math.round((ms / 1000) * RATE));
+  for (const [n, recording] of recordings.entries()) {
     const { stdout } = await run(
       "ffmpeg",
-      ["-v", "error", "-i", join(sounds, `${name}.mp3`), "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"],
+      ["-v", "error", "-i", recording, "-f", "f32le", "-ac", "1", "-ar", String(RATE), "-"],
       { encoding: "buffer", maxBuffer: 256 * 1024 * 1024 },
     );
-    return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.byteLength));
-  };
-  const add = (sound: Float32Array, ms: number, volume: number, longestMs = Number.POSITIVE_INFINITY) => {
-    const start = Math.max(0, Math.round((ms / 1000) * RATE)) * 2;
-    const length = Math.min(sound.length, Math.round((longestMs / 1000) * RATE) * 2, track.length - start);
-    for (let n = 0; n < length; n++) {
-      const end = clamp((length - n) / (RATE * 0.02), 0, 1);
-      track[start + n] = (track[start + n] ?? 0) + (sound[n] ?? 0) * volume * end;
+    const words = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.byteLength));
+    const start = at(spoken[n]?.from ?? 0);
+    for (let k = 0; k < words.length && start + k < track.length; k++)
+      track[start + k] = (track[start + k] ?? 0) + (words[k] ?? 0);
+  }
+  /** A short knock: a low tone that dies away at once. */
+  const tick = (ms: number, volume: number, hertz: number) => {
+    const start = at(ms);
+    for (let k = 0; k < RATE * 0.03 && start + k < track.length; k++) {
+      const seconds = k / RATE;
+      const sound = Math.sin(2 * Math.PI * hertz * seconds) * Math.exp(-seconds * 260) * Math.min(1, k / 40);
+      track[start + k] = (track[start + k] ?? 0) + sound * volume;
     }
   };
-  if (withMusic) {
-    const music = await load("music");
-    const overlap = 3 * RATE * 2;
-    const turn = music.length - overlap;
-    for (let n = 0; n < track.length; n++) {
-      const at = n % turn;
-      const round = Math.floor(n / turn);
-      let value = (music[at] ?? 0) * (round > 0 && at < overlap ? at / overlap : 1);
-      if (round > 0 && at < overlap) value += (music[turn + at] ?? 0) * (1 - at / overlap);
-      const seconds = n / 2 / RATE;
-      const left = track.length / 2 / RATE - seconds;
-      const cards = reel.cards.some((card) => seconds * 1000 >= card.from && seconds * 1000 < card.to);
-      track[n] = value * (cards ? 0.3 : 0.2) * clamp(seconds / 1.5, 0, 1) * clamp(left / 4, 0, 1);
-    }
-    // The music rises on the cards; soften those steps.
-  }
-  const [click, key, whoosh] = await Promise.all([load("click"), load("key"), load("whoosh")]);
-  for (const { at } of reel.clicks) add(click, at, 0.55);
-  for (const { from, to } of reel.keys) {
-    for (let ms = from, n = 0; ms < to; ms += 88 + ((n * 37) % 41), n++) add(key, ms, 0.1 + ((n * 7) % 5) * 0.015, 110);
-  }
-  for (const card of reel.cards) {
-    if (card.from > 0) add(whoosh, card.from - 300, 0.22);
-    if (card.kind !== "end") add(whoosh, card.to - 250, 0.22);
-  }
+  for (const click of reel.clicks) tick(click.at, 0.14, 1_150);
+  for (const { from, to } of reel.keys)
+    for (let ms = from, n = 0; ms < to; ms += 88 + ((n * 37) % 41), n++) tick(ms, 0.02 + ((n * 7) % 5) * 0.003, 1_900);
   const wav = Buffer.alloc(44 + track.length * 2);
   wav.write("RIFF", 0);
   wav.writeUInt32LE(36 + track.length * 2, 4);
   wav.write("WAVEfmt ", 8);
   wav.writeUInt32LE(16, 16);
   wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(2, 22);
+  wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(RATE, 24);
-  wav.writeUInt32LE(RATE * 4, 28);
-  wav.writeUInt16LE(4, 32);
+  wav.writeUInt32LE(RATE * 2, 28);
+  wav.writeUInt16LE(2, 32);
   wav.writeUInt16LE(16, 34);
   wav.write("data", 36);
   wav.writeUInt32LE(track.length * 2, 40);
   for (let n = 0; n < track.length; n++) wav.writeInt16LE(Math.round(clamp(track[n] ?? 0, -1, 1) * 32_767), 44 + n * 2);
   await writeFile(file, wav);
+}
+
+/** Subtitles of what the narrator says, for the places the film is uploaded to: at most two short rows at a time. */
+function subtitles(): string {
+  const time = (ms: number) => new Date(Math.round(ms)).toISOString().slice(11, 23).replace(".", ",");
+  const parts = spoken.flatMap(({ text, from, to }) => {
+    const pieces: string[] = [];
+    for (const word of text.split(" ")) {
+      const last = pieces.at(-1);
+      const full = last === undefined || last.length + word.length > 78 || (/[.!?]$/.test(last) && last.length > 30);
+      if (full) pieces.push(word);
+      else pieces[pieces.length - 1] = `${last} ${word}`;
+    }
+    let done = 0;
+    return pieces.map((piece) => {
+      const start = from + ((to - from) * done) / text.length;
+      done += piece.length + 1;
+      return { piece, start, end: Math.min(to, from + ((to - from) * done) / text.length) };
+    });
+  });
+  return parts.map(({ piece, start, end }, n) => `${n + 1}\n${time(start)} --> ${time(end)}\n${piece}\n`).join("\n");
 }
 
 const browser = await chromium.launch();
@@ -405,29 +434,18 @@ if (stills !== -1) {
     ...["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c:v", "libx264", "-preset", "slow"],
     ...["-tune", "animation", "-crf", "24", "-pix_fmt", "yuv420p", picture],
   ]);
-  const sounds = process.env["FILM_SOUNDS"];
-  const finish = async (name: string, sound?: string) => {
-    await run("ffmpeg", [
-      ...["-y", "-v", "error", "-i", picture, "-i", metadata, ...(sound === undefined ? [] : ["-i", sound])],
-      ...[
-        "-map",
-        "0:v",
-        ...(sound === undefined ? [] : ["-map", "2:a", "-af", LOUDNESS, "-c:a", "aac", "-b:a", "160k"]),
-      ],
-      ...["-map_metadata", "1", "-map_chapters", "1", "-c:v", "copy", "-movflags", "+faststart"],
-      join(output, name),
-    ]);
-  };
-  if (sounds !== undefined && existsSync(sounds)) {
-    for (const [name, music] of [
-      ["centrava-film.mp4", true],
-      ["centrava-film-without-music.mp4", false],
-    ] as const) {
-      const file = join(folder, "sound.wav");
-      await mix(sounds, file, music);
-      await finish(name, file);
-      await rm(file);
-    }
-  } else await finish("centrava-film.mp4");
+  const sound = join(folder, "sound.wav");
+  if (recordings.length > 0) {
+    await mix(sound);
+    await writeFile(join(output, "centrava-film.srt"), subtitles());
+  }
+  await run("ffmpeg", [
+    ...["-y", "-v", "error", "-i", picture, "-i", metadata, ...(recordings.length > 0 ? ["-i", sound] : [])],
+    ...["-map", "0:v"],
+    ...(recordings.length > 0 ? ["-map", "2:a", "-af", LOUDNESS, "-ac", "2", "-c:a", "aac", "-b:a", "160k"] : []),
+    ...["-map_metadata", "1", "-map_chapters", "1", "-c:v", "copy", "-movflags", "+faststart"],
+    join(output, "centrava-film.mp4"),
+  ]);
+  await rm(sound, { force: true });
   process.stdout.write(`demo-output/centrava-film.mp4: ${(reel.totalMs / 1000).toFixed(1)} s\n`);
 }
